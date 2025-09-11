@@ -14,10 +14,31 @@ import {
 } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Trash2, Plus, Save, ArrowLeft } from 'lucide-react';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
+import {
+  Check,
+  ChevronsUpDown,
+  Trash2,
+  Plus,
+  Save,
+  ArrowLeft,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
-import { PhoneInput } from '@/components/custom/phone-input';
+import { useRefStore } from '@/lib/stores/ref';
 
 export default function AddEmployeePage() {
   const router = useRouter();
@@ -37,7 +58,114 @@ export default function AddEmployeePage() {
     resetCurrentEmployee,
   } = useEmployeeStore();
 
+  const {
+    countries,
+    states,
+    cities,
+    genders,
+    races,
+    religions,
+    maritalStatuses,
+    employmentTypes,
+    jobTitles,
+    qualifications,
+    getFnCountries: fetchCountries,
+    getFnCitiesByState: fetchCities,
+    getFnGenders: fetchGenders,
+    getFnRaces: fetchRaces,
+    getFnReligions: fetchReligions,
+    getFnMaritalStatuses: fetchMaritalStatuses,
+    getFnEmploymentTypes: fetchEmploymentTypes,
+    getFnJobTitles: fetchJobTitles,
+    getFnQualifications: fetchQualifications,
+    getFnCities,
+  } = useRefStore();
+
   const [activeTab, setActiveTab] = useState('basic');
+
+  const [openPopovers, setOpenPopovers] = useState<Record<string, boolean>>({});
+
+  const togglePopover = (key: string) => {
+    setOpenPopovers((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const closePopover = (key: string) => {
+    setOpenPopovers((prev) => ({ ...prev, [key]: false }));
+  };
+
+  const ComboBox = ({
+    items,
+    value,
+    onValueChange,
+    placeholder,
+    displayKey,
+    valueKey,
+    popoverKey,
+    disabled = false,
+  }: {
+    items: any[];
+    value: string;
+    onValueChange: (value: string) => void;
+    placeholder: string;
+    displayKey: string;
+    valueKey: string;
+    popoverKey: string;
+    disabled?: boolean;
+  }) => {
+    const selectedItem = items.find((item) => item[valueKey] === value);
+
+    return (
+      <Popover
+        open={openPopovers[popoverKey]}
+        onOpenChange={(open) =>
+          setOpenPopovers((prev) => ({ ...prev, [popoverKey]: open }))
+        }
+      >
+        <PopoverTrigger asChild>
+          <Button
+            variant="outline"
+            role="combobox"
+            aria-expanded={openPopovers[popoverKey]}
+            className="w-full justify-between bg-transparent"
+            disabled={disabled}
+          >
+            {selectedItem ? selectedItem[displayKey] : placeholder}
+            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
+          <Command>
+            <CommandInput
+              placeholder={`Search ${placeholder.toLowerCase()}...`}
+            />
+            <CommandList>
+              <CommandEmpty>No items found.</CommandEmpty>
+              <CommandGroup>
+                {items.map((item) => (
+                  <CommandItem
+                    key={item[valueKey]}
+                    value={item[displayKey]}
+                    onSelect={() => {
+                      onValueChange(item[valueKey]);
+                      closePopover(popoverKey);
+                    }}
+                  >
+                    <Check
+                      className={cn(
+                        'mr-2 h-4 w-4',
+                        value === item[valueKey] ? 'opacity-100' : 'opacity-0'
+                      )}
+                    />
+                    {item[displayKey]}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+    );
+  };
 
   useEffect(() => {
     const prefix = pathName.split('/')[1];
@@ -45,6 +173,37 @@ export default function AddEmployeePage() {
     setUrlPath(path);
     setUrlPrefix(prefix);
   }, [pathName, urlPrefix]);
+
+  useEffect(() => {
+    fetchCountries();
+    fetchGenders();
+    fetchRaces();
+    fetchReligions();
+    fetchMaritalStatuses();
+    fetchEmploymentTypes();
+    fetchJobTitles();
+    fetchQualifications();
+  }, []);
+
+  useEffect(() => {
+    if (currentEmployee.nationality) {
+      const country = countries.find(
+        (c) => c.name === currentEmployee.nationality
+      );
+      if (country) {
+        fetchCities(country.id.toString());
+      }
+    }
+  }, [currentEmployee.nationality, countries]);
+
+  useEffect(() => {
+    if (currentEmployee.province) {
+      const state = states.find((s) => s.name === currentEmployee.province);
+      if (state) {
+        fetchCities(state.id.toString());
+      }
+    }
+  }, [currentEmployee.province, states]);
 
   const formatPhoneForInput = (phone: string) => {
     if (!phone) return '';
@@ -142,21 +301,17 @@ export default function AddEmployeePage() {
 
                 <div className="space-y-2">
                   <Label>Gender</Label>
-                  <Select
+                  <ComboBox
+                    items={genders}
                     value={currentEmployee.gender || ''}
                     onValueChange={(value) =>
                       updateCurrentEmployee({ gender: value as any })
                     }
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Select gender" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Male">Male</SelectItem>
-                      <SelectItem value="Female">Female</SelectItem>
-                      <SelectItem value="Other">Other</SelectItem>
-                    </SelectContent>
-                  </Select>
+                    placeholder="Select gender"
+                    displayKey="description"
+                    valueKey="code"
+                    popoverKey="gender"
+                  />
                 </div>
 
                 <div className="space-y-2">
@@ -175,15 +330,14 @@ export default function AddEmployeePage() {
 
                 <div className="space-y-2">
                   <Label htmlFor="phone">Phone Number</Label>
-                  <PhoneInput
-                    international
-                    defaultCountry="MY"
-                    placeholder="Enter a phone number"
+                  <Input
+                    id="phone"
                     className="w-full"
-                    value={currentEmployee.phone || ''}
-                    onChange={(value) =>
-                      updateCurrentEmployee({ phone: value })
+                    value={formatPhoneForInput(currentEmployee.phone || '')}
+                    onChange={(e) =>
+                      updateCurrentEmployee({ phone: e.target.value })
                     }
+                    placeholder="Enter a phone number"
                   />
                 </div>
 
@@ -215,34 +369,61 @@ export default function AddEmployeePage() {
 
                 <div className="space-y-2">
                   <Label>Marital Status</Label>
-                  <Select
+                  <ComboBox
+                    items={maritalStatuses}
                     value={currentEmployee.maritalStatus || ''}
                     onValueChange={(value) =>
                       updateCurrentEmployee({ maritalStatus: value as any })
                     }
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Select marital status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Single">Single</SelectItem>
-                      <SelectItem value="Married">Married</SelectItem>
-                      <SelectItem value="Divorced">Divorced</SelectItem>
-                      <SelectItem value="Widowed">Widowed</SelectItem>
-                    </SelectContent>
-                  </Select>
+                    placeholder="Select marital status"
+                    displayKey="description"
+                    valueKey="code"
+                    popoverKey="maritalStatus"
+                  />
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="religion">Religion</Label>
-                  <Input
-                    id="religion"
-                    className="w-full"
+                  <Label>Religion</Label>
+                  <ComboBox
+                    items={religions}
                     value={currentEmployee.religion || ''}
-                    onChange={(e) =>
-                      updateCurrentEmployee({ religion: e.target.value })
+                    onValueChange={(value) =>
+                      updateCurrentEmployee({ religion: value })
                     }
-                    placeholder="Enter religion"
+                    placeholder="Select religion"
+                    displayKey="description"
+                    valueKey="code"
+                    popoverKey="religion"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Race</Label>
+                  <ComboBox
+                    items={races}
+                    value={currentEmployee.race || ''}
+                    onValueChange={(value) =>
+                      updateCurrentEmployee({ race: value })
+                    }
+                    placeholder="Select race"
+                    displayKey="description"
+                    valueKey="code"
+                    popoverKey="race"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Qualification</Label>
+                  <ComboBox
+                    items={qualifications}
+                    value={currentEmployee.qualification || ''}
+                    onValueChange={(value) =>
+                      updateCurrentEmployee({ qualification: value })
+                    }
+                    placeholder="Select qualification"
+                    displayKey="description"
+                    valueKey="code"
+                    popoverKey="qualification"
                   />
                 </div>
               </CardContent>
@@ -272,17 +453,21 @@ export default function AddEmployeePage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="nationality">Nationality</Label>
-                    <Input
-                      id="nationality"
-                      className="w-full"
+                    <Label>Nationality</Label>
+                    <ComboBox
+                      items={countries}
                       value={currentEmployee.nationality || ''}
-                      onChange={(e) =>
-                        updateCurrentEmployee({
-                          nationality: e.target.value,
-                        })
-                      }
-                      placeholder="Enter nationality"
+                      onValueChange={(value) => {
+                        updateCurrentEmployee({ nationality: value });
+                        // Enable district selection by fetching cities when nationality is selected
+                        if (value) {
+                          getFnCities();
+                        }
+                      }}
+                      placeholder="Select nationality"
+                      displayKey="name"
+                      valueKey="name"
+                      popoverKey="nationality"
                     />
                   </div>
 
@@ -313,63 +498,23 @@ export default function AddEmployeePage() {
 
                 <div className="space-y-6">
                   <div className="space-y-2">
-                    <Label htmlFor="province">Province</Label>
-                    <Select
-                      value={currentEmployee.province || ''}
-                      onValueChange={(value) =>
-                        updateCurrentEmployee({ province: value })
-                      }
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Select province" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Selangor">Selangor</SelectItem>
-                        <SelectItem value="Kuala Lumpur">
-                          Kuala Lumpur
-                        </SelectItem>
-                        <SelectItem value="Johor">Johor</SelectItem>
-                        <SelectItem value="Penang">Penang</SelectItem>
-                        <SelectItem value="Perak">Perak</SelectItem>
-                        <SelectItem value="Kedah">Kedah</SelectItem>
-                        <SelectItem value="Kelantan">Kelantan</SelectItem>
-                        <SelectItem value="Terengganu">Terengganu</SelectItem>
-                        <SelectItem value="Pahang">Pahang</SelectItem>
-                        <SelectItem value="Negeri Sembilan">
-                          Negeri Sembilan
-                        </SelectItem>
-                        <SelectItem value="Melaka">Melaka</SelectItem>
-                        <SelectItem value="Perlis">Perlis</SelectItem>
-                        <SelectItem value="Sabah">Sabah</SelectItem>
-                        <SelectItem value="Sarawak">Sarawak</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="district">District</Label>
-                    <Select
+                    <Label>District</Label>
+                    <ComboBox
+                      items={cities}
                       value={currentEmployee.district || ''}
                       onValueChange={(value) =>
                         updateCurrentEmployee({ district: value })
                       }
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Select district" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Shah Alam">Shah Alam</SelectItem>
-                        <SelectItem value="Petaling Jaya">
-                          Petaling Jaya
-                        </SelectItem>
-                        <SelectItem value="Subang Jaya">Subang Jaya</SelectItem>
-                        <SelectItem value="Klang">Klang</SelectItem>
-                        <SelectItem value="Kajang">Kajang</SelectItem>
-                        <SelectItem value="Ampang">Ampang</SelectItem>
-                        <SelectItem value="Cheras">Cheras</SelectItem>
-                        <SelectItem value="Puchong">Puchong</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      placeholder={
+                        currentEmployee.nationality
+                          ? 'Select district'
+                          : 'Select nationality first'
+                      }
+                      displayKey="name"
+                      valueKey="name"
+                      popoverKey="district"
+                      disabled={!currentEmployee.nationality}
+                    />
                   </div>
                 </div>
               </CardContent>
@@ -416,17 +561,18 @@ export default function AddEmployeePage() {
 
                 <div className="space-y-2 md:col-span-2">
                   <Label htmlFor="emergencyContactPhone">Phone Number</Label>
-                  <PhoneInput
-                    international
-                    defaultCountry="MY"
-                    placeholder="Enter emergency contact phone number"
+                  <Input
+                    id="emergencyContactPhone"
                     className="w-full"
-                    value={currentEmployee.emergencyContactPhone || ''}
-                    onChange={(value) =>
+                    value={formatPhoneForInput(
+                      currentEmployee.emergencyContactPhone || ''
+                    )}
+                    onChange={(e) =>
                       updateCurrentEmployee({
-                        emergencyContactPhone: value,
+                        emergencyContactPhone: e.target.value,
                       })
                     }
+                    placeholder="Enter emergency contact phone number"
                   />
                 </div>
               </CardContent>
@@ -636,19 +782,23 @@ export default function AddEmployeePage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
                         <Label>Position</Label>
-                        <Input
+                        <ComboBox
+                          items={jobTitles}
                           value={career.position}
-                          onChange={(e) =>
+                          onValueChange={(value) =>
                             updateCurrentEmployee({
                               careerHistory: currentEmployee.careerHistory?.map(
                                 (c) =>
                                   c.id === career.id
-                                    ? { ...c, position: e.target.value }
+                                    ? { ...c, position: value }
                                     : c
                               ),
                             })
                           }
-                          placeholder="e.g., Software Engineer"
+                          placeholder="Select position"
+                          displayKey="description"
+                          valueKey="description"
+                          popoverKey={`position-${career.id}`}
                         />
                       </div>
 
@@ -672,7 +822,8 @@ export default function AddEmployeePage() {
 
                       <div className="space-y-2">
                         <Label>Employment Type</Label>
-                        <Select
+                        <ComboBox
+                          items={employmentTypes}
                           value={career.employmentType}
                           onValueChange={(value) =>
                             updateCurrentEmployee({
@@ -684,19 +835,11 @@ export default function AddEmployeePage() {
                               ),
                             })
                           }
-                        >
-                          <SelectTrigger className="w-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="Full Time">Full Time</SelectItem>
-                            <SelectItem value="Part Time">Part Time</SelectItem>
-                            <SelectItem value="Contract">Contract</SelectItem>
-                            <SelectItem value="Internship">
-                              Internship
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
+                          placeholder="Select employment type"
+                          displayKey="description"
+                          valueKey="code"
+                          popoverKey={`employmentType-${career.id}`}
+                        />
                       </div>
 
                       <div className="space-y-2">
@@ -808,15 +951,20 @@ export default function AddEmployeePage() {
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>Family Members</CardTitle>
                 <Button
-                  onClick={() =>
-                    addFamilyMember({
-                      type: 'Father',
+                  onClick={() => {
+                    const newMember = {
+                      type: 'Father' as const,
                       name: '',
-                    })
-                  }
-                  size="sm"
+                      relationship: '',
+                      phoneNumber: '',
+                      occupation: '',
+                      address: '',
+                    };
+                    addFamilyMember(newMember);
+                  }}
+                  className="flex items-center gap-2"
                 >
-                  <Plus className="h-4 w-4 mr-2" />
+                  <Plus className="h-4 w-4" />
                   Add Family Member
                 </Button>
               </CardHeader>
@@ -824,9 +972,9 @@ export default function AddEmployeePage() {
                 {currentEmployee.family?.map((member) => (
                   <div
                     key={member.id}
-                    className="flex items-center space-x-4 p-4 border rounded-lg bg-white"
+                    className="flex items-start space-x-4 p-4 border rounded-lg bg-white"
                   >
-                    <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="flex-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       <div className="space-y-2">
                         <Label>Relationship</Label>
                         <Select
@@ -856,7 +1004,7 @@ export default function AddEmployeePage() {
                       </div>
 
                       <div className="space-y-2">
-                        <Label>Name</Label>
+                        <Label>Full Name</Label>
                         <Input
                           value={member.name}
                           onChange={(e) =>
@@ -868,7 +1016,58 @@ export default function AddEmployeePage() {
                               ),
                             })
                           }
-                          placeholder="Enter name"
+                          placeholder="Enter full name"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Phone Number</Label>
+                        <Input
+                          value={(member as any).phoneNumber || ''}
+                          onChange={(e) =>
+                            updateCurrentEmployee({
+                              family: currentEmployee.family?.map((f) =>
+                                f.id === member.id
+                                  ? { ...f, phoneNumber: e.target.value }
+                                  : f
+                              ),
+                            })
+                          }
+                          placeholder="Enter phone number"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Occupation</Label>
+                        <Input
+                          value={(member as any).occupation || ''}
+                          onChange={(e) =>
+                            updateCurrentEmployee({
+                              family: currentEmployee.family?.map((f) =>
+                                f.id === member.id
+                                  ? { ...f, occupation: e.target.value }
+                                  : f
+                              ),
+                            })
+                          }
+                          placeholder="Enter occupation"
+                        />
+                      </div>
+
+                      <div className="space-y-2 md:col-span-2">
+                        <Label>Address</Label>
+                        <Input
+                          value={(member as any).address || ''}
+                          onChange={(e) =>
+                            updateCurrentEmployee({
+                              family: currentEmployee.family?.map((f) =>
+                                f.id === member.id
+                                  ? { ...f, address: e.target.value }
+                                  : f
+                              ),
+                            })
+                          }
+                          placeholder="Enter address"
                         />
                       </div>
                     </div>
@@ -877,6 +1076,7 @@ export default function AddEmployeePage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => removeFamilyMember(member.id)}
+                      className="mt-2"
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
