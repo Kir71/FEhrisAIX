@@ -39,6 +39,8 @@ export interface Employee {
   bloodType?: string;
   maritalStatus?: 'Single' | 'Married' | 'Divorced' | 'Widowed';
   religion?: string;
+  race?: string;
+  qualification?: string;
   address?: string;
   nationality?: string;
   postcode?: string;
@@ -90,6 +92,8 @@ export const useEmployeeStore = create<EmployeeStore>((set, get) => ({
       bloodType: 'AB',
       maritalStatus: 'Married',
       religion: 'Catholic',
+      race: 'Malay',
+      qualification: 'Professional',
       address: 'Kuala Lumpur',
       nationality: 'Malaysian',
       emergencyContactName: 'John Doe',
