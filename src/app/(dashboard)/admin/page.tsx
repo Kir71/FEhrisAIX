@@ -52,9 +52,12 @@ import {
   type SortingState,
   type ColumnFiltersState,
 } from '@tanstack/react-table';
+import { useDashboardStore } from '@/lib/stores/hr/dashboard';
+import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 
-type Employee = {
+type TableEmployee = {
   id: string;
+  id_employee_no: string;
   name: string;
   avatar: string;
   jobTitle: string;
@@ -64,119 +67,6 @@ type Employee = {
   joinDate: string;
   status: string;
 };
-
-const employees: Employee[] = [
-  {
-    id: 'EMP-0234',
-    name: 'Olivia Mason',
-    avatar: '/professional-woman-brown-hair.png',
-    jobTitle: 'Marketing',
-    department: 'Executive Marketing',
-    employmentType: 'Full-Time',
-    workModel: 'Hybrid',
-    joinDate: '12 Jan 2034',
-    status: 'Active',
-  },
-  {
-    id: 'EMP-0178',
-    name: 'Ethan Ray',
-    avatar: '/professional-dark-haired-man.png',
-    jobTitle: 'UI Designer',
-    department: 'Product Design',
-    employmentType: 'Full-Time',
-    workModel: 'Remote',
-    joinDate: '03 Mar 2033',
-    status: 'Active',
-  },
-  {
-    id: 'EMP-0312',
-    name: 'Lina Armand',
-    avatar: '/woman-scientist-with-blonde-hair.png',
-    jobTitle: 'Lab Analyst',
-    department: 'R&D',
-    employmentType: 'Part-Time',
-    workModel: 'On-Site',
-    joinDate: '22 Jul 2034',
-    status: 'On Leave',
-  },
-  {
-    id: 'EMP-0115',
-    name: 'Jacob Yuen',
-    avatar: '/man-supervisor-with-glasses.png',
-    jobTitle: 'Site Supervisor',
-    department: 'Operations',
-    employmentType: 'Full-Time',
-    workModel: 'On-Site',
-    joinDate: '05 Sep 2032',
-    status: 'Absent',
-  },
-  {
-    id: 'EMP-0289',
-    name: 'Mia Torres',
-    avatar: '/woman-hr-officer-with-curly-hair.png',
-    jobTitle: 'HR Officer',
-    department: 'Human Resources',
-    employmentType: 'Full-Time',
-    workModel: 'Hybrid',
-    joinDate: '14 Feb 2033',
-    status: 'Active',
-  },
-  {
-    id: 'EMP-0356',
-    name: 'Sara Kim',
-    avatar: '/woman-customer-support-representative.png',
-    jobTitle: 'Customer Support',
-    department: 'Customer Service',
-    employmentType: 'Internship',
-    workModel: 'On-Site',
-    joinDate: '10 May 2035',
-    status: 'Active',
-  },
-  {
-    id: 'EMP-0291',
-    name: 'Daniel Cheung',
-    avatar: '/man-compliance-specialist.png',
-    jobTitle: 'Compliance Specialist',
-    department: 'Operations',
-    employmentType: 'Full-Time',
-    workModel: 'Remote',
-    joinDate: '19 Nov 2033',
-    status: 'Active',
-  },
-  {
-    id: 'EMP-0275',
-    name: 'Anya Rodriguez',
-    avatar: '/woman-graphic-designer-with-red-hair.png',
-    jobTitle: 'Graphic Designer',
-    department: 'Marketing',
-    employmentType: 'Freelance',
-    workModel: 'Remote',
-    joinDate: '06 Apr 2035',
-    status: 'Active',
-  },
-  {
-    id: 'EMP-0159',
-    name: 'Kelvin Yu',
-    avatar: '/man-training-coordinator.png',
-    jobTitle: 'Training Coordinator',
-    department: 'HR',
-    employmentType: 'Part-Time',
-    workModel: 'On-Site',
-    joinDate: '27 Jun 2032',
-    status: 'Active',
-  },
-  {
-    id: 'EMP-0320',
-    name: 'Farah Nabila',
-    avatar: '/woman-customer-experience-lead.png',
-    jobTitle: 'Customer Experience Lead',
-    department: 'Customer Service',
-    employmentType: 'Full-Time',
-    workModel: 'Hybrid',
-    joinDate: '08 Aug 2034',
-    status: 'Active',
-  },
-];
 
 const HomePage = () => {
   const router = useRouter();
@@ -188,6 +78,9 @@ const HomePage = () => {
   const [globalFilter, setGlobalFilter] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('all');
 
+  const { stats, getDashboardStats } = useDashboardStore();
+  const { employees, getAllEmployees } = useEmployeeStore();
+
   useEffect(() => {
     const prefix = pathName.split('/')[1];
     const path = pathName.replace(`/${prefix}`, '') || '/';
@@ -195,32 +88,76 @@ const HomePage = () => {
     setUrlPrefix(prefix);
   }, [pathName, urlPrefix]);
 
-  const handleAddEmployee = () => {
-    router.push(`${urlPrefix}/add-employee`);
-  };
+  useEffect(() => {
+    getDashboardStats();
+    getAllEmployees();
+  }, [getDashboardStats, getAllEmployees]);
 
-  const handleGoEmployeeDetailPage = () => {
-    router.push(`admin/employee/1`);
-  };
+  const transformedEmployees = useMemo((): TableEmployee[] => {
+    if (!employees || employees.length === 0) return [];
+
+    return employees.map((employee) => {
+      // Format employee name
+      const fullName = `${employee.first_name} ${employee.last_name}`;
+
+      // Format join date
+      const joinDate = new Date(employee.joined_date).toLocaleDateString(
+        'en-GB',
+        {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        }
+      );
+
+      // employment status
+      let status = 'Inactive';
+      if (employee.employee_status) {
+        status = employee.resigned_date ? 'Resigned' : 'Active';
+      }
+
+      // employment type
+      const employmentType = employee.employee_status
+        ? 'Full-Time'
+        : 'Inactive';
+
+      return {
+        id: employee.id.toString(),
+        id_employee_no: employee.employee_no,
+        name: fullName,
+        avatar: employee.img_url || '/placeholder.svg',
+        jobTitle: employee.job_title || 'N/A',
+        department: employee.department_name || 'N/A',
+        employmentType: employmentType,
+        workModel: 'On-Site',
+        joinDate: joinDate,
+        status: status,
+      };
+    });
+  }, [employees]);
 
   const departments = useMemo(() => {
     const uniqueDepts = Array.from(
-      new Set(employees.map((emp) => emp.department))
+      new Set(
+        transformedEmployees
+          .map((emp) => emp.department)
+          .filter((dept) => dept !== 'N/A')
+      )
     );
     return uniqueDepts.sort();
-  }, []);
+  }, [transformedEmployees]);
 
-  const columns = useMemo<ColumnDef<Employee>[]>(
+  const columns = useMemo<ColumnDef<TableEmployee>[]>(
     () => [
       {
-        accessorKey: 'id',
+        accessorKey: 'id_employee_no',
         header: 'Employee ID',
         cell: ({ row }) => (
           <span
             className="font-medium text-gray-900 cursor-pointer hover:text-blue-600"
-            onClick={handleGoEmployeeDetailPage}
+            onClick={() => router.push(`admin/employee/${row.original.id}`)}
           >
-            {row.getValue('id')}
+            {row.getValue('id_employee_no')}
           </span>
         ),
       },
@@ -295,13 +232,15 @@ const HomePage = () => {
         cell: ({ row }) => getStatusBadge(row.getValue('status')),
       },
     ],
-    []
+    [router]
   );
 
   const filteredData = useMemo(() => {
-    if (departmentFilter === 'all') return employees;
-    return employees.filter((emp) => emp.department === departmentFilter);
-  }, [departmentFilter]);
+    if (departmentFilter === 'all') return transformedEmployees;
+    return transformedEmployees.filter(
+      (emp) => emp.department === departmentFilter
+    );
+  }, [departmentFilter, transformedEmployees]);
 
   const table = useReactTable({
     data: filteredData,
@@ -337,16 +276,16 @@ const HomePage = () => {
             Active
           </Badge>
         );
-      case 'On Leave':
+      case 'Resigned':
         return (
-          <Badge className="bg-gray-100 text-gray-700 hover:bg-gray-100 border-0 font-medium">
-            On Leave
+          <Badge className="bg-red-100 text-red-700 hover:bg-red-100 border-0 font-medium">
+            Resigned
           </Badge>
         );
-      case 'Absent':
+      case 'Inactive':
         return (
           <Badge className="bg-gray-100 text-gray-700 hover:bg-gray-100 border-0 font-medium">
-            Absent
+            Inactive
           </Badge>
         );
       default:
@@ -375,7 +314,7 @@ const HomePage = () => {
         ? 'bg-green-500'
         : model === 'Hybrid'
         ? 'bg-gray-500'
-        : 'bg-green-500';
+        : 'bg-blue-500';
     return (
       <div className="flex items-center gap-2">
         <div className={`w-2 h-2 rounded-full ${color}`} />
@@ -397,7 +336,9 @@ const HomePage = () => {
                 <Users className="h-5 w-5 text-blue-600" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold text-gray-900 mb-2">128</div>
+                <div className="text-3xl font-bold text-gray-900 mb-2">
+                  {stats?.empStatistics?.Total_Employees || 0}
+                </div>
                 <div className="flex items-center gap-1 text-xs">
                   <Badge className="bg-green-600 text-white hover:bg-green-600 px-2 py-0.5">
                     +16%
@@ -410,17 +351,26 @@ const HomePage = () => {
             <Card className="bg-white border-gray-200">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium text-gray-600">
-                  New Employees (This Month)
+                  Male Employees
                 </CardTitle>
                 <UserPlus className="h-5 w-5 text-gray-600" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold text-gray-900 mb-2">7</div>
+                <div className="text-3xl font-bold text-gray-900 mb-2">
+                  {stats?.empStatistics?.Total_Male_Employees || 0}
+                </div>
                 <div className="flex items-center gap-1 text-xs">
-                  <Badge className="bg-green-600 text-white hover:bg-green-600 px-2 py-0.5">
-                    +5.8%
+                  <Badge className="bg-blue-600 text-white hover:bg-blue-600 px-2 py-0.5">
+                    {stats?.empStatistics?.Total_Male_Employees &&
+                    stats?.empStatistics?.Total_Employees
+                      ? `${Math.round(
+                          (stats.empStatistics.Total_Male_Employees /
+                            stats.empStatistics.Total_Employees) *
+                            100
+                        )}%`
+                      : '0%'}
                   </Badge>
-                  <span className="text-gray-500">from last month</span>
+                  <span className="text-gray-500">of total employees</span>
                 </div>
               </CardContent>
             </Card>
@@ -428,19 +378,26 @@ const HomePage = () => {
             <Card className="bg-white border-gray-200">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium text-gray-600">
-                  Turnover Rate
+                  Female Employees
                 </CardTitle>
                 <TrendingDown className="h-5 w-5 text-gray-600" />
               </CardHeader>
               <CardContent>
                 <div className="text-3xl font-bold text-gray-900 mb-2">
-                  3.1%
+                  {stats?.empStatistics?.Total_Female_Employees || 0}
                 </div>
                 <div className="flex items-center gap-1 text-xs">
-                  <Badge className="bg-red-100 text-red-700 hover:bg-red-100 px-2 py-0.5">
-                    -2.4%
+                  <Badge className="bg-pink-600 text-white hover:bg-pink-600 px-2 py-0.5">
+                    {stats?.empStatistics?.Total_Female_Employees &&
+                    stats?.empStatistics?.Total_Employees
+                      ? `${Math.round(
+                          (stats.empStatistics.Total_Female_Employees /
+                            stats.empStatistics.Total_Employees) *
+                            100
+                        )}%`
+                      : '0%'}
                   </Badge>
-                  <span className="text-gray-500">from last month</span>
+                  <span className="text-gray-500">of total employees</span>
                 </div>
               </CardContent>
             </Card>
@@ -448,23 +405,31 @@ const HomePage = () => {
             <Card className="bg-white border-gray-200">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium text-gray-600">
-                  Resigned Employees (This Month)
+                  Resigned Employees
                 </CardTitle>
                 <UserMinus className="h-5 w-5 text-gray-600" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold text-gray-900 mb-2">4</div>
+                <div className="text-3xl font-bold text-gray-900 mb-2">
+                  {stats?.empStatistics?.Total_Resigned_Employees || 0}
+                </div>
                 <div className="flex items-center gap-1 text-xs">
-                  <Badge className="bg-green-600 text-white hover:bg-green-600 px-2 py-0.5">
-                    +21%
+                  <Badge className="bg-red-100 text-red-700 hover:bg-red-100 px-2 py-0.5">
+                    {stats?.empStatistics?.Total_Resigned_Employees &&
+                    stats?.empStatistics?.Total_Employees
+                      ? `${Math.round(
+                          (stats.empStatistics.Total_Resigned_Employees /
+                            stats.empStatistics.Total_Employees) *
+                            100
+                        )}%`
+                      : '0%'}
                   </Badge>
-                  <span className="text-gray-500">from last month</span>
+                  <span className="text-gray-500">turnover rate</span>
                 </div>
               </CardContent>
             </Card>
           </div>
 
-          {/* Employee List */}
           <Card className="bg-white border-gray-200">
             <CardHeader className="pb-4">
               <div className="flex items-center justify-between">
@@ -561,7 +526,7 @@ const HomePage = () => {
                   </div>
                   <Button
                     className="bg-blue-600 hover:bg-blue-700 text-white"
-                    onClick={handleAddEmployee}
+                    onClick={() => router.push(`${urlPrefix}/add-employee`)}
                   >
                     New Employee
                   </Button>

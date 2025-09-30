@@ -1,5 +1,7 @@
 'use client';
 
+import { CommandItem } from '@/components/ui/command';
+
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -24,7 +26,6 @@ import {
   CommandEmpty,
   CommandGroup,
   CommandInput,
-  CommandItem,
   CommandList,
 } from '@/components/ui/command';
 import {
@@ -37,14 +38,21 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import { useRefStore } from '@/lib/stores/ref';
+import { useEmployeeFormStore } from '@/lib/stores/hr/employee-form';
+import { useCompanyStore } from '@/lib/stores/hr/company';
+import { useRegionStore } from '@/lib/stores/hr/region';
+import { useDepartmentStore } from '@/lib/stores/hr/department';
+import { useDivisionStore } from '@/lib/stores/hr/division';
+import { useBranchStore } from '@/lib/stores/hr/branch';
+import { PhoneInput } from '@/components/custom/phone-input';
 
 export default function AddEmployeePage() {
   const router = useRouter();
   const pathName = usePathname();
   const [urlPath, setUrlPath] = useState('');
   const [urlPrefix, setUrlPrefix] = useState('');
+
   const {
     currentEmployee,
     updateCurrentEmployee,
@@ -56,7 +64,7 @@ export default function AddEmployeePage() {
     removeFamilyMember,
     saveEmployee,
     resetCurrentEmployee,
-  } = useEmployeeStore();
+  } = useEmployeeFormStore();
 
   const {
     countries,
@@ -79,7 +87,30 @@ export default function AddEmployeePage() {
     getFnJobTitles: fetchJobTitles,
     getFnQualifications: fetchQualifications,
     getFnCities,
+    getFnStates, // Added getFnStates
   } = useRefStore();
+
+  const {
+    companies,
+    getAllCompanies,
+    loading: companiesLoading,
+  } = useCompanyStore();
+  const { regions, getAllRegions, loading: regionsLoading } = useRegionStore();
+  const {
+    departments,
+    getAllDepartments,
+    loading: departmentsLoading,
+  } = useDepartmentStore();
+  const {
+    divisions,
+    getAllDivisions,
+    loading: divisionsLoading,
+  } = useDivisionStore();
+  const {
+    branches,
+    getAllBranches,
+    loading: branchesLoading,
+  } = useBranchStore();
 
   const [activeTab, setActiveTab] = useState('basic');
 
@@ -126,25 +157,29 @@ export default function AddEmployeePage() {
             variant="outline"
             role="combobox"
             aria-expanded={openPopovers[popoverKey]}
-            className="w-full justify-between bg-transparent"
+            className="w-full justify-between bg-transparent h-8 text-sm px-3"
             disabled={disabled}
           >
             {selectedItem ? selectedItem[displayKey] : placeholder}
-            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+            <ChevronsUpDown className="ml-2 h-3 w-3 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
           <Command>
             <CommandInput
               placeholder={`Search ${placeholder.toLowerCase()}...`}
+              className="h-8 text-sm"
             />
             <CommandList>
-              <CommandEmpty>No items found.</CommandEmpty>
+              <CommandEmpty className="text-sm p-2">
+                No items found.
+              </CommandEmpty>
               <CommandGroup>
                 {items.map((item) => (
                   <CommandItem
                     key={item[valueKey]}
                     value={item[displayKey]}
+                    className="text-sm"
                     onSelect={() => {
                       onValueChange(item[valueKey]);
                       closePopover(popoverKey);
@@ -152,7 +187,7 @@ export default function AddEmployeePage() {
                   >
                     <Check
                       className={cn(
-                        'mr-2 h-4 w-4',
+                        'mr-2 h-3 w-3',
                         value === item[valueKey] ? 'opacity-100' : 'opacity-0'
                       )}
                     />
@@ -176,6 +211,8 @@ export default function AddEmployeePage() {
 
   useEffect(() => {
     fetchCountries();
+    getFnStates();
+    getFnCities();
     fetchGenders();
     fetchRaces();
     fetchReligions();
@@ -183,48 +220,191 @@ export default function AddEmployeePage() {
     fetchEmploymentTypes();
     fetchJobTitles();
     fetchQualifications();
+    getAllCompanies();
+    getAllRegions();
+    getAllDepartments();
+    getAllDivisions();
+    getAllBranches();
   }, []);
 
   useEffect(() => {
-    if (currentEmployee.nationality) {
-      const country = countries.find(
-        (c) => c.name === currentEmployee.nationality
+    // When company changes, reset dependent employment fields
+    if (currentEmployee.company) {
+      const selectedCompany = companies.find(
+        (c) => c.name === currentEmployee.company
       );
-      if (country) {
-        fetchCities(country.id.toString());
+      if (selectedCompany) {
+        // Reset dependent fields when company changes
+        updateCurrentEmployee({
+          region: '',
+          department: '',
+          division: '',
+          branch: '',
+        });
       }
     }
-  }, [currentEmployee.nationality, countries]);
+  }, [currentEmployee.company, companies]);
 
   useEffect(() => {
-    if (currentEmployee.province) {
-      const state = states.find((s) => s.name === currentEmployee.province);
-      if (state) {
-        fetchCities(state.id.toString());
+    if (currentEmployee.region) {
+      updateCurrentEmployee({
+        department: '',
+        division: '',
+        branch: '',
+      });
+    }
+  }, [currentEmployee.region]);
+
+  useEffect(() => {
+    if (currentEmployee.country) {
+      const selectedCountry = countries.find(
+        (c) => c.name === currentEmployee.country
+      );
+      if (selectedCountry) {
+        updateCurrentEmployee({
+          state: '',
+          city: '',
+        });
       }
     }
-  }, [currentEmployee.province, states]);
+  }, [currentEmployee.country, countries]);
 
-  const formatPhoneForInput = (phone: string) => {
-    if (!phone) return '';
-    // If it already starts with +, return as is
-    // If it doesn't, add + prefix
-    return phone.startsWith('+') ? phone : `+${phone}`;
+  useEffect(() => {
+    if (currentEmployee.state) {
+      const selectedState = states.find(
+        (s) => s.name === currentEmployee.state
+      );
+      if (selectedState) {
+        updateCurrentEmployee({
+          city: '',
+        });
+      }
+    }
+  }, [currentEmployee.state, states]);
+
+  const getFilteredRegions = () => {
+    if (!currentEmployee.company) return [];
+    const selectedCompany = companies.find(
+      (c) => c.name === currentEmployee.company
+    );
+    if (!selectedCompany) return [];
+    return regions.filter((region) => region.company_id === selectedCompany.id);
   };
 
-  const handleSave = () => {
-    if (!currentEmployee.fullName || !currentEmployee.employeeId) {
-      toast.error('Missing Information', {
-        description: 'Please fill in the employee name and ID.',
+  const getFilteredDepartments = () => {
+    if (!currentEmployee.company) return [];
+    const selectedCompany = companies.find(
+      (c) => c.name === currentEmployee.company
+    );
+    if (!selectedCompany) return [];
+    return departments.filter((dept) => dept.company_id === selectedCompany.id);
+  };
+
+  const getFilteredDivisions = () => {
+    if (!currentEmployee.company) return [];
+    const selectedCompany = companies.find(
+      (c) => c.name === currentEmployee.company
+    );
+    if (!selectedCompany) return [];
+    return divisions.filter((div) => div.company_id === selectedCompany.id);
+  };
+
+  const getFilteredBranches = () => {
+    if (!currentEmployee.company) return [];
+    const selectedCompany = companies.find(
+      (c) => c.name === currentEmployee.company
+    );
+    if (!selectedCompany) return [];
+    return branches.filter(
+      (branch) => branch.company_id === selectedCompany.id
+    );
+  };
+
+  const getFilteredStates = () => {
+    if (!currentEmployee.country) return [];
+    const selectedCountry = countries.find(
+      (c) => c.name === currentEmployee.country
+    );
+    if (!selectedCountry) return [];
+    return states.filter((state) => state.country_id === selectedCountry.id);
+  };
+
+  const getFilteredCities = () => {
+    if (!currentEmployee.state) return [];
+    const selectedState = states.find((s) => s.name === currentEmployee.state);
+    if (!selectedState) return [];
+    return cities.filter((city) => city.state_id === selectedState.id);
+  };
+
+  const handleSave = async () => {
+    // Collect all form data from store
+    const formData = currentEmployee;
+
+    // Comprehensive validation for missing required fields
+    const missingFields: string[] = [];
+
+    // Basic required fields
+    if (!formData.first_name?.trim()) missingFields.push('First Name');
+    if (!formData.last_name?.trim()) missingFields.push('Last Name');
+    if (!formData.employeeId?.trim()) missingFields.push('Employee ID');
+    if (!formData.company?.trim()) missingFields.push('Company');
+
+    if (formData.gender && !genders.find((g) => g.code === formData.gender)) {
+      missingFields.push('Valid Gender Selection');
+    }
+
+    if (
+      formData.nationality &&
+      !countries.find((c) => c.name === formData.nationality)
+    ) {
+      missingFields.push('Valid Nationality Selection');
+    }
+
+    if (
+      formData.company &&
+      !companies.find((c) => c.name === formData.company)
+    ) {
+      missingFields.push('Valid Company Selection');
+    }
+
+    // Check if there are missing required fields
+    if (missingFields.length > 0) {
+      toast.error('Missing Required Information', {
+        description: `Please fill in the following fields: ${missingFields.join(
+          ', '
+        )}`,
       });
       return;
     }
 
-    saveEmployee();
-    toast.success('Success', {
-      description: 'Employee has been added successfully.',
-    });
-    router.push('/');
+    // Additional data validation
+    if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      toast.error('Invalid Email', {
+        description: 'Please enter a valid email address.',
+      });
+      return;
+    }
+
+    console.log(' Form data being sent to saveEmployee:', formData);
+
+    try {
+      const response = await saveEmployee(formData);
+      if (response.ok) {
+        toast.success('Success', {
+          description: 'Employee has been added successfully.',
+        });
+      } else {
+        toast.error('Error', {
+          description: 'Failed to save employee. Please try again.',
+        });
+      }
+      //router.push('/');
+    } catch (error) {
+      console.log(' Error in handleSave:', error);
+      toast.error('Error', {
+        description: 'Failed to save employee. Please try again.',
+      });
+    }
   };
 
   const handleBack = () => {
@@ -268,163 +448,346 @@ export default function AddEmployeePage() {
           </TabsList>
 
           <TabsContent value="basic" className="space-y-6 mt-6">
+            <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
+              <CardHeader>
+                <CardTitle className="text-blue-900 flex items-center gap-2">
+                  <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
+                  Employment Company
+                </CardTitle>
+                <p className="text-sm text-blue-700">
+                  Select the company and employment details for this employee
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="space-y-2">
+                  <Label className="text-blue-900 font-medium">Company *</Label>
+                  <ComboBox
+                    items={companies}
+                    value={currentEmployee.company || ''}
+                    onValueChange={(value) =>
+                      updateCurrentEmployee({ company: value })
+                    }
+                    placeholder={
+                      companiesLoading
+                        ? 'Loading companies...'
+                        : 'Select company'
+                    }
+                    displayKey="name"
+                    valueKey="name"
+                    popoverKey="company"
+                    disabled={companiesLoading}
+                  />
+                </div>
+
+                <div className="space-y-4">
+                  <h3 className="text-lg font-medium text-blue-900 border-b border-blue-200 pb-2">
+                    Employment Details
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Region</Label>
+                      <ComboBox
+                        items={getFilteredRegions()}
+                        value={currentEmployee.region || ''}
+                        onValueChange={(value) =>
+                          updateCurrentEmployee({ region: value })
+                        }
+                        placeholder={
+                          !currentEmployee.company
+                            ? 'Select company first'
+                            : regionsLoading
+                            ? 'Loading regions...'
+                            : 'Select region'
+                        }
+                        displayKey="name"
+                        valueKey="name"
+                        popoverKey="region"
+                        disabled={!currentEmployee.company || regionsLoading}
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Department</Label>
+                      <ComboBox
+                        items={getFilteredDepartments()}
+                        value={currentEmployee.department || ''}
+                        onValueChange={(value) =>
+                          updateCurrentEmployee({ department: value })
+                        }
+                        placeholder={
+                          !currentEmployee.company
+                            ? 'Select company first'
+                            : departmentsLoading
+                            ? 'Loading departments...'
+                            : 'Select department'
+                        }
+                        displayKey="name"
+                        valueKey="name"
+                        popoverKey="department"
+                        disabled={
+                          !currentEmployee.company || departmentsLoading
+                        }
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Division</Label>
+                      <ComboBox
+                        items={getFilteredDivisions()}
+                        value={currentEmployee.division || ''}
+                        onValueChange={(value) =>
+                          updateCurrentEmployee({ division: value })
+                        }
+                        placeholder={
+                          !currentEmployee.company
+                            ? 'Select company first'
+                            : divisionsLoading
+                            ? 'Loading divisions...'
+                            : 'Select division'
+                        }
+                        displayKey="name"
+                        valueKey="name"
+                        popoverKey="division"
+                        disabled={!currentEmployee.company || divisionsLoading}
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Branch</Label>
+                      <ComboBox
+                        items={getFilteredBranches()}
+                        value={currentEmployee.branch || ''}
+                        onValueChange={(value) =>
+                          updateCurrentEmployee({ branch: value })
+                        }
+                        placeholder={
+                          !currentEmployee.company
+                            ? 'Select company first'
+                            : branchesLoading
+                            ? 'Loading branches...'
+                            : 'Select branch'
+                        }
+                        displayKey="name"
+                        valueKey="name"
+                        popoverKey="branch"
+                        disabled={!currentEmployee.company || branchesLoading}
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="jobTitle">Job Title</Label>
+                      <ComboBox
+                        items={jobTitles}
+                        value={currentEmployee.jobTitle || ''}
+                        onValueChange={(value) =>
+                          updateCurrentEmployee({ jobTitle: value })
+                        }
+                        placeholder="Select job title"
+                        displayKey="description"
+                        valueKey="description"
+                        popoverKey="jobTitle"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="employmentType">Employment Type</Label>
+                      <ComboBox
+                        items={employmentTypes}
+                        value={currentEmployee.employmentType || ''}
+                        onValueChange={(value) =>
+                          updateCurrentEmployee({ employmentType: value })
+                        }
+                        placeholder="Select employment type"
+                        displayKey="description"
+                        valueKey="code"
+                        popoverKey="employmentType"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
             <Card className="bg-white">
               <CardHeader>
                 <CardTitle>Basic Information</CardTitle>
               </CardHeader>
-              <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="fullName">Full Name *</Label>
-                  <Input
-                    id="fullName"
-                    className="w-full"
-                    value={currentEmployee.fullName || ''}
-                    onChange={(e) =>
-                      updateCurrentEmployee({ fullName: e.target.value })
-                    }
-                    placeholder="Enter full name"
-                  />
-                </div>
+              <CardContent className="space-y-6">
+                <div className="space-y-4">
+                  <h3 className="text-lg font-medium text-gray-900 border-b pb-2">
+                    Personal Information
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="firstName">First Name *</Label>
+                      <Input
+                        id="firstName"
+                        className="w-full h-8 text-sm px-3"
+                        value={currentEmployee.first_name || ''}
+                        onChange={(e) =>
+                          updateCurrentEmployee({ first_name: e.target.value })
+                        }
+                        placeholder="Enter first name"
+                      />
+                    </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="employeeId">Employee ID *</Label>
-                  <Input
-                    id="employeeId"
-                    className="w-full"
-                    value={currentEmployee.employeeId || ''}
-                    onChange={(e) =>
-                      updateCurrentEmployee({ employeeId: e.target.value })
-                    }
-                    placeholder="Enter employee ID"
-                  />
-                </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="lastName">Last Name *</Label>
+                      <Input
+                        id="lastName"
+                        className="w-full h-8 text-sm px-3"
+                        value={currentEmployee.last_name || ''}
+                        onChange={(e) =>
+                          updateCurrentEmployee({ last_name: e.target.value })
+                        }
+                        placeholder="Enter last name"
+                      />
+                    </div>
 
-                <div className="space-y-2">
-                  <Label>Gender</Label>
-                  <ComboBox
-                    items={genders}
-                    value={currentEmployee.gender || ''}
-                    onValueChange={(value) =>
-                      updateCurrentEmployee({ gender: value as any })
-                    }
-                    placeholder="Select gender"
-                    displayKey="description"
-                    valueKey="code"
-                    popoverKey="gender"
-                  />
-                </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="employeeId">Employee ID *</Label>
+                      <Input
+                        id="employeeId"
+                        className="w-full h-8 text-sm px-3"
+                        value={currentEmployee.employeeId || ''}
+                        onChange={(e) =>
+                          updateCurrentEmployee({ employeeId: e.target.value })
+                        }
+                        placeholder="Enter employee ID"
+                      />
+                    </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    className="w-full"
-                    value={currentEmployee.email || ''}
-                    onChange={(e) =>
-                      updateCurrentEmployee({ email: e.target.value })
-                    }
-                    placeholder="Enter email address"
-                  />
-                </div>
+                    <div className="space-y-2">
+                      <Label>Gender</Label>
+                      <ComboBox
+                        items={genders}
+                        value={currentEmployee.gender || ''}
+                        onValueChange={(value) =>
+                          updateCurrentEmployee({ gender: value })
+                        }
+                        placeholder="Select gender"
+                        displayKey="description"
+                        valueKey="code"
+                        popoverKey="gender"
+                      />
+                    </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="phone">Phone Number</Label>
-                  <Input
-                    id="phone"
-                    className="w-full"
-                    value={formatPhoneForInput(currentEmployee.phone || '')}
-                    onChange={(e) =>
-                      updateCurrentEmployee({ phone: e.target.value })
-                    }
-                    placeholder="Enter a phone number"
-                  />
-                </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="email">Email</Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        className="w-full h-8 text-sm px-3"
+                        value={currentEmployee.email || ''}
+                        onChange={(e) =>
+                          updateCurrentEmployee({ email: e.target.value })
+                        }
+                        placeholder="Enter email address"
+                      />
+                    </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="placeOfBirth">Place of Birth</Label>
-                  <Input
-                    id="placeOfBirth"
-                    className="w-full"
-                    value={currentEmployee.placeOfBirth || ''}
-                    onChange={(e) =>
-                      updateCurrentEmployee({ placeOfBirth: e.target.value })
-                    }
-                    placeholder="Enter place of birth"
-                  />
-                </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="phone">Phone Number</Label>
+                      <PhoneInput
+                        international
+                        defaultCountry="MY"
+                        placeholder="Enter a phone number"
+                        className="w-full h-8 text-sm"
+                        value={currentEmployee.phone || ''}
+                        onChange={(val) =>
+                          updateCurrentEmployee({ phone: val || '' })
+                        }
+                      />
+                    </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="birthDate">Birth Date</Label>
-                  <Input
-                    id="birthDate"
-                    type="date"
-                    className="w-full"
-                    value={currentEmployee.birthDate || ''}
-                    onChange={(e) =>
-                      updateCurrentEmployee({ birthDate: e.target.value })
-                    }
-                  />
-                </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="placeOfBirth">Place of Birth</Label>
+                      <Input
+                        id="placeOfBirth"
+                        className="w-full h-8 text-sm px-3"
+                        value={currentEmployee.placeOfBirth || ''}
+                        onChange={(e) =>
+                          updateCurrentEmployee({
+                            placeOfBirth: e.target.value,
+                          })
+                        }
+                        placeholder="Enter place of birth"
+                      />
+                    </div>
 
-                <div className="space-y-2">
-                  <Label>Marital Status</Label>
-                  <ComboBox
-                    items={maritalStatuses}
-                    value={currentEmployee.maritalStatus || ''}
-                    onValueChange={(value) =>
-                      updateCurrentEmployee({ maritalStatus: value as any })
-                    }
-                    placeholder="Select marital status"
-                    displayKey="description"
-                    valueKey="code"
-                    popoverKey="maritalStatus"
-                  />
-                </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="birthDate">Birth Date</Label>
+                      <Input
+                        id="birthDate"
+                        type="date"
+                        className="w-full h-8 text-sm px-3"
+                        value={currentEmployee.birthDate || ''}
+                        onChange={(e) =>
+                          updateCurrentEmployee({ birthDate: e.target.value })
+                        }
+                      />
+                    </div>
 
-                <div className="space-y-2">
-                  <Label>Religion</Label>
-                  <ComboBox
-                    items={religions}
-                    value={currentEmployee.religion || ''}
-                    onValueChange={(value) =>
-                      updateCurrentEmployee({ religion: value })
-                    }
-                    placeholder="Select religion"
-                    displayKey="description"
-                    valueKey="code"
-                    popoverKey="religion"
-                  />
-                </div>
+                    <div className="space-y-2">
+                      <Label>Marital Status</Label>
+                      <ComboBox
+                        items={maritalStatuses}
+                        value={currentEmployee.maritalStatus || ''}
+                        onValueChange={(value) =>
+                          updateCurrentEmployee({ maritalStatus: value })
+                        }
+                        placeholder="Select marital status"
+                        displayKey="description"
+                        valueKey="code"
+                        popoverKey="maritalStatus"
+                      />
+                    </div>
 
-                <div className="space-y-2">
-                  <Label>Race</Label>
-                  <ComboBox
-                    items={races}
-                    value={currentEmployee.race || ''}
-                    onValueChange={(value) =>
-                      updateCurrentEmployee({ race: value })
-                    }
-                    placeholder="Select race"
-                    displayKey="description"
-                    valueKey="code"
-                    popoverKey="race"
-                  />
-                </div>
+                    <div className="space-y-2">
+                      <Label>Religion</Label>
+                      <ComboBox
+                        items={religions}
+                        value={currentEmployee.religion || ''}
+                        onValueChange={(value) =>
+                          updateCurrentEmployee({ religion: value })
+                        }
+                        placeholder="Select religion"
+                        displayKey="description"
+                        valueKey="code"
+                        popoverKey="religion"
+                      />
+                    </div>
 
-                <div className="space-y-2">
-                  <Label>Qualification</Label>
-                  <ComboBox
-                    items={qualifications}
-                    value={currentEmployee.qualification || ''}
-                    onValueChange={(value) =>
-                      updateCurrentEmployee({ qualification: value })
-                    }
-                    placeholder="Select qualification"
-                    displayKey="description"
-                    valueKey="code"
-                    popoverKey="qualification"
-                  />
+                    <div className="space-y-2">
+                      <Label>Race</Label>
+                      <ComboBox
+                        items={races}
+                        value={currentEmployee.race || ''}
+                        onValueChange={(value) =>
+                          updateCurrentEmployee({ race: value })
+                        }
+                        placeholder="Select race"
+                        displayKey="description"
+                        valueKey="code"
+                        popoverKey="race"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Qualification</Label>
+                      <ComboBox
+                        items={qualifications}
+                        value={currentEmployee.qualification || ''}
+                        onValueChange={(value) =>
+                          updateCurrentEmployee({ qualification: value })
+                        }
+                        placeholder="Select qualification"
+                        displayKey="description"
+                        valueKey="code"
+                        popoverKey="qualification"
+                      />
+                    </div>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -435,20 +798,94 @@ export default function AddEmployeePage() {
               <CardHeader>
                 <CardTitle>Address Information</CardTitle>
               </CardHeader>
-              <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-6">
+              <CardContent className="space-y-6">
+                <div className="space-y-2">
+                  <Label htmlFor="address">Residential Address</Label>
+                  <Input
+                    id="address"
+                    className="w-full h-8 text-sm px-3"
+                    value={currentEmployee.address || ''}
+                    onChange={(e) =>
+                      updateCurrentEmployee({
+                        address: e.target.value,
+                      })
+                    }
+                    placeholder="Enter residential address"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="address">Residential Address</Label>
-                    <Input
-                      id="address"
-                      className="w-full"
-                      value={currentEmployee.address || ''}
-                      onChange={(e) =>
+                    <Label>Country</Label>
+                    <ComboBox
+                      items={countries}
+                      value={currentEmployee.country || ''}
+                      onValueChange={(value) => {
                         updateCurrentEmployee({
-                          address: e.target.value,
-                        })
+                          country: value,
+                          state: '',
+                          city: '',
+                        });
+                      }}
+                      placeholder="Select country"
+                      displayKey="name"
+                      valueKey="name"
+                      popoverKey="country"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>State/Province</Label>
+                    <ComboBox
+                      items={getFilteredStates()}
+                      value={currentEmployee.state || ''}
+                      onValueChange={(value) => {
+                        updateCurrentEmployee({ state: value, city: '' });
+                      }}
+                      placeholder={
+                        currentEmployee.country
+                          ? 'Select state'
+                          : 'Select country first'
                       }
-                      placeholder="Enter residential address"
+                      displayKey="name"
+                      valueKey="name"
+                      popoverKey="state"
+                      disabled={!currentEmployee.country}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>City</Label>
+                    <ComboBox
+                      items={getFilteredCities()}
+                      value={currentEmployee.city || ''}
+                      onValueChange={(value) =>
+                        updateCurrentEmployee({ city: value })
+                      }
+                      placeholder={
+                        currentEmployee.state
+                          ? 'Select city'
+                          : 'Select state first'
+                      }
+                      displayKey="name"
+                      valueKey="name"
+                      popoverKey="city"
+                      disabled={!currentEmployee.state}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="postcode">Postcode</Label>
+                    <Input
+                      id="postcode"
+                      className="w-full h-8 text-sm px-3"
+                      value={currentEmployee.postcode || ''}
+                      onChange={(e) =>
+                        updateCurrentEmployee({ postcode: e.target.value })
+                      }
+                      placeholder="Enter postcode"
                     />
                   </div>
 
@@ -457,63 +894,13 @@ export default function AddEmployeePage() {
                     <ComboBox
                       items={countries}
                       value={currentEmployee.nationality || ''}
-                      onValueChange={(value) => {
-                        updateCurrentEmployee({ nationality: value });
-                        // Enable district selection by fetching cities when nationality is selected
-                        if (value) {
-                          getFnCities();
-                        }
-                      }}
+                      onValueChange={(value) =>
+                        updateCurrentEmployee({ nationality: value })
+                      }
                       placeholder="Select nationality"
                       displayKey="name"
                       valueKey="name"
                       popoverKey="nationality"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="postcode">Postcode</Label>
-                    <Select
-                      value={currentEmployee.postcode || ''}
-                      onValueChange={(value) =>
-                        updateCurrentEmployee({ postcode: value })
-                      }
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Select postcode" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="40460">40460</SelectItem>
-                        <SelectItem value="40470">40470</SelectItem>
-                        <SelectItem value="40000">40000</SelectItem>
-                        <SelectItem value="47400">47400</SelectItem>
-                        <SelectItem value="47500">47500</SelectItem>
-                        <SelectItem value="46200">46200</SelectItem>
-                        <SelectItem value="43000">43000</SelectItem>
-                        <SelectItem value="47100">47100</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className="space-y-6">
-                  <div className="space-y-2">
-                    <Label>District</Label>
-                    <ComboBox
-                      items={cities}
-                      value={currentEmployee.district || ''}
-                      onValueChange={(value) =>
-                        updateCurrentEmployee({ district: value })
-                      }
-                      placeholder={
-                        currentEmployee.nationality
-                          ? 'Select district'
-                          : 'Select nationality first'
-                      }
-                      displayKey="name"
-                      valueKey="name"
-                      popoverKey="district"
-                      disabled={!currentEmployee.nationality}
                     />
                   </div>
                 </div>
@@ -531,7 +918,7 @@ export default function AddEmployeePage() {
                   <Label htmlFor="emergencyContactName">Contact Name</Label>
                   <Input
                     id="emergencyContactName"
-                    className="w-full"
+                    className="w-full h-8 text-sm px-3"
                     value={currentEmployee.emergencyContactName || ''}
                     onChange={(e) =>
                       updateCurrentEmployee({
@@ -548,7 +935,7 @@ export default function AddEmployeePage() {
                   </Label>
                   <Input
                     id="emergencyContactRelationship"
-                    className="w-full"
+                    className="w-full h-8 text-sm px-3"
                     value={currentEmployee.emergencyContactRelationship || ''}
                     onChange={(e) =>
                       updateCurrentEmployee({
@@ -561,18 +948,17 @@ export default function AddEmployeePage() {
 
                 <div className="space-y-2 md:col-span-2">
                   <Label htmlFor="emergencyContactPhone">Phone Number</Label>
-                  <Input
-                    id="emergencyContactPhone"
-                    className="w-full"
-                    value={formatPhoneForInput(
-                      currentEmployee.emergencyContactPhone || ''
-                    )}
-                    onChange={(e) =>
+                  <PhoneInput
+                    international
+                    defaultCountry="MY"
+                    placeholder="Enter emergency contact phone number"
+                    className="w-full h-8 text-sm"
+                    value={currentEmployee.emergencyContactPhone || ''}
+                    onChange={(val) =>
                       updateCurrentEmployee({
-                        emergencyContactPhone: e.target.value,
+                        emergencyContactPhone: val || '',
                       })
                     }
-                    placeholder="Enter emergency contact phone number"
                   />
                 </div>
               </CardContent>
@@ -633,6 +1019,7 @@ export default function AddEmployeePage() {
                             })
                           }
                           placeholder="e.g., Bachelor Degree"
+                          className="h-8 text-sm px-3"
                         />
                       </div>
 
@@ -651,6 +1038,7 @@ export default function AddEmployeePage() {
                             })
                           }
                           placeholder="e.g., University of Malaysia"
+                          className="h-8 text-sm px-3"
                         />
                       </div>
 
@@ -669,6 +1057,7 @@ export default function AddEmployeePage() {
                             })
                           }
                           placeholder="e.g., Computer Science"
+                          className="h-8 text-sm px-3"
                         />
                       </div>
 
@@ -687,6 +1076,7 @@ export default function AddEmployeePage() {
                             })
                           }
                           placeholder="e.g., 3.5"
+                          className="h-8 text-sm px-3"
                         />
                       </div>
 
@@ -705,6 +1095,7 @@ export default function AddEmployeePage() {
                             })
                           }
                           placeholder="e.g., 2017"
+                          className="h-8 text-sm px-3"
                         />
                       </div>
 
@@ -723,6 +1114,7 @@ export default function AddEmployeePage() {
                             })
                           }
                           placeholder="e.g., 2021"
+                          className="h-8 text-sm px-3"
                         />
                       </div>
                     </div>
@@ -817,6 +1209,7 @@ export default function AddEmployeePage() {
                             })
                           }
                           placeholder="e.g., Tech Corp"
+                          className="h-8 text-sm px-3"
                         />
                       </div>
 
@@ -857,13 +1250,19 @@ export default function AddEmployeePage() {
                             })
                           }
                         >
-                          <SelectTrigger className="w-full">
+                          <SelectTrigger className="w-full h-8 text-sm px-3">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="Onsite">Onsite</SelectItem>
-                            <SelectItem value="Remote">Remote</SelectItem>
-                            <SelectItem value="Hybrid">Hybrid</SelectItem>
+                            <SelectItem value="Onsite" className="text-sm">
+                              Onsite
+                            </SelectItem>
+                            <SelectItem value="Remote" className="text-sm">
+                              Remote
+                            </SelectItem>
+                            <SelectItem value="Hybrid" className="text-sm">
+                              Hybrid
+                            </SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -883,6 +1282,7 @@ export default function AddEmployeePage() {
                               ),
                             })
                           }
+                          className="h-8 text-sm px-3"
                         />
                       </div>
 
@@ -902,6 +1302,7 @@ export default function AddEmployeePage() {
                             })
                           }
                           disabled={career.isCurrent}
+                          className="h-8 text-sm px-3"
                         />
                       </div>
                     </div>
@@ -989,16 +1390,28 @@ export default function AddEmployeePage() {
                             })
                           }
                         >
-                          <SelectTrigger className="w-full">
+                          <SelectTrigger className="w-full h-8 text-sm px-3">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="Father">Father</SelectItem>
-                            <SelectItem value="Mother">Mother</SelectItem>
-                            <SelectItem value="Siblings">Siblings</SelectItem>
-                            <SelectItem value="Husband">Husband</SelectItem>
-                            <SelectItem value="Wife">Wife</SelectItem>
-                            <SelectItem value="Children">Children</SelectItem>
+                            <SelectItem value="Father" className="text-sm">
+                              Father
+                            </SelectItem>
+                            <SelectItem value="Mother" className="text-sm">
+                              Mother
+                            </SelectItem>
+                            <SelectItem value="Siblings" className="text-sm">
+                              Siblings
+                            </SelectItem>
+                            <SelectItem value="Husband" className="text-sm">
+                              Husband
+                            </SelectItem>
+                            <SelectItem value="Wife" className="text-sm">
+                              Wife
+                            </SelectItem>
+                            <SelectItem value="Children" className="text-sm">
+                              Children
+                            </SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -1017,30 +1430,34 @@ export default function AddEmployeePage() {
                             })
                           }
                           placeholder="Enter full name"
+                          className="h-8 text-sm px-3"
                         />
                       </div>
 
                       <div className="space-y-2">
                         <Label>Phone Number</Label>
-                        <Input
-                          value={(member as any).phoneNumber || ''}
-                          onChange={(e) =>
+                        <PhoneInput
+                          international
+                          defaultCountry="MY"
+                          placeholder="Enter phone number"
+                          className="w-full h-8 text-sm"
+                          value={member.phoneNumber || ''}
+                          onChange={(val) =>
                             updateCurrentEmployee({
                               family: currentEmployee.family?.map((f) =>
                                 f.id === member.id
-                                  ? { ...f, phoneNumber: e.target.value }
+                                  ? { ...f, phoneNumber: val || '' }
                                   : f
                               ),
                             })
                           }
-                          placeholder="Enter phone number"
                         />
                       </div>
 
                       <div className="space-y-2">
                         <Label>Occupation</Label>
                         <Input
-                          value={(member as any).occupation || ''}
+                          value={member.occupation || ''}
                           onChange={(e) =>
                             updateCurrentEmployee({
                               family: currentEmployee.family?.map((f) =>
@@ -1051,13 +1468,14 @@ export default function AddEmployeePage() {
                             })
                           }
                           placeholder="Enter occupation"
+                          className="h-8 text-sm px-3"
                         />
                       </div>
 
                       <div className="space-y-2 md:col-span-2">
                         <Label>Address</Label>
                         <Input
-                          value={(member as any).address || ''}
+                          value={member.address || ''}
                           onChange={(e) =>
                             updateCurrentEmployee({
                               family: currentEmployee.family?.map((f) =>
@@ -1068,6 +1486,7 @@ export default function AddEmployeePage() {
                             })
                           }
                           placeholder="Enter address"
+                          className="h-8 text-sm px-3"
                         />
                       </div>
                     </div>

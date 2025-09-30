@@ -13,7 +13,7 @@ export default function DashboardLayout({
   // // console.log('test', menuSidebarActive);
   const menuSidebarActive = useMenuStore((state) => state.menuSidebarActive);
   return (
-    <div className="flex h-full bg-[#F1F1F5]">
+    <div className="flex bg-[#F1F1F5]">
       {/*LEFT SIDEBAR*/}
       <div
         className={`transition-all duration-300 ease-in-out ${

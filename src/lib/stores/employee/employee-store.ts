@@ -1,244 +1,542 @@
 import { create } from 'zustand';
-
-export interface Education {
-  id: string;
-  degree: string;
-  institution: string;
-  field: string;
-  gpa: string;
-  startYear: string;
-  endYear: string;
-}
-
-export interface Career {
-  id: string;
-  position: string;
-  company: string;
-  employmentType: 'Full Time' | 'Part Time' | 'Contract' | 'Internship';
-  workType: 'Onsite' | 'Remote' | 'Hybrid';
-  startDate: string;
-  endDate: string;
-  isCurrent: boolean;
-}
-
-export interface FamilyMember {
-  id: string;
-  type: 'Father' | 'Mother' | 'Siblings' | 'Husband' | 'Wife' | 'Children';
-  name: string;
-}
+import type { ApiResponse } from 'apisauce';
+import {
+  getAllEmployees,
+  getEmployeeById,
+  createEmployee,
+  updateEmployee,
+  deleteEmployee,
+  getEmployeeCompleteProfile,
+  getEmployeePersonal,
+  updateEmployeePersonal,
+  getEmergencyContacts,
+  updateEmergencyContact,
+} from '@/services/api/employee';
 
 export interface Employee {
-  id?: string;
-  fullName: string;
-  employeeId: string;
-  gender?: 'Male' | 'Female' | 'Other';
+  id: number;
+  company_id: number;
+  employee_no: string;
+  employee_status: boolean;
+  first_name: string;
+  last_name: string;
+  email: string;
+  joined_date: string;
+  confirmed_date: string | null;
+  resigned_date: string | null;
+  current_reporting_to: number | null;
+  company_name: string;
+  company_code: string;
+  manager_name: string | null;
+  job_title_id: number | null;
+  job_title: string | null;
+  department_id: number | null;
+  department_name: string | null;
+  division_id: number | null;
+  division_name: string | null;
+  branch_id: number | null;
+  branch_name: string | null;
+  img_url: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface BasicInfo {
+  id: number;
+  company_id: number;
+  employee_no: string;
+  employee_status: boolean;
+  first_name: string;
+  last_name: string;
+  email: string;
+  joined_date: string;
+  confirmed_date: string | null;
+  resigned_date: string | null;
+  probation_end_date: string | null;
+  retired_date: string | null;
+  current_reporting_to: number | null;
+  created_at: string;
+  updated_at: string;
+  company_name: string;
+  company_code: string;
+  manager_name: string | null;
+  manager_employee_no: string | null;
+}
+
+export interface PersonalInfo {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  created_by: number;
+  updated_by: number;
+  employee_id: number;
+  house_tel_no: string | null;
+  mobile_no: string | null;
+  personal_email: string | null;
+  address: string | null;
+  postal: string | null;
+  city_id: number | null;
+  state_id: number | null;
+  country_id: number | null;
+  dob: string | null;
+  gender_id: number | null;
+  nric_no: string | null;
+  race_id: number | null;
+  religion_id: number | null;
+  marital_status_id: number | null;
+  no_of_children: number | null;
+  spouse_name: string | null;
+  spouse_contact_no: string | null;
+  img_url: string | null;
+  city_name: string | null;
+  state_name: string | null;
+  country_name: string | null;
+  gender: string | null;
+  race: string | null;
+  religion: string | null;
+  marital_status: string | null;
+}
+
+export interface EmergencyContact {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  created_by: number;
+  updated_by: number;
+  employee_id: number;
+  contact_name: string;
+  relationship: string;
+  contact_no: string;
+  email: string | null;
+  address: string | null;
+  is_primary: boolean;
+  priority_order: number;
+}
+
+export interface SystemAccess {
+  id: number;
+  employee_id: number;
+  device_id: string | null;
+  platform: string | null;
+  enable_notification: boolean;
+  last_login_at: string | null;
+  login_attempts: number;
+  is_locked: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CompleteEmployeeProfile {
+  basicInfo: BasicInfo;
+  personalInfo: PersonalInfo | null;
+  employmentInfo: any | null;
+  documents: any[];
+  emergencyContacts: EmergencyContact[];
+  systemAccess: SystemAccess | null;
+}
+
+export interface CreateEmployeePayload {
+  company_id: number;
+  employee_no: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  joined_date: string;
+  confirmed_date?: string | null;
+  probation_end_date?: string | null;
+  current_reporting_to?: number | null;
+  employee_status?: boolean;
+}
+
+export interface UpdateEmployeePayload {
+  company_id?: number;
+  employee_no?: string;
+  first_name?: string;
+  last_name?: string;
   email?: string;
-  phone?: string;
-  placeOfBirth?: string;
-  birthDate?: string;
-  bloodType?: string;
-  maritalStatus?: 'Single' | 'Married' | 'Divorced' | 'Widowed';
-  religion?: string;
-  race?: string;
-  qualification?: string;
-  address?: string;
-  nationality?: string;
-  postcode?: string;
-  province?: string;
-  district?: string;
-  emergencyContactName?: string;
-  emergencyContactRelationship?: string;
-  emergencyContactPhone?: string;
-  education?: Education[];
-  careerHistory?: Career[];
-  family?: FamilyMember[];
+  joined_date?: string;
+  confirmed_date?: string | null;
+  probation_end_date?: string | null;
+  resigned_date?: string | null;
+  retired_date?: string | null;
+  current_reporting_to?: number | null;
+  employee_status?: boolean;
 }
 
-interface EmployeeStore {
+interface EmployeeListObject {
+  status: string;
+  results: number;
+  data: {
+    employees: Employee[];
+  };
+}
+
+interface EmployeeDetailObject {
+  status: string;
+  data: {
+    employee: Employee;
+  };
+}
+
+interface CompleteProfileObject {
+  status: string;
+  data: {
+    employee: CompleteEmployeeProfile;
+  };
+}
+
+interface EmployeeState {
   employees: Employee[];
-  currentEmployee: Employee;
-  updateCurrentEmployee: (updates: Partial<Employee>) => void;
-  addEducation: (education: Omit<Education, 'id'>) => void;
-  removeEducation: (id: string) => void;
-  addCareer: (career: Omit<Career, 'id'>) => void;
-  removeCareer: (id: string) => void;
-  addFamilyMember: (member: Omit<FamilyMember, 'id'>) => void;
-  removeFamilyMember: (id: string) => void;
-  saveEmployee: () => void;
-  resetCurrentEmployee: () => void;
-  getEmployeeById: (id: string) => Employee | undefined;
+  selectedEmployee: Employee | null;
+  completeProfile: CompleteEmployeeProfile | null;
+  loading: boolean;
+  error: string | null;
+  getAllEmployees: () => Promise<void>;
+  getEmployeeById: (id: number) => Promise<ApiResponse<any>>;
+  getEmployeeCompleteProfile: (id: number) => Promise<ApiResponse<any>>;
+  getEmployeePersonal: (id: number) => Promise<ApiResponse<any>>;
+  updateEmployeePersonal: (
+    id: number,
+    data: object
+  ) => Promise<ApiResponse<any>>;
+  getEmergencyContacts: (id: number) => Promise<ApiResponse<any>>;
+  updateEmergencyContact: (
+    employeeId: number,
+    contactId: number,
+    data: object
+  ) => Promise<ApiResponse<any>>;
+  createEmployee: (data: CreateEmployeePayload) => Promise<ApiResponse<any>>;
+  updateEmployee: (
+    id: number,
+    data: UpdateEmployeePayload
+  ) => Promise<ApiResponse<any>>;
+  deleteEmployee: (id: number) => Promise<ApiResponse<any>>;
+  clearError: () => void;
+  resetSelectedEmployee: () => void;
 }
 
-const initialEmployee: Employee = {
-  fullName: '',
-  employeeId: '',
-  education: [],
-  careerHistory: [],
-  family: [],
-};
+export const useEmployeeStore = create<EmployeeState>((set, get) => ({
+  employees: [],
+  selectedEmployee: null,
+  completeProfile: null,
+  loading: false,
+  error: null,
 
-export const useEmployeeStore = create<EmployeeStore>((set, get) => ({
-  employees: [
-    // Sample employee data
-    {
-      id: '1',
-      fullName: 'Sarah Johnson',
-      employeeId: '52379841650329I7',
-      gender: 'Female',
-      email: 'sarah.johnson@email.com',
-      phone: '+60127934621',
-      placeOfBirth: 'Malaysia',
-      birthDate: '1995-04-25',
-      bloodType: 'AB',
-      maritalStatus: 'Married',
-      religion: 'Catholic',
-      race: 'Malay',
-      qualification: 'Professional',
-      address: 'Kuala Lumpur',
-      nationality: 'Malaysian',
-      emergencyContactName: 'John Doe',
-      emergencyContactRelationship: 'Husband',
-      emergencyContactPhone: '+60132535462',
-      education: [
-        {
-          id: '1',
-          degree: 'Master Degree - Universiti Malaya',
-          institution: 'Universiti Malaya',
-          field: 'Master of Informatics Engineering',
-          gpa: '3.5',
-          startYear: '2017',
-          endYear: '2019',
-        },
-        {
-          id: '2',
-          degree: 'Bachelor Degree - Kolej Poly-Tech Mara',
-          institution: 'Kolej Poly-Tech Mara',
-          field: 'Bachelor of Informatics Engineering',
-          gpa: '3.5',
-          startYear: '2013',
-          endYear: '2017',
-        },
-      ],
-      careerHistory: [
-        {
-          id: '1',
-          position: 'Product Designer',
-          company: 'Aix Insight Sdn Bhd',
-          employmentType: 'Full Time',
-          workType: 'Onsite',
-          startDate: '2023-01-01',
-          endDate: '',
-          isCurrent: true,
-        },
-        {
-          id: '2',
-          position: 'UI/UX Designer',
-          company: 'JomKaki',
-          employmentType: 'Full Time',
-          workType: 'Remote',
-          startDate: '2020-06-01',
-          endDate: '2022-12-01',
-          isCurrent: false,
-        },
-        {
-          id: '3',
-          position: 'UI Designer',
-          company: 'Masjidi',
-          employmentType: 'Internship',
-          workType: 'Onsite',
-          startDate: '2020-04-01',
-          endDate: '2020-06-01',
-          isCurrent: false,
-        },
-      ],
-      family: [
-        { id: '1', type: 'Father', name: 'William Johnson' },
-        { id: '2', type: 'Mother', name: 'Elizabeth Johnson' },
-        { id: '3', type: 'Siblings', name: 'Emily Johnson' },
-        { id: '4', type: 'Siblings', name: 'David Johnson' },
-        { id: '5', type: 'Husband', name: 'John Doe' },
-        { id: '6', type: 'Children', name: 'Olivia Doe' },
-      ],
-    },
-  ],
-  currentEmployee: initialEmployee,
-  updateCurrentEmployee: (updates) =>
-    set((state) => ({
-      currentEmployee: { ...state.currentEmployee, ...updates },
-    })),
-  addEducation: (education) =>
-    set((state) => ({
-      currentEmployee: {
-        ...state.currentEmployee,
-        education: [
-          ...(state.currentEmployee.education || []),
-          { ...education, id: Date.now().toString() },
-        ],
-      },
-    })),
-  removeEducation: (id) =>
-    set((state) => ({
-      currentEmployee: {
-        ...state.currentEmployee,
-        education: state.currentEmployee.education?.filter((e) => e.id !== id),
-      },
-    })),
-  addCareer: (career) =>
-    set((state) => ({
-      currentEmployee: {
-        ...state.currentEmployee,
-        careerHistory: [
-          ...(state.currentEmployee.careerHistory || []),
-          { ...career, id: Date.now().toString() },
-        ],
-      },
-    })),
-  removeCareer: (id) =>
-    set((state) => ({
-      currentEmployee: {
-        ...state.currentEmployee,
-        careerHistory: state.currentEmployee.careerHistory?.filter(
-          (c) => c.id !== id
-        ),
-      },
-    })),
-  addFamilyMember: (member) =>
-    set((state) => ({
-      currentEmployee: {
-        ...state.currentEmployee,
-        family: [
-          ...(state.currentEmployee.family || []),
-          { ...member, id: Date.now().toString() },
-        ],
-      },
-    })),
-  removeFamilyMember: (id) =>
-    set((state) => ({
-      currentEmployee: {
-        ...state.currentEmployee,
-        family: state.currentEmployee.family?.filter((f) => f.id !== id),
-      },
-    })),
-  saveEmployee: () =>
-    set((state) => {
-      const newEmployee = {
-        ...state.currentEmployee,
-        id: state.currentEmployee.id || Date.now().toString(),
-      };
-      const existingIndex = state.employees.findIndex(
-        (e) => e.id === newEmployee.id
-      );
-
-      if (existingIndex >= 0) {
-        // Update existing employee
-        const updatedEmployees = [...state.employees];
-        updatedEmployees[existingIndex] = newEmployee;
-        return { employees: updatedEmployees };
+  getAllEmployees: async () => {
+    set({ loading: true, error: null });
+    try {
+      const response = await getAllEmployees();
+      if (response.ok) {
+        const fullResponse = response.data as EmployeeListObject;
+        set({
+          employees: fullResponse.data.employees,
+          loading: false,
+        });
       } else {
-        // Add new employee
-        return { employees: [...state.employees, newEmployee] };
+        set({
+          error: 'Failed to fetch employees',
+          loading: false,
+        });
       }
-    }),
-  resetCurrentEmployee: () => set({ currentEmployee: initialEmployee }),
-  getEmployeeById: (id) => get().employees.find((e) => e.id === id),
+    } catch (error) {
+      set({
+        error:
+          error instanceof Error ? error.message : 'Unknown error occurred',
+        loading: false,
+      });
+    }
+  },
+
+  getEmployeeById: async (id: number): Promise<ApiResponse<any>> => {
+    set({ loading: true, error: null });
+    try {
+      const response = await getEmployeeById(id);
+      if (response.ok) {
+        const fullResponse = response.data as EmployeeDetailObject;
+        set({
+          selectedEmployee: fullResponse.data.employee,
+          loading: false,
+        });
+      } else {
+        set({
+          error: 'Failed to fetch employee details',
+          loading: false,
+        });
+      }
+      return response;
+    } catch (error) {
+      set({
+        selectedEmployee: null,
+        error:
+          error instanceof Error ? error.message : 'Unknown error occurred',
+        loading: false,
+      });
+      return {
+        ok: false,
+        status: 500,
+        data: {
+          status: 'error',
+          message:
+            'An unexpected error occurred while fetching employee details.',
+        },
+      } as ApiResponse<any>;
+    }
+  },
+
+  getEmployeeCompleteProfile: async (id: number): Promise<ApiResponse<any>> => {
+    set({ loading: true, error: null });
+    try {
+      const response = await getEmployeeCompleteProfile(id);
+      if (response.ok) {
+        const fullResponse = response.data as CompleteProfileObject;
+        set({
+          completeProfile: fullResponse.data.employee,
+          loading: false,
+        });
+      } else {
+        set({
+          error: 'Failed to fetch complete employee profile',
+          loading: false,
+        });
+      }
+      return response;
+    } catch (error) {
+      set({
+        completeProfile: null,
+        error:
+          error instanceof Error ? error.message : 'Unknown error occurred',
+        loading: false,
+      });
+      return {
+        ok: false,
+        status: 500,
+        data: {
+          status: 'error',
+          message:
+            'An unexpected error occurred while fetching complete employee profile.',
+        },
+      } as ApiResponse<any>;
+    }
+  },
+
+  getEmployeePersonal: async (id: number): Promise<ApiResponse<any>> => {
+    set({ loading: true, error: null });
+    try {
+      const response = await getEmployeePersonal(id);
+      if (!response.ok) {
+        set({
+          error: 'Failed to fetch employee personal information',
+          loading: false,
+        });
+      } else {
+        set({ loading: false });
+      }
+      return response;
+    } catch (error) {
+      set({
+        error:
+          error instanceof Error ? error.message : 'Unknown error occurred',
+        loading: false,
+      });
+      return {
+        ok: false,
+        status: 500,
+        data: {
+          status: 'error',
+          message:
+            'An unexpected error occurred while fetching personal information.',
+        },
+      } as ApiResponse<any>;
+    }
+  },
+
+  updateEmployeePersonal: async (
+    id: number,
+    data: object
+  ): Promise<ApiResponse<any>> => {
+    set({ loading: true, error: null });
+    try {
+      const response = await updateEmployeePersonal(id, data);
+      if (response.ok) {
+        // Refresh complete profile after update
+        get().getEmployeeCompleteProfile(id);
+      }
+      set({ loading: false });
+      return response;
+    } catch (error) {
+      set({
+        error:
+          error instanceof Error ? error.message : 'Unknown error occurred',
+        loading: false,
+      });
+      return {
+        ok: false,
+        status: 500,
+        data: {
+          status: 'error',
+          message:
+            'An unexpected error occurred while updating personal information.',
+        },
+      } as ApiResponse<any>;
+    }
+  },
+
+  getEmergencyContacts: async (id: number): Promise<ApiResponse<any>> => {
+    set({ loading: true, error: null });
+    try {
+      const response = await getEmergencyContacts(id);
+      if (!response.ok) {
+        set({
+          error: 'Failed to fetch emergency contacts',
+          loading: false,
+        });
+      } else {
+        set({ loading: false });
+      }
+      return response;
+    } catch (error) {
+      set({
+        error:
+          error instanceof Error ? error.message : 'Unknown error occurred',
+        loading: false,
+      });
+      return {
+        ok: false,
+        status: 500,
+        data: {
+          status: 'error',
+          message:
+            'An unexpected error occurred while fetching emergency contacts.',
+        },
+      } as ApiResponse<any>;
+    }
+  },
+
+  updateEmergencyContact: async (
+    employeeId: number,
+    contactId: number,
+    data: object
+  ): Promise<ApiResponse<any>> => {
+    set({ loading: true, error: null });
+    try {
+      const response = await updateEmergencyContact(
+        employeeId,
+        contactId,
+        data
+      );
+      if (response.ok) {
+        // Refresh complete profile after update
+        get().getEmployeeCompleteProfile(employeeId);
+      }
+      set({ loading: false });
+      return response;
+    } catch (error) {
+      set({
+        error:
+          error instanceof Error ? error.message : 'Unknown error occurred',
+        loading: false,
+      });
+      return {
+        ok: false,
+        status: 500,
+        data: {
+          status: 'error',
+          message:
+            'An unexpected error occurred while updating emergency contact.',
+        },
+      } as ApiResponse<any>;
+    }
+  },
+
+  createEmployee: async (data: CreateEmployeePayload) => {
+    set({ loading: true, error: null });
+    try {
+      const response = await createEmployee(data);
+      if (response.ok) {
+        get().getAllEmployees();
+      }
+      set({ loading: false });
+      return response;
+    } catch (error) {
+      set({
+        error:
+          error instanceof Error ? error.message : 'Unknown error occurred',
+        loading: false,
+      });
+      return {
+        ok: false,
+        status: 500,
+        data: {
+          status: 'error',
+          message: 'An unexpected error occurred while creating employee.',
+        },
+      } as ApiResponse<any>;
+    }
+  },
+
+  updateEmployee: async (id: number, data: UpdateEmployeePayload) => {
+    set({ loading: true, error: null });
+    try {
+      const response = await updateEmployee(id, data);
+      if (response.ok) {
+        get().getAllEmployees();
+        if (get().selectedEmployee?.id === id) {
+          get().getEmployeeById(id);
+        }
+      }
+      set({ loading: false });
+      return response;
+    } catch (error) {
+      set({
+        error:
+          error instanceof Error ? error.message : 'Unknown error occurred',
+        loading: false,
+      });
+      return {
+        ok: false,
+        status: 500,
+        data: {
+          status: 'error',
+          message: 'An unexpected error occurred while updating employee.',
+        },
+      } as ApiResponse<any>;
+    }
+  },
+
+  deleteEmployee: async (id: number) => {
+    set({ loading: true, error: null });
+    try {
+      const response = await deleteEmployee(id);
+      if (response.ok) {
+        get().getAllEmployees();
+        if (get().selectedEmployee?.id === id) {
+          set({ selectedEmployee: null });
+        }
+      }
+      set({ loading: false });
+      return response;
+    } catch (error) {
+      set({
+        error:
+          error instanceof Error ? error.message : 'Unknown error occurred',
+        loading: false,
+      });
+      return {
+        ok: false,
+        status: 500,
+        data: {
+          status: 'error',
+          message: 'An unexpected error occurred while deleting employee.',
+        },
+      } as ApiResponse<any>;
+    }
+  },
+
+  clearError: () => {
+    set({ error: null });
+  },
+
+  resetSelectedEmployee: () => {
+    set({ selectedEmployee: null });
+  },
 }));

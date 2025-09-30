@@ -1,22 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import {
-  Bell,
-  BriefcaseBusiness,
-  ChevronDown,
-  LogOut,
-  PanelLeft,
-  PlusIcon,
-  Settings,
-  User,
-  LayoutGrid,
-} from 'lucide-react';
+import { Bell, ChevronDown, LogOut, PanelLeft, LayoutGrid } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -25,11 +14,82 @@ import {
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
 import { usePathname, useRouter } from 'next/navigation';
-import { toast } from 'sonner';
 import { useMenuStore } from '@/lib/stores/menu';
 
 const domain = process.env.NEXT_PUBLIC_APP_URL;
 const prodURLAuth = domain + '/auth/';
+
+const menuItems = [
+  {
+    title: 'Admin',
+    href: '/admin',
+    children: [
+      {
+        title: 'Add Employee',
+        href: '/admin/add-employee',
+      },
+      {
+        title: 'Employee',
+        href: '/admin/employee',
+      },
+      {
+        title: 'HR Configuration',
+        href: '/admin/hr-configuration',
+        children: [
+          {
+            title: 'Company',
+            href: '/admin/hr-configuration/company',
+          },
+          {
+            title: 'Region',
+            href: '/admin/hr-configuration/region',
+          },
+          {
+            title: 'Branch',
+            href: '/admin/hr-configuration/branch',
+          },
+          {
+            title: 'Department',
+            href: '/admin/hr-configuration/department',
+          },
+          {
+            title: 'Division',
+            href: '/admin/hr-configuration/division',
+          },
+          {
+            title: 'Leave Status',
+            href: '/admin/hr-configuration/leave-status',
+          },
+          {
+            title: 'Leave Types',
+            href: '/admin/hr-configuration/leave-types',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Setting',
+    href: '/setting',
+  },
+];
+
+const findPageTitle = (pathname: string): string => {
+  const findInItems = (items: any[], path: string): string | null => {
+    for (const item of items) {
+      if (item.href === path) {
+        return item.title;
+      }
+      if (item.children) {
+        const found = findInItems(item.children, path);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+
+  return findInItems(menuItems, pathname) || '';
+};
 
 // Helper function to decode JWT token
 export function decodeJWT(token: string) {
@@ -56,6 +116,7 @@ const Navbar = () => {
   const pathName = usePathname();
   const [urlPath, setUrlPath] = useState('');
   const [urlPrefix, setUrlPrefix] = useState('');
+  const [pageTitle, setPageTitle] = useState('Dashboard');
 
   const handleSSOHomepageClick = async () => {};
 
@@ -72,6 +133,8 @@ const Navbar = () => {
     const path = pathName.replace(`/${prefix}`, '') || '/';
     setUrlPath(path);
     setUrlPrefix(prefix);
+
+    setPageTitle(findPageTitle(pathName));
   }, [pathName, urlPrefix]);
 
   return (
@@ -85,14 +148,7 @@ const Navbar = () => {
           <PanelLeft size={18} />
         </div>
         <div className="hidden md:flex ">
-          <h1 className="text-lg font-medium w-[200px]">
-            {urlPath == '/' ? 'Dashboard' : <></>}
-            {urlPath == '/add-employee' ? 'Add Employee' : <></>}
-            {urlPath == '/valuation' ? 'Valuation' : <></>}
-            {urlPath.startsWith('/case-detail') && 'Case Detail'}
-            {urlPath == '/setting' ? 'Setting' : <></>}
-            {urlPath.includes('/configuration') && 'Configuration'}
-          </h1>
+          <h1 className="text-lg font-medium w-[200px]">{pageTitle}</h1>
         </div>
         {/* Notification Icon, Quick Link and User */}
         <div className="flex items-center gap-6 justify-end w-full">

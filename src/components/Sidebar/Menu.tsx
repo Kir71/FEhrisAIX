@@ -3,15 +3,18 @@
 import {
   LayoutDashboard,
   BriefcaseBusiness,
-  FileBarChartIcon as FileChartColumnIncreasing,
-  CalendarDays,
   Bolt,
   ChevronDown,
   ChevronRight,
-  MonitorIcon as MonitorCog,
   Database,
   UserRound,
-  HandCoins,
+  Building2,
+  MapPin,
+  GitBranch,
+  Users,
+  Layers,
+  Clock,
+  FileText,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -24,24 +27,56 @@ const menuItems = [
     icon: LayoutDashboard,
   },
   {
-    title: 'Setting',
-    href: '/setting',
-    icon: Bolt,
-  },
-  {
-    title: 'Configuration',
-    href: '/configuration',
-    icon: MonitorCog,
+    title: 'Admin',
+    href: '/admin',
+    icon: Users,
     children: [
       {
-        title: 'Users Management',
-        href: '/configuration/user-management',
+        title: 'Add Employee',
+        href: '/add-employee',
         icon: UserRound,
       },
       {
-        title: 'Client Management',
-        href: '/configuration/client-management',
-        icon: Database,
+        title: 'HR Configuration',
+        href: '/hr-configuration',
+        icon: BriefcaseBusiness,
+        children: [
+          {
+            title: 'Company',
+            href: '/hr-configuration/company',
+            icon: Building2,
+          },
+          {
+            title: 'Region',
+            href: '/hr-configuration/region',
+            icon: MapPin,
+          },
+          {
+            title: 'Branch',
+            href: '/hr-configuration/branch',
+            icon: GitBranch,
+          },
+          {
+            title: 'Department',
+            href: '/hr-configuration/department',
+            icon: Layers,
+          },
+          {
+            title: 'Division',
+            href: '/hr-configuration/division',
+            icon: Database,
+          },
+          {
+            title: 'Leave Status',
+            href: '/hr-configuration/leave-status',
+            icon: Clock,
+          },
+          {
+            title: 'Leave Types',
+            href: '/hr-configuration/leave-types',
+            icon: FileText,
+          },
+        ],
       },
     ],
   },
@@ -67,9 +102,14 @@ const Menu = () => {
 
     allowedMenuItems.forEach((item) => {
       if (item.children) {
-        const hasActiveChild = item.children.some(
-          (child) => child.href === path
-        );
+        const hasActiveChild = item.children.some((child) => {
+          if (child.children) {
+            return child.children.some(
+              (grandchild) => grandchild.href === path
+            );
+          }
+          return child.href === path;
+        });
         if (hasActiveChild && !expandedMenus.includes(item.href)) {
           setExpandedMenus((prev) => [...prev, item.href]);
         }
@@ -87,107 +127,214 @@ const Menu = () => {
 
   const isParentActive = (item: any) => {
     if (item.children) {
-      return item.children.some((child: any) => child.href === activeMenu);
+      return item.children.some((child: any) => {
+        if (child.children) {
+          return child.children.some(
+            (grandchild: any) => grandchild.href === activeMenu
+          );
+        }
+        return child.href === activeMenu;
+      });
     }
     return false;
   };
 
   return (
     <div className="mt-4 text-sm">
-      <div className="flex flex-col gap-2">
-        <span className="hidden lg:block text-gray-500 font-medium my-2 px-4">
+      <div className="flex flex-col">
+        <span className="text-gray-500 font-medium mb-3 px-4 text-xs">
           Main Menu
         </span>
-        {allowedMenuItems.map((item, index) => {
-          const fullUrl =
-            urlPrefix === '/' ? item.href : `${urlPrefix}${item.href}`;
-          const isActive = activeMenu === item.href;
-          const isExpanded = expandedMenus.includes(item.href);
-          const hasActiveChild = isParentActive(item);
+        <div className="space-y-1">
+          {allowedMenuItems.map((item, index) => {
+            const fullUrl =
+              urlPrefix === '/' ? item.href : `${urlPrefix}${item.href}`;
+            const isActive = activeMenu === item.href;
+            const isExpanded = expandedMenus.includes(item.href);
+            const hasActiveChild = isParentActive(item);
 
-          return (
-            <div key={index}>
-              {/* Parent Menu Item */}
-              {item.children ? (
-                <div
-                  onClick={() => toggleMenu(item.href)}
-                  className={`flex items-center justify-center lg:justify-between gap-4 py-2 cursor-pointer ${
-                    isActive || hasActiveChild ? 'bg-gray-200' : ''
-                  } xs:justify-center mx-4 px-2 hover:bg-gray-300 rounded-md`}
-                >
-                  <div className="flex items-center gap-4">
+            return (
+              <div key={index}>
+                {/* Parent Menu Item */}
+                {item.children ? (
+                  <div
+                    onClick={() => toggleMenu(item.href)}
+                    className={`flex items-center justify-between py-2.5 px-4 mx-2 cursor-pointer rounded-lg transition-all duration-200 ${
+                      isActive || hasActiveChild
+                        ? 'bg-blue-50 text-blue-700'
+                        : 'text-gray-700 hover:bg-gray-100'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      {item.icon && (
+                        <item.icon
+                          size={18}
+                          className={
+                            isActive || hasActiveChild
+                              ? 'text-blue-600'
+                              : 'text-gray-500'
+                          }
+                        />
+                      )}
+                      <span className="font-medium text-sm">{item.title}</span>
+                    </div>
+                    {isExpanded ? (
+                      <ChevronDown size={16} className="text-gray-400" />
+                    ) : (
+                      <ChevronRight size={16} className="text-gray-400" />
+                    )}
+                  </div>
+                ) : (
+                  <Link
+                    href={fullUrl}
+                    className={`flex items-center gap-3 py-2.5 px-4 mx-2 rounded-lg transition-all duration-200 ${
+                      isActive
+                        ? 'bg-blue-50 text-blue-700'
+                        : 'text-gray-700 hover:bg-gray-100'
+                    }`}
+                  >
                     {item.icon && (
                       <item.icon
                         size={18}
-                        color={isActive || hasActiveChild ? '#3863C6' : 'black'}
+                        className={isActive ? 'text-blue-600' : 'text-gray-500'}
                       />
                     )}
-                    <span className="hidden lg:block font-medium">
-                      {item.title}
-                    </span>
-                  </div>
-                  <div className="hidden lg:block">
-                    {isExpanded ? (
-                      <ChevronDown size={16} />
-                    ) : (
-                      <ChevronRight size={16} />
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <Link
-                  href={fullUrl}
-                  className={`flex items-center justify-center lg:justify-start gap-4 py-2 ${
-                    isActive ? 'bg-gray-200' : ''
-                  } xs:justify-center mx-4 px-2 hover:bg-gray-300 rounded-md`}
-                >
-                  {item.icon && (
-                    <item.icon
-                      size={18}
-                      color={isActive ? '#3863C6' : 'black'}
-                    />
-                  )}
-                  <span className="hidden lg:block font-medium">
-                    {item.title}
-                  </span>
-                </Link>
-              )}
+                    <span className="font-medium text-sm">{item.title}</span>
+                  </Link>
+                )}
 
-              {/* Child Menu Items */}
-              {item.children && isExpanded && (
-                <div className="ml-6 mt-1 hidden lg:block">
-                  {item.children.map((child, childIndex) => {
-                    const childFullUrl =
-                      urlPrefix === '/'
-                        ? child.href
-                        : `${urlPrefix}${child.href}`;
-                    const isChildActive = activeMenu === child.href;
+                {/* Child Menu Items */}
+                {item.children && isExpanded && (
+                  <div className="ml-6 mt-1 space-y-1">
+                    {item.children.map((child, childIndex) => {
+                      const childFullUrl =
+                        urlPrefix === '/'
+                          ? child.href
+                          : `${urlPrefix}${child.href}`;
+                      const isChildActive = activeMenu === child.href;
+                      const isChildExpanded = expandedMenus.includes(
+                        child.href
+                      );
+                      const hasActiveGrandchild = child.children
+                        ? child.children.some(
+                            (grandchild: any) => grandchild.href === activeMenu
+                          )
+                        : false;
 
-                    return (
-                      <Link
-                        key={childIndex}
-                        href={childFullUrl}
-                        className={`flex items-center gap-4 py-2 px-2 ml-4 ${
-                          isChildActive ? 'bg-blue-50 ' : ''
-                        } hover:bg-gray-100 rounded-md`}
-                      >
-                        {child.icon && (
-                          <child.icon
-                            size={16}
-                            color={isChildActive ? '#3863C6' : '#6B7280'}
-                          />
-                        )}
-                        <span className="font-medium text-gray-700">
-                          {child.title}
-                        </span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
+                      return (
+                        <div key={childIndex}>
+                          {/* Child Menu Item */}
+                          {child.children ? (
+                            <div
+                              onClick={() => toggleMenu(child.href)}
+                              className={`flex items-center justify-between py-2 px-3 mx-2 cursor-pointer rounded-md transition-all duration-200 ${
+                                isChildActive || hasActiveGrandchild
+                                  ? 'bg-blue-50 text-blue-700'
+                                  : 'text-gray-600 hover:bg-gray-50'
+                              }`}
+                            >
+                              <div className="flex items-center gap-3">
+                                {child.icon && (
+                                  <child.icon
+                                    size={16}
+                                    className={
+                                      isChildActive || hasActiveGrandchild
+                                        ? 'text-blue-600'
+                                        : 'text-gray-400'
+                                    }
+                                  />
+                                )}
+                                <span className="font-medium text-sm">
+                                  {child.title}
+                                </span>
+                              </div>
+                              {isChildExpanded ? (
+                                <ChevronDown
+                                  size={14}
+                                  className="text-gray-400"
+                                />
+                              ) : (
+                                <ChevronRight
+                                  size={14}
+                                  className="text-gray-400"
+                                />
+                              )}
+                            </div>
+                          ) : (
+                            <Link
+                              href={childFullUrl}
+                              className={`flex items-center gap-3 py-2 px-3 mx-2 rounded-md transition-all duration-200 ${
+                                isChildActive
+                                  ? 'bg-blue-50 text-blue-700'
+                                  : 'text-gray-600 hover:bg-gray-50'
+                              }`}
+                            >
+                              {child.icon && (
+                                <child.icon
+                                  size={16}
+                                  className={
+                                    isChildActive
+                                      ? 'text-blue-600'
+                                      : 'text-gray-400'
+                                  }
+                                />
+                              )}
+                              <span className="font-medium text-sm">
+                                {child.title}
+                              </span>
+                            </Link>
+                          )}
+
+                          {/* Grandchild Menu Items (HR Configuration modules) */}
+                          {child.children && isChildExpanded && (
+                            <div className="ml-6 mt-1 space-y-1">
+                              {child.children.map(
+                                (grandchild: any, grandchildIndex: number) => {
+                                  const grandchildFullUrl =
+                                    urlPrefix === '/'
+                                      ? grandchild.href
+                                      : `${urlPrefix}${grandchild.href}`;
+                                  const isGrandchildActive =
+                                    activeMenu === grandchild.href;
+
+                                  return (
+                                    <Link
+                                      key={grandchildIndex}
+                                      href={grandchildFullUrl}
+                                      className={`flex items-center gap-3 py-2 px-3 mx-2 rounded-md transition-all duration-200 ${
+                                        isGrandchildActive
+                                          ? 'bg-blue-100 text-blue-700'
+                                          : 'text-gray-600 hover:bg-gray-50'
+                                      }`}
+                                    >
+                                      {grandchild.icon && (
+                                        <grandchild.icon
+                                          size={14}
+                                          className={
+                                            isGrandchildActive
+                                              ? 'text-blue-600'
+                                              : 'text-gray-400'
+                                          }
+                                        />
+                                      )}
+                                      <span className="font-medium text-sm">
+                                        {grandchild.title}
+                                      </span>
+                                    </Link>
+                                  );
+                                }
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

@@ -1,36 +1,54 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Badge } from '@/components/ui/badge';
 import { ArrowLeft, Edit, Mail, Phone, User } from 'lucide-react';
-import {
-  useEmployeeStore,
-  type Employee,
-} from '@/lib/stores/employee/employee-store';
+import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 
 export default function EmployeeDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const { getEmployeeById } = useEmployeeStore();
-  const [employee, setEmployee] = useState<Employee | null>(null);
+  const pathName = usePathname();
+  const [urlPrefix, setUrlPrefix] = useState('');
+  const { getEmployeeCompleteProfile, completeProfile, loading } =
+    useEmployeeStore();
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const prefix = pathName.split('/')[1];
+    setUrlPrefix(`/${prefix}`);
+  }, [pathName]);
 
   useEffect(() => {
     if (params.id) {
-      const emp = getEmployeeById(params.id as string);
-      setEmployee(emp || null);
+      getEmployeeCompleteProfile(Number(params.id)).catch(() => {
+        setError('Failed to load employee profile');
+      });
     }
-  }, [params.id, getEmployeeById]);
+  }, [params.id, getEmployeeCompleteProfile]);
 
-  if (!employee) {
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-2xl font-semibold mb-2">Loading...</h2>
+          <p className="text-muted-foreground">Fetching employee information</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!completeProfile || error) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
           <h2 className="text-2xl font-semibold mb-2">Employee Not Found</h2>
           <p className="text-muted-foreground mb-4">
-            The employee you're looking for doesn't exist.
+            {error || "The employee you're looking for doesn't exist."}
           </p>
           <Button onClick={() => router.push('/')}>Go Back</Button>
         </div>
@@ -38,19 +56,12 @@ export default function EmployeeDetailPage() {
     );
   }
 
-  const formatDate = (dateString?: string) => {
+  const { basicInfo, personalInfo, emergencyContacts } = completeProfile;
+
+  const formatDate = (dateString?: string | null) => {
     if (!dateString) return 'N/A';
     return new Date(dateString).toLocaleDateString('en-GB', {
       day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-  };
-
-  const formatCareerDate = (dateString?: string, isCurrent?: boolean) => {
-    if (isCurrent) return 'Present';
-    if (!dateString) return 'N/A';
-    return new Date(dateString).toLocaleDateString('en-US', {
       month: 'short',
       year: 'numeric',
     });
@@ -68,10 +79,6 @@ export default function EmployeeDetailPage() {
                 Back
               </Button>
             </div>
-            <Button className="bg-blue-600 hover:bg-blue-700">
-              <Edit className="h-4 w-4 mr-2" />
-              Edit Employee
-            </Button>
           </div>
         </div>
       </div>
@@ -86,7 +93,7 @@ export default function EmployeeDetailPage() {
             >
               Personal Info
             </TabsTrigger>
-            <TabsTrigger value="employee">Employee Details</TabsTrigger>
+            <TabsTrigger value="employee">Employment Details</TabsTrigger>
             <TabsTrigger value="attendance">Attendance</TabsTrigger>
             <TabsTrigger value="payroll">Payroll History</TabsTrigger>
             <TabsTrigger value="leave">Leave History</TabsTrigger>
@@ -97,26 +104,43 @@ export default function EmployeeDetailPage() {
           <TabsContent value="personal" className="space-y-6 mt-6">
             {/* Basic Information */}
             <Card>
-              <CardHeader className="flex flex-row items-center space-y-0 pb-4">
-                <CardTitle className="flex items-center space-x-2">
-                  <span>Basic Information</span>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+                <CardTitle>Basic Information</CardTitle>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={() =>
+                    router.push(
+                      `${urlPrefix}/employee/${params.id}/edit/basic-information`
+                    )
+                  }
+                >
                   <Edit className="h-4 w-4 text-blue-600" />
-                </CardTitle>
+                </Button>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   {/* Left Column - Profile */}
                   <div className="space-y-4">
                     <div className="flex items-center space-x-3">
-                      <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center">
-                        <User className="h-6 w-6 text-gray-600" />
+                      <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center overflow-hidden">
+                        {personalInfo?.img_url ? (
+                          <img
+                            src={personalInfo.img_url || '/placeholder.svg'}
+                            alt={`${basicInfo.first_name} ${basicInfo.last_name}`}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <User className="h-6 w-6 text-gray-600" />
+                        )}
                       </div>
                       <div>
                         <h3 className="font-semibold text-lg">
-                          {employee.fullName}
+                          {basicInfo.first_name} {basicInfo.last_name}
                         </h3>
                         <p className="text-muted-foreground">
-                          {employee.employeeId}
+                          {basicInfo.employee_no}
                         </p>
                       </div>
                     </div>
@@ -124,15 +148,15 @@ export default function EmployeeDetailPage() {
                     <div className="space-y-3">
                       <div className="flex items-center space-x-2 text-sm">
                         <User className="h-4 w-4 text-muted-foreground" />
-                        <span>{employee.gender || 'N/A'}</span>
+                        <span>{personalInfo?.gender || 'N/A'}</span>
                       </div>
                       <div className="flex items-center space-x-2 text-sm">
                         <Mail className="h-4 w-4 text-muted-foreground" />
-                        <span>{employee.email || 'N/A'}</span>
+                        <span>{basicInfo.email || 'N/A'}</span>
                       </div>
                       <div className="flex items-center space-x-2 text-sm">
                         <Phone className="h-4 w-4 text-muted-foreground" />
-                        <span>{employee.phone || 'N/A'}</span>
+                        <span>{personalInfo?.mobile_no || 'N/A'}</span>
                       </div>
                     </div>
                   </div>
@@ -141,10 +165,10 @@ export default function EmployeeDetailPage() {
                   <div className="space-y-4">
                     <div>
                       <p className="text-sm text-muted-foreground">
-                        Place of Birth
+                        NRIC Number
                       </p>
                       <p className="font-medium">
-                        {employee.placeOfBirth || 'N/A'}
+                        {personalInfo?.nric_no || 'N/A'}
                       </p>
                     </div>
                     <div>
@@ -152,15 +176,13 @@ export default function EmployeeDetailPage() {
                         Birth Date
                       </p>
                       <p className="font-medium">
-                        {formatDate(employee.birthDate)}
+                        {formatDate(personalInfo?.dob)}
                       </p>
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">
-                        Blood Type
-                      </p>
+                      <p className="text-sm text-muted-foreground">Race</p>
                       <p className="font-medium">
-                        {employee.bloodType || 'N/A'}
+                        {personalInfo?.race || 'N/A'}
                       </p>
                     </div>
                   </div>
@@ -172,13 +194,21 @@ export default function EmployeeDetailPage() {
                         Marital Status
                       </p>
                       <p className="font-medium">
-                        {employee.maritalStatus || 'N/A'}
+                        {personalInfo?.marital_status || 'N/A'}
                       </p>
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">Religion</p>
                       <p className="font-medium">
-                        {employee.religion || 'N/A'}
+                        {personalInfo?.religion || 'N/A'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">
+                        Number of Children
+                      </p>
+                      <p className="font-medium">
+                        {personalInfo?.no_of_children ?? 'N/A'}
                       </p>
                     </div>
                   </div>
@@ -190,183 +220,293 @@ export default function EmployeeDetailPage() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Address */}
               <Card>
-                <CardHeader className="flex flex-row items-center space-y-0 pb-4">
-                  <CardTitle className="flex items-center space-x-2">
-                    <span>Address</span>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+                  <CardTitle>Address</CardTitle>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={() =>
+                      router.push(
+                        `${urlPrefix}/employee/${params.id}/edit/address`
+                      )
+                    }
+                  >
                     <Edit className="h-4 w-4 text-blue-600" />
-                  </CardTitle>
+                  </Button>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
                     <p className="text-sm text-muted-foreground">
-                      Citizen ID Address
+                      Residential Address
                     </p>
-                    <p className="font-medium">{employee.address || 'N/A'}</p>
+                    <p className="font-medium">
+                      {personalInfo?.address || 'N/A'}
+                    </p>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {personalInfo?.postal || 'N/A'}
+                      {personalInfo?.city_name
+                        ? `, ${personalInfo.city_name}`
+                        : ''}
+                      {personalInfo?.state_name
+                        ? `, ${personalInfo.state_name}`
+                        : ''}
+                      {personalInfo?.country_name
+                        ? `, ${personalInfo.country_name}`
+                        : ''}
+                    </p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">
-                      Residential Address
+                      Contact Numbers
                     </p>
-                    <p className="font-medium">{employee.address || 'N/A'}</p>
+                    <p className="font-medium">
+                      Mobile: {personalInfo?.mobile_no || 'N/A'}
+                    </p>
+                    <p className="font-medium">
+                      Home: {personalInfo?.house_tel_no || 'N/A'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">
+                      Personal Email
+                    </p>
+                    <p className="font-medium">
+                      {personalInfo?.personal_email || 'N/A'}
+                    </p>
                   </div>
                 </CardContent>
               </Card>
 
               {/* Emergency Contact */}
               <Card>
-                <CardHeader className="flex flex-row items-center space-y-0 pb-4">
-                  <CardTitle className="flex items-center space-x-2">
-                    <span>Emergency Contact</span>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+                  <CardTitle>Emergency Contact</CardTitle>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={() =>
+                      router.push(
+                        `${urlPrefix}/employee/${params.id}/edit/emergency-contact`
+                      )
+                    }
+                  >
                     <Edit className="h-4 w-4 text-blue-600" />
-                  </CardTitle>
+                  </Button>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Name</p>
-                    <p className="font-medium">
-                      {employee.emergencyContactName || 'N/A'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">
-                      Relationship
-                    </p>
-                    <p className="font-medium">
-                      {employee.emergencyContactRelationship || 'N/A'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">
-                      Phone Number
-                    </p>
-                    <p className="font-medium">
-                      {employee.emergencyContactPhone || 'N/A'}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Education and Family Row */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Education */}
-              <Card>
-                <CardHeader className="flex flex-row items-center space-y-0 pb-4">
-                  <CardTitle className="flex items-center space-x-2">
-                    <span>Education</span>
-                    <Edit className="h-4 w-4 text-blue-600" />
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {employee.education?.map((edu, index) => (
-                      <div key={edu.id} className="flex items-start space-x-3">
-                        <div className="w-2 h-2 bg-blue-600 rounded-full mt-2 flex-shrink-0"></div>
-                        <div className="flex-1">
-                          <h4 className="font-medium">{edu.degree}</h4>
-                          <p className="text-sm text-muted-foreground">
-                            {edu.field} • GPA ({edu.gpa})
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            {edu.startYear} - {edu.endYear}
-                          </p>
+                  {emergencyContacts && emergencyContacts.length > 0 ? (
+                    emergencyContacts
+                      .sort((a, b) => a.priority_order - b.priority_order)
+                      .map((contact) => (
+                        <div
+                          key={contact.id}
+                          className="space-y-2 pb-4 border-b last:border-b-0 last:pb-0"
+                        >
+                          {contact.is_primary && (
+                            <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
+                              Primary Contact
+                            </span>
+                          )}
+                          <div>
+                            <p className="text-sm text-muted-foreground">
+                              Name
+                            </p>
+                            <p className="font-medium">
+                              {contact.contact_name || 'N/A'}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-sm text-muted-foreground">
+                              Relationship
+                            </p>
+                            <p className="font-medium">
+                              {contact.relationship || 'N/A'}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-sm text-muted-foreground">
+                              Phone Number
+                            </p>
+                            <p className="font-medium">
+                              {contact.contact_no || 'N/A'}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-sm text-muted-foreground">
+                              Email
+                            </p>
+                            <p className="font-medium">
+                              {contact.email || 'N/A'}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-sm text-muted-foreground">
+                              Address
+                            </p>
+                            <p className="font-medium text-sm">
+                              {contact.address || 'N/A'}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                    {(!employee.education ||
-                      employee.education.length === 0) && (
-                      <p className="text-muted-foreground text-sm">
-                        No education records available
-                      </p>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Family */}
-              <Card>
-                <CardHeader className="flex flex-row items-center space-y-0 pb-4">
-                  <CardTitle className="flex items-center space-x-2">
-                    <span>Family</span>
-                    <Edit className="h-4 w-4 text-blue-600" />
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-2 gap-4 text-sm font-medium text-muted-foreground border-b pb-2">
-                      <span>Family Type</span>
-                      <span>Name</span>
-                    </div>
-                    {employee.family?.map((member) => (
-                      <div
-                        key={member.id}
-                        className="grid grid-cols-2 gap-4 text-sm"
-                      >
-                        <span className="text-muted-foreground">
-                          {member.type}
-                        </span>
-                        <span className="font-medium">{member.name}</span>
-                      </div>
-                    ))}
-                    {(!employee.family || employee.family.length === 0) && (
-                      <p className="text-muted-foreground text-sm">
-                        No family records available
-                      </p>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Career History */}
-            <Card>
-              <CardHeader className="flex flex-row items-center space-y-0 pb-4">
-                <CardTitle className="flex items-center space-x-2">
-                  <span>Career History</span>
-                  <Edit className="h-4 w-4 text-blue-600" />
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {employee.careerHistory?.map((career, index) => (
-                    <div key={career.id} className="flex items-start space-x-3">
-                      <div className="w-2 h-2 bg-blue-600 rounded-full mt-2 flex-shrink-0"></div>
-                      <div className="flex-1">
-                        <h4 className="font-medium">
-                          {career.position} at {career.company}
-                        </h4>
-                        <p className="text-sm text-muted-foreground">
-                          {career.employmentType} • {career.workType}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {formatCareerDate(career.startDate)} -{' '}
-                          {formatCareerDate(career.endDate, career.isCurrent)}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                  {(!employee.careerHistory ||
-                    employee.careerHistory.length === 0) && (
+                      ))
+                  ) : (
                     <p className="text-muted-foreground text-sm">
-                      No career history available
+                      No emergency contacts available
                     </p>
                   )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Spouse Information */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+                <CardTitle>Spouse Information</CardTitle>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={() =>
+                    router.push(
+                      `${urlPrefix}/employee/${params.id}/edit/spouse-information`
+                    )
+                  }
+                >
+                  <Edit className="h-4 w-4 text-blue-600" />
+                </Button>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Spouse Name</p>
+                    <p className="font-medium">
+                      {personalInfo?.spouse_name || 'N/A'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">
+                      Spouse Contact
+                    </p>
+                    <p className="font-medium">
+                      {personalInfo?.spouse_contact_no || 'N/A'}
+                    </p>
+                  </div>
                 </div>
               </CardContent>
             </Card>
           </TabsContent>
 
-          {/* Other tabs - placeholder content */}
-          <TabsContent value="employee" className="mt-6">
+          {/* Employment Details tab */}
+          <TabsContent value="employee" className="space-y-6 mt-6">
             <Card>
-              <CardContent className="pt-6">
-                <p className="text-muted-foreground">
-                  Employee details content coming soon...
-                </p>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+                <CardTitle>Employment Information</CardTitle>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={() =>
+                    router.push(
+                      `${urlPrefix}/employee/${params.id}/edit/employment-information`
+                    )
+                  }
+                >
+                  <Edit className="h-4 w-4 text-blue-600" />
+                </Button>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <div>
+                    <p className="text-sm text-muted-foreground">
+                      Employee Number
+                    </p>
+                    <p className="font-medium">
+                      {basicInfo.employee_no || 'N/A'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Company</p>
+                    <p className="font-medium">
+                      {basicInfo.company_name || 'N/A'}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {basicInfo.company_code || 'N/A'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">
+                      Reporting Manager
+                    </p>
+                    <p className="font-medium">
+                      {basicInfo.manager_name || 'N/A'}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {basicInfo.manager_employee_no || 'N/A'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">
+                      Employment Status
+                    </p>
+                    {/* Employment Status Badge */}
+                    <div className="mt-1">
+                      {basicInfo.employee_status ? (
+                        <Badge className="bg-blue-600 hover:bg-blue-700 text-white">
+                          Active
+                        </Badge>
+                      ) : (
+                        <Badge className="bg-red-500 hover:bg-red-600 text-white">
+                          Inactive
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Joined Date</p>
+                    <p className="font-medium">
+                      {formatDate(basicInfo.joined_date)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">
+                      Confirmed Date
+                    </p>
+                    <p className="font-medium">
+                      {formatDate(basicInfo.confirmed_date)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">
+                      Probation End Date
+                    </p>
+                    <p className="font-medium">
+                      {formatDate(basicInfo.probation_end_date)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">
+                      Resigned Date
+                    </p>
+                    <p className="font-medium">
+                      {formatDate(basicInfo.resigned_date)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">
+                      Retired Date
+                    </p>
+                    <p className="font-medium">
+                      {formatDate(basicInfo.retired_date)}
+                    </p>
+                  </div>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
 
+          {/* Attendance tab */}
           <TabsContent value="attendance" className="mt-6">
             <Card>
               <CardContent className="pt-6">
@@ -377,6 +517,7 @@ export default function EmployeeDetailPage() {
             </Card>
           </TabsContent>
 
+          {/* Payroll tab */}
           <TabsContent value="payroll" className="mt-6">
             <Card>
               <CardContent className="pt-6">
@@ -387,6 +528,7 @@ export default function EmployeeDetailPage() {
             </Card>
           </TabsContent>
 
+          {/* Leave tab */}
           <TabsContent value="leave" className="mt-6">
             <Card>
               <CardContent className="pt-6">
@@ -397,6 +539,7 @@ export default function EmployeeDetailPage() {
             </Card>
           </TabsContent>
 
+          {/* Medical tab */}
           <TabsContent value="medical" className="mt-6">
             <Card>
               <CardContent className="pt-6">
@@ -407,6 +550,7 @@ export default function EmployeeDetailPage() {
             </Card>
           </TabsContent>
 
+          {/* Documents tab */}
           <TabsContent value="documents" className="mt-6">
             <Card>
               <CardContent className="pt-6">
