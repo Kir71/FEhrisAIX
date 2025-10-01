@@ -38,6 +38,9 @@ export default function EditBasicInformationPage() {
     religion_id: '',
     marital_status_id: '',
     no_of_children: '',
+    mobile_no: '',
+    house_tel_no: '',
+    personal_email: '',
   });
 
   useEffect(() => {
@@ -57,6 +60,9 @@ export default function EditBasicInformationPage() {
         religion_id: personal.religion_id?.toString() || '',
         marital_status_id: personal.marital_status_id?.toString() || '',
         no_of_children: personal.no_of_children?.toString() || '',
+        mobile_no: personal.mobile_no || '',
+        house_tel_no: personal.house_tel_no || '',
+        personal_email: personal.personal_email || '',
       });
     }
   }, [completeProfile]);
@@ -78,6 +84,9 @@ export default function EditBasicInformationPage() {
         no_of_children: formData.no_of_children
           ? Number(formData.no_of_children)
           : null,
+        mobile_no: formData.mobile_no,
+        house_tel_no: formData.house_tel_no,
+        personal_email: formData.personal_email,
       };
 
       const response = await updateEmployeePersonal(Number(params.id), payload);
@@ -258,6 +267,46 @@ export default function EditBasicInformationPage() {
                       })
                     }
                     placeholder="Enter number of children"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="mobile_no">Mobile Number</Label>
+                  <Input
+                    id="mobile_no"
+                    value={formData.mobile_no}
+                    onChange={(e) =>
+                      setFormData({ ...formData, mobile_no: e.target.value })
+                    }
+                    placeholder="Enter mobile number"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="house_tel_no">Home Telephone</Label>
+                  <Input
+                    id="house_tel_no"
+                    value={formData.house_tel_no}
+                    onChange={(e) =>
+                      setFormData({ ...formData, house_tel_no: e.target.value })
+                    }
+                    placeholder="Enter home telephone"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="personal_email">Personal Email</Label>
+                  <Input
+                    id="personal_email"
+                    type="email"
+                    value={formData.personal_email}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        personal_email: e.target.value,
+                      })
+                    }
+                    placeholder="Enter personal email"
                   />
                 </div>
               </div>
