@@ -8,10 +8,24 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
+import { ArrowLeft, Loader2, Check, ChevronsUpDown } from 'lucide-react';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
+import { useRefStore } from '@/lib/stores/ref';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 
 export default function EditAddressPage() {
   const params = useParams();
@@ -22,18 +36,113 @@ export default function EditAddressPage() {
     completeProfile,
     loading,
   } = useEmployeeStore();
+
+  const {
+    countries,
+    states,
+    cities,
+    getFnCountries: fetchCountries,
+    getFnStates,
+    getFnCities,
+  } = useRefStore();
+
   const [submitting, setSubmitting] = useState(false);
+  const [openPopovers, setOpenPopovers] = useState<Record<string, boolean>>({});
 
   const [formData, setFormData] = useState({
     address: '',
-    postal: '',
-    city_id: '',
-    state_id: '',
-    country_id: '',
-    mobile_no: '',
-    house_tel_no: '',
-    personal_email: '',
+    country: '',
+    state: '',
+    city: '',
+    postcode: '',
   });
+
+  const ComboBox = ({
+    items,
+    value,
+    onValueChange,
+    placeholder,
+    displayKey,
+    valueKey,
+    popoverKey,
+    disabled = false,
+  }: {
+    items: any[];
+    value: string;
+    onValueChange: (value: string) => void;
+    placeholder: string;
+    displayKey: string;
+    valueKey: string;
+    popoverKey: string;
+    disabled?: boolean;
+  }) => {
+    const selectedItem = items.find((item) => item[valueKey] === value);
+
+    return (
+      <Popover
+        open={openPopovers[popoverKey]}
+        onOpenChange={(open) =>
+          setOpenPopovers((prev) => ({ ...prev, [popoverKey]: open }))
+        }
+      >
+        <PopoverTrigger asChild>
+          <Button
+            variant="outline"
+            role="combobox"
+            aria-expanded={openPopovers[popoverKey]}
+            className="w-full justify-between bg-transparent h-8 text-sm px-3"
+            disabled={disabled}
+          >
+            {selectedItem ? selectedItem[displayKey] : placeholder}
+            <ChevronsUpDown className="ml-2 h-3 w-3 shrink-0 opacity-50" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
+          <Command>
+            <CommandInput
+              placeholder={`Search ${placeholder.toLowerCase()}...`}
+              className="h-8 text-sm"
+            />
+            <CommandList>
+              <CommandEmpty className="text-sm p-2">
+                No items found.
+              </CommandEmpty>
+              <CommandGroup>
+                {items.map((item) => (
+                  <CommandItem
+                    key={item[valueKey]}
+                    value={item[displayKey]}
+                    className="text-sm"
+                    onSelect={() => {
+                      onValueChange(item[valueKey]);
+                      setOpenPopovers((prev) => ({
+                        ...prev,
+                        [popoverKey]: false,
+                      }));
+                    }}
+                  >
+                    <Check
+                      className={cn(
+                        'mr-2 h-3 w-3',
+                        value === item[valueKey] ? 'opacity-100' : 'opacity-0'
+                      )}
+                    />
+                    {item[displayKey]}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+    );
+  };
+
+  useEffect(() => {
+    fetchCountries();
+    getFnStates();
+    getFnCities();
+  }, []);
 
   useEffect(() => {
     if (params.id) {
@@ -44,33 +153,53 @@ export default function EditAddressPage() {
   useEffect(() => {
     if (completeProfile?.personalInfo) {
       const personal = completeProfile.personalInfo;
+
+      // Find country, state, city names from IDs
+      const country = countries.find((c) => c.id === personal.country_id);
+      const state = states.find((s) => s.id === personal.state_id);
+      const city = cities.find((c) => c.id === personal.city_id);
+
       setFormData({
         address: personal.address || '',
-        postal: personal.postal || '',
-        city_id: personal.city_id?.toString() || '',
-        state_id: personal.state_id?.toString() || '',
-        country_id: personal.country_id?.toString() || '',
-        mobile_no: personal.mobile_no || '',
-        house_tel_no: personal.house_tel_no || '',
-        personal_email: personal.personal_email || '',
+        country: country?.name || '',
+        state: state?.name || '',
+        city: city?.name || '',
+        postcode: personal.postal || '',
       });
     }
-  }, [completeProfile]);
+  }, [completeProfile, countries, states, cities]);
+
+  const getFilteredStates = () => {
+    if (!formData.country) return [];
+    const selectedCountry = countries.find((c) => c.name === formData.country);
+    if (!selectedCountry) return [];
+    return states.filter((state) => state.country_id === selectedCountry.id);
+  };
+
+  const getFilteredCities = () => {
+    if (!formData.state) return [];
+    const selectedState = states.find((s) => s.name === formData.state);
+    if (!selectedState) return [];
+    return cities.filter((city) => city.state_id === selectedState.id);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
 
     try {
+      const selectedCountry = countries.find(
+        (c) => c.name === formData.country
+      );
+      const selectedState = states.find((s) => s.name === formData.state);
+      const selectedCity = cities.find((c) => c.name === formData.city);
+
       const payload = {
         address: formData.address,
-        postal: formData.postal,
-        city_id: formData.city_id ? Number(formData.city_id) : null,
-        state_id: formData.state_id ? Number(formData.state_id) : null,
-        country_id: formData.country_id ? Number(formData.country_id) : null,
-        mobile_no: formData.mobile_no,
-        house_tel_no: formData.house_tel_no,
-        personal_email: formData.personal_email,
+        postal: formData.postcode,
+        city_id: selectedCity?.id || null,
+        state_id: selectedState?.id || null,
+        country_id: selectedCountry?.id || null,
       };
 
       const response = await updateEmployeePersonal(Number(params.id), payload);
@@ -127,7 +256,7 @@ export default function EditAddressPage() {
 
       {/* Content */}
       <div className="p-6">
-        <Card>
+        <Card className="bg-white">
           <CardHeader>
             <CardTitle>Address Information</CardTitle>
           </CardHeader>
@@ -135,103 +264,86 @@ export default function EditAddressPage() {
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="space-y-2">
                 <Label htmlFor="address">Residential Address</Label>
-                <Textarea
+                <Input
                   id="address"
+                  className="w-full h-8 text-sm px-3"
                   value={formData.address}
                   onChange={(e) =>
                     setFormData({ ...formData, address: e.target.value })
                   }
                   placeholder="Enter residential address"
-                  rows={3}
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="postal">Postal Code</Label>
-                  <Input
-                    id="postal"
-                    value={formData.postal}
-                    onChange={(e) =>
-                      setFormData({ ...formData, postal: e.target.value })
-                    }
-                    placeholder="Enter postal code"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="city_id">City</Label>
-                  <Input
-                    id="city_id"
-                    value={formData.city_id}
-                    onChange={(e) =>
-                      setFormData({ ...formData, city_id: e.target.value })
-                    }
-                    placeholder="Enter city ID"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="state_id">State</Label>
-                  <Input
-                    id="state_id"
-                    value={formData.state_id}
-                    onChange={(e) =>
-                      setFormData({ ...formData, state_id: e.target.value })
-                    }
-                    placeholder="Enter state ID"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="country_id">Country</Label>
-                  <Input
-                    id="country_id"
-                    value={formData.country_id}
-                    onChange={(e) =>
-                      setFormData({ ...formData, country_id: e.target.value })
-                    }
-                    placeholder="Enter country ID"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="mobile_no">Mobile Number</Label>
-                  <Input
-                    id="mobile_no"
-                    value={formData.mobile_no}
-                    onChange={(e) =>
-                      setFormData({ ...formData, mobile_no: e.target.value })
-                    }
-                    placeholder="Enter mobile number"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="house_tel_no">Home Phone</Label>
-                  <Input
-                    id="house_tel_no"
-                    value={formData.house_tel_no}
-                    onChange={(e) =>
-                      setFormData({ ...formData, house_tel_no: e.target.value })
-                    }
-                    placeholder="Enter home phone"
-                  />
-                </div>
-
-                <div className="space-y-2 md:col-span-2">
-                  <Label htmlFor="personal_email">Personal Email</Label>
-                  <Input
-                    id="personal_email"
-                    type="email"
-                    value={formData.personal_email}
-                    onChange={(e) =>
+                  <Label>Country</Label>
+                  <ComboBox
+                    items={countries}
+                    value={formData.country}
+                    onValueChange={(value) => {
                       setFormData({
                         ...formData,
-                        personal_email: e.target.value,
-                      })
+                        country: value,
+                        state: '',
+                        city: '',
+                      });
+                    }}
+                    placeholder="Select country"
+                    displayKey="name"
+                    valueKey="name"
+                    popoverKey="country"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>State/Province</Label>
+                  <ComboBox
+                    items={getFilteredStates()}
+                    value={formData.state}
+                    onValueChange={(value) => {
+                      setFormData({ ...formData, state: value, city: '' });
+                    }}
+                    placeholder={
+                      formData.country ? 'Select state' : 'Select country first'
                     }
-                    placeholder="Enter personal email"
+                    displayKey="name"
+                    valueKey="name"
+                    popoverKey="state"
+                    disabled={!formData.country}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>City</Label>
+                  <ComboBox
+                    items={getFilteredCities()}
+                    value={formData.city}
+                    onValueChange={(value) =>
+                      setFormData({ ...formData, city: value })
+                    }
+                    placeholder={
+                      formData.state ? 'Select city' : 'Select state first'
+                    }
+                    displayKey="name"
+                    valueKey="name"
+                    popoverKey="city"
+                    disabled={!formData.state}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="postcode">Postcode</Label>
+                  <Input
+                    id="postcode"
+                    className="w-full h-8 text-sm px-3"
+                    value={formData.postcode}
+                    onChange={(e) =>
+                      setFormData({ ...formData, postcode: e.target.value })
+                    }
+                    placeholder="Enter postcode"
                   />
                 </div>
               </div>

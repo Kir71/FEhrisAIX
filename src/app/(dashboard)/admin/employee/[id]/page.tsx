@@ -185,6 +185,14 @@ export default function EmployeeDetailPage() {
                         {personalInfo?.race || 'N/A'}
                       </p>
                     </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">
+                        Home Telephone
+                      </p>
+                      <p className="font-medium">
+                        {personalInfo?.house_tel_no || 'N/A'}
+                      </p>
+                    </div>
                   </div>
 
                   {/* Right Column */}
@@ -211,191 +219,184 @@ export default function EmployeeDetailPage() {
                         {personalInfo?.no_of_children ?? 'N/A'}
                       </p>
                     </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">
+                        Personal Email
+                      </p>
+                      <p className="font-medium">
+                        {personalInfo?.personal_email || 'N/A'}
+                      </p>
+                    </div>
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            {/* Address and Emergency Contact Row */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Address */}
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-                  <CardTitle>Address</CardTitle>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={() =>
-                      router.push(
-                        `${urlPrefix}/employee/${params.id}/edit/address`
-                      )
-                    }
-                  >
-                    <Edit className="h-4 w-4 text-blue-600" />
-                  </Button>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div>
-                    <p className="text-sm text-muted-foreground">
-                      Residential Address
-                    </p>
-                    <p className="font-medium">
-                      {personalInfo?.address || 'N/A'}
-                    </p>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {personalInfo?.postal || 'N/A'}
-                      {personalInfo?.city_name
-                        ? `, ${personalInfo.city_name}`
-                        : ''}
-                      {personalInfo?.state_name
-                        ? `, ${personalInfo.state_name}`
-                        : ''}
-                      {personalInfo?.country_name
-                        ? `, ${personalInfo.country_name}`
-                        : ''}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">
-                      Contact Numbers
-                    </p>
-                    <p className="font-medium">
-                      Mobile: {personalInfo?.mobile_no || 'N/A'}
-                    </p>
-                    <p className="font-medium">
-                      Home: {personalInfo?.house_tel_no || 'N/A'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">
-                      Personal Email
-                    </p>
-                    <p className="font-medium">
-                      {personalInfo?.personal_email || 'N/A'}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              <div className="col-span-1 flex flex-col gap-2">
+                {/* Address */}
+                <Card className="h-full">
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+                    <CardTitle>Address</CardTitle>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={() =>
+                        router.push(
+                          `${urlPrefix}/employee/${params.id}/edit/address`
+                        )
+                      }
+                    >
+                      <Edit className="h-4 w-4 text-blue-600" />
+                    </Button>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <p className="text-sm text-muted-foreground">
+                        Residential Address
+                      </p>
+                      <p className="font-medium">
+                        {personalInfo?.address || 'N/A'}
+                      </p>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {personalInfo?.postal || 'N/A'}
+                        {personalInfo?.city_name
+                          ? `, ${personalInfo.city_name}`
+                          : ''}
+                        {personalInfo?.state_name
+                          ? `, ${personalInfo.state_name}`
+                          : ''}
+                        {personalInfo?.country_name
+                          ? `, ${personalInfo.country_name}`
+                          : ''}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+                {/* Spouse Information */}
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+                    <CardTitle>Spouse Information</CardTitle>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={() =>
+                        router.push(
+                          `${urlPrefix}/employee/${params.id}/edit/spouse-information`
+                        )
+                      }
+                    >
+                      <Edit className="h-4 w-4 text-blue-600" />
+                    </Button>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div>
+                        <p className="text-sm text-muted-foreground">
+                          Spouse Name
+                        </p>
+                        <p className="font-medium">
+                          {personalInfo?.spouse_name || 'N/A'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-sm text-muted-foreground">
+                          Spouse Contact
+                        </p>
+                        <p className="font-medium">
+                          {personalInfo?.spouse_contact_no || 'N/A'}
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
 
-              {/* Emergency Contact */}
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-                  <CardTitle>Emergency Contact</CardTitle>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={() =>
-                      router.push(
-                        `${urlPrefix}/employee/${params.id}/edit/emergency-contact`
-                      )
-                    }
-                  >
-                    <Edit className="h-4 w-4 text-blue-600" />
-                  </Button>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {emergencyContacts && emergencyContacts.length > 0 ? (
-                    emergencyContacts
-                      .sort((a, b) => a.priority_order - b.priority_order)
-                      .map((contact) => (
-                        <div
-                          key={contact.id}
-                          className="space-y-2 pb-4 border-b last:border-b-0 last:pb-0"
-                        >
-                          {contact.is_primary && (
-                            <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
-                              Primary Contact
-                            </span>
-                          )}
-                          <div>
-                            <p className="text-sm text-muted-foreground">
-                              Name
-                            </p>
-                            <p className="font-medium">
-                              {contact.contact_name || 'N/A'}
-                            </p>
+              <div className="col-span-2">
+                {/* Emergency Contact */}
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+                    <CardTitle>Emergency Contact</CardTitle>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={() =>
+                        router.push(
+                          `${urlPrefix}/employee/${params.id}/edit/emergency-contact`
+                        )
+                      }
+                    >
+                      <Edit className="h-4 w-4 text-blue-600" />
+                    </Button>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {emergencyContacts && emergencyContacts.length > 0 ? (
+                      emergencyContacts
+                        .sort((a, b) => a.priority_order - b.priority_order)
+                        .map((contact) => (
+                          <div
+                            key={contact.id}
+                            className="space-y-2 pb-4 border-b last:border-b-0 last:pb-0"
+                          >
+                            {contact.is_primary && (
+                              <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
+                                Primary Contact
+                              </span>
+                            )}
+                            <div>
+                              <p className="text-sm text-muted-foreground">
+                                Name
+                              </p>
+                              <p className="font-medium">
+                                {contact.contact_name || 'N/A'}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">
+                                Relationship
+                              </p>
+                              <p className="font-medium">
+                                {contact.relationship || 'N/A'}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">
+                                Phone Number
+                              </p>
+                              <p className="font-medium">
+                                {contact.contact_no || 'N/A'}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">
+                                Email
+                              </p>
+                              <p className="font-medium">
+                                {contact.email || 'N/A'}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">
+                                Address
+                              </p>
+                              <p className="font-medium text-sm">
+                                {contact.address || 'N/A'}
+                              </p>
+                            </div>
                           </div>
-                          <div>
-                            <p className="text-sm text-muted-foreground">
-                              Relationship
-                            </p>
-                            <p className="font-medium">
-                              {contact.relationship || 'N/A'}
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-sm text-muted-foreground">
-                              Phone Number
-                            </p>
-                            <p className="font-medium">
-                              {contact.contact_no || 'N/A'}
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-sm text-muted-foreground">
-                              Email
-                            </p>
-                            <p className="font-medium">
-                              {contact.email || 'N/A'}
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-sm text-muted-foreground">
-                              Address
-                            </p>
-                            <p className="font-medium text-sm">
-                              {contact.address || 'N/A'}
-                            </p>
-                          </div>
-                        </div>
-                      ))
-                  ) : (
-                    <p className="text-muted-foreground text-sm">
-                      No emergency contacts available
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
+                        ))
+                    ) : (
+                      <p className="text-muted-foreground text-sm">
+                        No emergency contacts available
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
             </div>
-
-            {/* Spouse Information */}
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-                <CardTitle>Spouse Information</CardTitle>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8"
-                  onClick={() =>
-                    router.push(
-                      `${urlPrefix}/employee/${params.id}/edit/spouse-information`
-                    )
-                  }
-                >
-                  <Edit className="h-4 w-4 text-blue-600" />
-                </Button>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Spouse Name</p>
-                    <p className="font-medium">
-                      {personalInfo?.spouse_name || 'N/A'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">
-                      Spouse Contact
-                    </p>
-                    <p className="font-medium">
-                      {personalInfo?.spouse_contact_no || 'N/A'}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
           </TabsContent>
 
           {/* Employment Details tab */}
