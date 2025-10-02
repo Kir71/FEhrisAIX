@@ -154,7 +154,7 @@ const HomePage = () => {
         header: 'Employee ID',
         cell: ({ row }) => (
           <span
-            className="font-medium text-gray-900 cursor-pointer hover:text-blue-600"
+            className="font-bold cursor-pointer underline text-blue-600 hover:text-blue-700"
             onClick={() => router.push(`admin/employee/${row.original.id}`)}
           >
             {row.getValue('id_employee_no')}
