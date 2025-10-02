@@ -393,6 +393,9 @@ export default function AddEmployeePage() {
         toast.success('Success', {
           description: 'Employee has been added successfully.',
         });
+        router.push(
+          `/${urlPrefix}/employee/${response.data.data.employee.basicInfo.id}`
+        );
       } else {
         toast.error('Error', {
           description: 'Failed to save employee. Please try again.',
@@ -669,6 +672,20 @@ export default function AddEmployeePage() {
                         displayKey="description"
                         valueKey="code"
                         popoverKey="gender"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="email">Identification Number</Label>
+                      <Input
+                        id="nric"
+                        type="nric"
+                        className="w-full h-8 text-sm px-3"
+                        value={currentEmployee.nric || ''}
+                        onChange={(e) =>
+                          updateCurrentEmployee({ nric: e.target.value })
+                        }
+                        placeholder="Enter Identification Number"
                       />
                     </div>
 

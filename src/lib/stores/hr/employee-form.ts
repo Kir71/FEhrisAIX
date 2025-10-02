@@ -44,6 +44,7 @@ export interface EmployeeFormData {
   first_name: string;
   last_name: string;
   employeeId: string;
+  nric: string;
   company: string;
   region: string;
   department: string;
@@ -110,6 +111,7 @@ const initialEmployeeData: EmployeeFormData = {
   first_name: '',
   last_name: '',
   employeeId: '',
+  nric: '',
   company: '',
   region: '',
   department: '',
@@ -308,6 +310,20 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
         return nationality?.id;
       };
 
+      const emergencyContacts =
+        employeeData.emergencyContactName &&
+        employeeData.emergencyContactName.trim() !== ''
+          ? [
+              {
+                contact_name: employeeData.emergencyContactName,
+                relationship: employeeData.emergencyContactRelationship,
+                contact_no: employeeData.emergencyContactPhone,
+                is_primary: true,
+                priority_order: 1,
+              },
+            ]
+          : [];
+
       const payload: any = {
         company_id: findCompanyId(employeeData.company),
         employee_no: employeeData.employeeId,
@@ -325,7 +341,7 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
           country_id: findCountryId(employeeData.country),
           dob: employeeData.birthDate,
           gender_id: findGenderId(employeeData.gender),
-          nric_no: employeeData.employeeId,
+          nric_no: employeeData.nric,
           nationality_id: findNationalityId(employeeData.nationality),
         },
         employmentInfo: {
@@ -336,16 +352,9 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
           branch_id: findBranchId(employeeData.branch),
           region_id: findRegionId(employeeData.region),
         },
-        emergencyContacts: [
-          {
-            contact_name: employeeData.emergencyContactName,
-            relationship: employeeData.emergencyContactRelationship,
-            contact_no: employeeData.emergencyContactPhone,
-            is_primary: true,
-            priority_order: 1,
-          },
-        ],
+        emergencyContacts,
       };
+
       console.log('Payload trigger', payload);
 
       const response = await createEmployeeCompleteProfile(payload);
