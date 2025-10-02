@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import axios from 'axios';
 import { Bell, ChevronDown, LogOut, PanelLeft, LayoutGrid } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,6 +16,8 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
 import { usePathname, useRouter } from 'next/navigation';
 import { useMenuStore } from '@/lib/stores/menu';
+import storage from '../utils/storageUtils';
+import useAuthStore from '@/lib/stores/global/user';
 
 const domain = process.env.NEXT_PUBLIC_APP_URL;
 const prodURLAuth = domain + '/auth/';
@@ -109,20 +112,83 @@ export async function getAccessTokenByApp(
   app: string,
   app_id: number,
   sso_user_id: string
-) {}
+) {
+  const SSOToken = storage.getItem('sso_token');
+
+  const axiosInstance = axios.create({
+    baseURL: prodURLAuth,
+    headers: {
+      Authorization: `Bearer ${SSOToken}`,
+      'Content-Type': 'application/json',
+    },
+  });
+
+  try {
+    const payload = Object.fromEntries(
+      Object.entries({
+        username: username,
+        app: app,
+        app_id: app_id,
+        sso_user_id: sso_user_id,
+        ssoToken: SSOToken,
+      }).filter(([_, value]) => value !== undefined)
+    );
+
+    //console.log('getAccessTokenByApp payload', payload);
+
+    const url = 'access-token-by-app';
+    const response = await axiosInstance.post(url, payload);
+
+    return { status: 'ok', data: response.data };
+  } catch (error: any) {
+    return {
+      status: 'error',
+      errorMsg: error?.message || 'An unknown error occurred',
+    };
+  }
+}
 
 const Navbar = () => {
   const router = useRouter();
   const pathName = usePathname();
   const [urlPath, setUrlPath] = useState('');
+  const getUserProfileInfo = useAuthStore((state) => state.userProfile?.[0]);
   const [urlPrefix, setUrlPrefix] = useState('');
   const [pageTitle, setPageTitle] = useState('Dashboard');
 
-  const handleSSOHomepageClick = async () => {};
+  const handleSSOHomepageClick = async () => {
+    const SSOToken = storage.getItem('sso_token') as string;
+    const decodedToken = decodeJWT(SSOToken);
+    const sso_user_id = decodedToken.userId;
+    const sso_username = decodedToken.username;
+    let token = '';
 
-  const handleAddNewCase = async () => {};
+    const result = await getAccessTokenByApp(
+      sso_username,
+      'SSO',
+      1,
+      sso_user_id
+    );
+    //console.log('handleSSOHomepageClick result', result);
+    if (result.status != 'error') {
+      token = result.data.token;
+      //Redirect to application
+      let url_link;
+      if (window.location.hostname === 'localhost') {
+        url_link = 'http://localhost:3000/auth?token=' + token;
+      } else {
+        url_link = result.data.modulePath + '?token=' + token;
+      }
 
-  const handleAddNewUser = () => {};
+      const url = new URL(url_link);
+      window.location.href = url.toString();
+    } else {
+      alert(
+        'Failed to return to SSO Module. Please contact System Administrator.'
+      );
+      return;
+    }
+  };
 
   const handleLogOut = async () => {};
 
@@ -161,7 +227,10 @@ const Navbar = () => {
           <DropdownMenu>
             <DropdownMenuTrigger className="flex items-center focus:outline-none rounded-full mr-2">
               <Avatar className="cursor-pointer">
-                <AvatarFallback></AvatarFallback>
+                <AvatarFallback>
+                  {getUserProfileInfo?.username &&
+                    `${getUserProfileInfo.username.slice(0, 2)}`}
+                </AvatarFallback>
               </Avatar>
               <ChevronDown className="h-4 w-4" />
             </DropdownMenuTrigger>
