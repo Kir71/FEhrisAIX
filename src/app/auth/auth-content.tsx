@@ -14,6 +14,7 @@ export default function AuthContent() {
 
   const getJWTProfile = useAuthStore((state) => state.getJwtUserProfile);
   const getFnUserDetails = useAuthStore((state) => state.getFnUserDetails);
+  const clearUserData = useAuthStore((state) => state.clearUserData);
   const userProfile = useAuthStore((state) => state.userProfile);
   const userDetails = useAuthStore((state) => state.userDetails);
 
@@ -21,17 +22,12 @@ export default function AuthContent() {
   const routeBasedOnRole = (role: string) => {
     if (hasRouted) return;
 
-    //console.log('Routing based on role:', role);
-
     if (role === 'ADMIN' || role === 'SA' || role === 'APPR') {
       setHasRouted(true);
       router.push('/admin');
-    } else if (role === 'VALR') {
-      setHasRouted(true);
-      router.push('/valuer');
     } else {
       setHasRouted(true);
-      router.push('/dashboard');
+      router.push('/login');
     }
   };
 
@@ -46,33 +42,33 @@ export default function AuthContent() {
           return;
         }
 
+        clearUserData();
+
         storage.setItem('sso_token', token);
         storage.setItem('loggedIn', '1');
 
         getJWTProfile(token);
 
-        setTimeout(async () => {
-          const currentUserProfile = useAuthStore.getState().userProfile;
+        const currentUserProfile = useAuthStore.getState().userProfile;
 
-          if (currentUserProfile && currentUserProfile[0]?.userId) {
-            await getFnUserDetails(currentUserProfile[0].userId);
+        if (currentUserProfile && currentUserProfile[0]?.username) {
+          const usernameLowerCases =
+            currentUserProfile[0].username.toLowerCase();
 
-            setTimeout(() => {
-              const currentUserDetails = useAuthStore.getState().userDetails;
-              //('Current User Details:', currentUserDetails);
+          await getFnUserDetails(usernameLowerCases);
 
-              if (currentUserDetails?.role) {
-                routeBasedOnRole(currentUserDetails.role);
-              } else {
-                setError('Unable to determine user role');
-              }
-              setIsLoading(false);
-            }, 500);
+          const currentUserDetails = useAuthStore.getState().userDetails;
+
+          if (currentUserDetails?.role) {
+            routeBasedOnRole(currentUserDetails.role);
           } else {
-            setError('Unable to extract user information from token');
-            setIsLoading(false);
+            setError('Unable to determine user role');
           }
-        }, 500);
+        } else {
+          setError('Unable to extract user information from token');
+        }
+
+        setIsLoading(false);
       } catch (err) {
         console.error('Authentication error:', err);
         setError('Authentication failed');
@@ -82,11 +78,10 @@ export default function AuthContent() {
     };
 
     handleAuth();
-  }, [searchParams, router, getJWTProfile, getFnUserDetails]);
+  }, [searchParams, router, getJWTProfile, getFnUserDetails, clearUserData]);
 
   useEffect(() => {
     if (userDetails?.role && !isLoading && !hasRouted) {
-      //console.log('Second useEffect - User role:', userDetails.role);
       routeBasedOnRole(userDetails.role);
     }
   }, [userDetails, router, isLoading, hasRouted]);
@@ -119,7 +114,7 @@ export default function AuthContent() {
       </div>
       {userDetails && (
         <div className="text-sm text-gray-600">
-          Welcome, {userDetails.name || userDetails.username}
+          Welcome, {userDetails.first_name + '' + userDetails.last_name}
         </div>
       )}
     </div>

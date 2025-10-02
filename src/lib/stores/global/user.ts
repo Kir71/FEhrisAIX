@@ -2,10 +2,10 @@ import {
   createNewUser,
   deleteUserSpecific,
   getAllUsers,
-  getUserDetailsSpecificId,
+  getEmpSystemHrisAccessByUsername,
   updateUserDetails,
 } from '@/services/api/user';
-import { ApiResponse } from 'apisauce';
+import type { ApiResponse } from 'apisauce';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
@@ -17,32 +17,20 @@ interface UserProps {
 }
 
 interface Users {
-  user_id: number;
-  username: string;
-  name: string;
-  designation: string;
+  company: number;
+  employee_id: string;
+  employee_no: string;
+  employee_status: string;
+  is_active: string;
+  first_name: string;
+  last_name: string;
   email: string;
   role: string;
-  location_code: string;
-  is_active: boolean;
-  birth_date: string;
-  created_at: string;
-  last_login: null;
+  branch: boolean;
+  branch_code: string;
+  region: string;
+  region_code: null;
 }
-
-// interface userDetails {
-//   sso_user_id: number;
-//   username: string;
-//   first_name: string;
-//   designation: string;
-//   cost_centre: string;
-//   is_active: boolean;
-//   birth_date: string;
-//   vinex_role: string;
-//   location_code: string;
-//   created_at: string;
-//   last_login: null;
-// }
 
 type UserProfile = {
   userId: number;
@@ -56,13 +44,14 @@ interface AuthStore {
   isLoggedIn: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
-  getFnUserDetails: (id: number) => Promise<void>;
+  getFnUserDetails: (username: string) => Promise<void>;
   //getFnUserSpecificID: (id: number) => Promise<ApiResponse<any>>;
   getFnUserList: () => Promise<void>;
   putUpdateUserDetails: (a: object, id: number) => Promise<ApiResponse<any>>;
   postNewUser: (a: object) => Promise<ApiResponse<any>>;
   deleteUser: (id: number) => Promise<ApiResponse<any>>;
   getJwtUserProfile: (token: string | null) => void;
+  clearUserData: () => void;
 }
 
 const useAuthStore = create<AuthStore>()(
@@ -96,12 +85,12 @@ const useAuthStore = create<AuthStore>()(
           return Promise.reject(new Error('Login failed'));
         }
       },
-      getFnUserDetails: async (id: number) => {
-        const response = await getUserDetailsSpecificId(id);
+      getFnUserDetails: async (username: string) => {
+        const response = await getEmpSystemHrisAccessByUsername(username);
         if (response.ok) {
           const fullResponse = response.data as any;
           set(() => ({
-            userDetails: fullResponse.data.user,
+            userDetails: fullResponse.data.systemAccess,
           }));
         }
       },
@@ -148,8 +137,15 @@ const useAuthStore = create<AuthStore>()(
           username: payload.username,
         };
 
-        // console.log('JWT payload', userProfileData);
         set({ userProfile: [userProfileData] });
+      },
+      clearUserData: () => {
+        set({
+          userProfile: null,
+          userDetails: null,
+          isLoggedIn: false,
+        });
+        store.persist.clearStorage();
       },
       logout: () => {
         set({ isLoggedIn: false, userProfile: null });

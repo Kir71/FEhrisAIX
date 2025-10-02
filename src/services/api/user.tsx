@@ -52,9 +52,16 @@ export const deleteUserSpecific = async (id: number) => {
   return response;
 };
 
-// export const getUserVinex = async (id: number) => {
-//   const authToken = storage.getItem('sso_token');
-//   api.setHeader('Authorization', `Bearer ${authToken}`);
-//   const response = await api.get(`/vims/users/${id}`);
-//   return response;
-// };
+export const getEmpHrisRole = async (id: number) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.get(`/hr/employee/${id}/role`);
+  return response;
+};
+
+export const getEmpSystemHrisAccessByUsername = async (username: string) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.get(`/hr/employee/system-access/${username}`);
+  return response;
+};
