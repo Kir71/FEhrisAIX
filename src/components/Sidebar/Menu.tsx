@@ -15,6 +15,7 @@ import {
   Layers,
   Clock,
   FileText,
+  Briefcase,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -75,6 +76,11 @@ const menuItems = [
             title: 'Leave Types',
             href: '/hr-configuration/leave-types',
             icon: FileText,
+          },
+          {
+            title: 'Work Model',
+            href: '/hr-configuration/work-model',
+            icon: Briefcase,
           },
         ],
       },

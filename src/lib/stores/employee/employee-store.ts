@@ -97,6 +97,34 @@ export interface PersonalInfo {
   marital_status: string | null;
 }
 
+export interface EmploymentInfo {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  created_by: number;
+  updated_by: number;
+  employee_id: number;
+  employment_type_id: number | null;
+  job_title_id: number | null;
+  qualification_id: number | null;
+  division_id: number | null;
+  department_id: number | null;
+  branch_id: number | null;
+  region_id: number | null;
+  epf_no: string | null;
+  socso_no: string | null;
+  tax_no: string | null;
+  tabung_haji_no: string | null;
+  asnb_no: string | null;
+  employment_type: string | null;
+  job_title: string | null;
+  qualification: string | null;
+  department_name: string | null;
+  division_name: string | null;
+  branch_name: string | null;
+  region_name: string | null;
+}
+
 export interface EmergencyContact {
   id: number;
   created_at: string;
@@ -129,7 +157,7 @@ export interface SystemAccess {
 export interface CompleteEmployeeProfile {
   basicInfo: BasicInfo;
   personalInfo: PersonalInfo | null;
-  employmentInfo: any | null;
+  employmentInfo: EmploymentInfo | null;
   documents: any[];
   emergencyContacts: EmergencyContact[];
   systemAccess: SystemAccess | null;

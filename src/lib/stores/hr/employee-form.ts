@@ -4,10 +4,10 @@ import { useRegionStore } from './region';
 import { useDepartmentStore } from './department';
 import { useDivisionStore } from './division';
 import { useBranchStore } from './branch';
+import { useRefStore } from '../ref';
 import { createEmployeeCompleteProfile } from '@/services/api/employee-creation';
-import { ApiResponse } from 'apisauce';
+import type { ApiResponse } from 'apisauce';
 
-// Employee form data interfaces
 export interface EducationEntry {
   id: string;
   degree: string;
@@ -92,7 +92,10 @@ interface EmployeeFormState {
   addFamilyMember: (member: Omit<FamilyMember, 'id'>) => void;
   removeFamilyMember: (id: string) => void;
 
-  saveEmployee: (employeeData: EmployeeFormData) => Promise<ApiResponse<any>>;
+  saveEmployee: (
+    employeeData: EmployeeFormData,
+    refStore?: any
+  ) => Promise<ApiResponse<any>>;
   resetCurrentEmployee: () => void;
   isSubmitting: boolean;
   submitError: string | null;
@@ -105,6 +108,9 @@ interface EmployeeFormState {
   jobTitles: any[];
   companies: any[];
   employmentTypes: any[];
+  races: any[];
+  religions: any[];
+  maritalStatuses: any[];
 }
 
 const initialEmployeeData: EmployeeFormData = {
@@ -152,7 +158,9 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
   jobTitles: [],
   companies: [],
   employmentTypes: [],
-
+  races: [],
+  religions: [],
+  maritalStatuses: [],
   error: null,
 
   updateCurrentEmployee: (updates) => {
@@ -233,11 +241,11 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
     }));
   },
 
-  saveEmployee: async (employeeData: EmployeeFormData) => {
+  saveEmployee: async (employeeData: EmployeeFormData, refStore?: any) => {
     set({ isSubmitting: true, submitError: null });
 
     try {
-      const refStore = get();
+      const refData = refStore || useRefStore.getState();
 
       const companyStore = useCompanyStore.getState();
       const regionStore = useRegionStore.getState();
@@ -246,27 +254,28 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
       const branchStore = useBranchStore.getState();
 
       const findCountryId = (name: string) => {
-        const country = refStore.countries?.find((c) => c.name === name);
+        const country = refData.countries?.find((c: any) => c.name === name);
         return country?.id;
       };
 
       const findStateId = (name: string) => {
-        const state = refStore.states?.find((s) => s.name === name);
+        const state = refData.states?.find((s: any) => s.name === name);
         return state?.id;
       };
 
       const findCityId = (name: string) => {
-        const city = refStore.cities?.find((c) => c.name === name);
+        const city = refData.cities?.find((c: any) => c.name === name);
         return city?.id;
       };
 
       const findGenderId = (code: string) => {
-        return code === 'M' ? 1 : code === 'F' ? 2 : 1;
+        const gender = refData.genders?.find((g: any) => g.code === code);
+        return gender?.id || (code === 'M' ? 1 : code === 'F' ? 2 : 1);
       };
 
       const findJobTitleId = (description: string) => {
-        const jobTitle = refStore.jobTitles?.find(
-          (jt) => jt.description === description
+        const jobTitle = refData.jobTitles?.find(
+          (jt: any) => jt.description === description
         );
         return jobTitle?.id;
       };
@@ -299,15 +308,34 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
       };
 
       const findEmploymentTypeId = (code: string) => {
-        const empType = refStore.employmentTypes?.find(
-          (et) => et.code === code
+        const empType = refData.employmentTypes?.find(
+          (et: any) => et.code === code
         );
         return empType?.id;
       };
 
       const findNationalityId = (name: string) => {
-        const nationality = refStore.countries?.find((c) => c.name === name);
+        const nationality = refData.countries?.find(
+          (c: any) => c.name === name
+        );
         return nationality?.id;
+      };
+
+      const findRaceId = (code: string) => {
+        const race = refData.races?.find((r: any) => r.code === code);
+        return race?.id;
+      };
+
+      const findReligionId = (code: string) => {
+        const religion = refData.religions?.find((r: any) => r.code === code);
+        return religion?.id;
+      };
+
+      const findMaritalStatusId = (code: string) => {
+        const maritalStatus = refData.maritalStatuses?.find(
+          (ms: any) => ms.code === code
+        );
+        return maritalStatus?.id;
       };
 
       const emergencyContacts =
@@ -330,10 +358,11 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
         first_name: employeeData.first_name,
         last_name: employeeData.last_name,
         email: employeeData.email,
-        joined_date: new Date().toISOString().split('T')[0], // Default to today
+        joined_date: new Date().toISOString().split('T')[0],
         employee_status: true,
         personalInfo: {
           mobile_no: employeeData.phone,
+          personal_email: employeeData.email,
           address: employeeData.address,
           postal: employeeData.postcode,
           city_id: findCityId(employeeData.city),
@@ -342,6 +371,9 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
           dob: employeeData.birthDate,
           gender_id: findGenderId(employeeData.gender),
           nric_no: employeeData.nric,
+          race_id: findRaceId(employeeData.race),
+          religion_id: findReligionId(employeeData.religion),
+          marital_status_id: findMaritalStatusId(employeeData.maritalStatus),
           nationality_id: findNationalityId(employeeData.nationality),
         },
         employmentInfo: {
@@ -353,29 +385,32 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
           region_id: findRegionId(employeeData.region),
         },
         emergencyContacts,
+        documents: [],
       };
 
-      console.log('Payload trigger', payload);
+      console.log('[v0] Payload being sent:', JSON.stringify(payload, null, 2));
 
       const response = await createEmployeeCompleteProfile(payload);
 
       if (response.ok && response.data) {
-        console.log('Employee created successfully:', response.data);
+        console.log('[v0] Employee created successfully:', response.data);
         get().resetCurrentEmployee();
         set({ isSubmitting: false });
       }
       return response;
     } catch (error) {
+      console.error('[v0] Error in saveEmployee:', error);
       set({
         error:
           error instanceof Error ? error.message : 'Unknown error occurred',
+        isSubmitting: false,
       });
       return {
         ok: false,
         status: 500,
         data: {
           status: 'error',
-          message: 'An unexpected error occurred while deleting branch.',
+          message: 'An unexpected error occurred while creating employee.',
         },
       } as ApiResponse<any>;
     }
