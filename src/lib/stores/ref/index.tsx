@@ -17,6 +17,7 @@ import {
   getMovementTypes,
   getMovementTypeById,
   getHrDashboard,
+  getAllRelationships,
 } from '@/services/api/ref';
 import { create } from 'zustand';
 
@@ -69,6 +70,19 @@ interface QualificationsResponse {
 
 interface MovementTypesResponse {
   employee_movement_types: MovementType[];
+}
+
+interface Relationship {
+  id: number;
+  code: string;
+  description: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+interface RelationshipsResponse {
+  relationships: Relationship[];
 }
 
 interface Country {
@@ -183,6 +197,7 @@ interface RefState {
   jobTitles: JobTitle[];
   qualifications: Qualification[];
   movementTypes: MovementType[];
+  relationships: Relationship[];
   dashboardData: DashboardData | null;
   isLoading: boolean;
   error: string | null;
@@ -209,6 +224,7 @@ interface RefState {
   getFnMovementTypes: () => Promise<void>;
   getFnMovementTypeById: (id: string) => Promise<void>;
   getFnHrDashboard: () => Promise<void>;
+  getFnRelationships: () => Promise<void>;
 }
 
 export const useRefStore = create<RefState>((set, get) => ({
@@ -223,6 +239,7 @@ export const useRefStore = create<RefState>((set, get) => ({
   jobTitles: [],
   qualifications: [],
   movementTypes: [],
+  relationships: [],
   dashboardData: null,
   isLoading: false,
   error: null,
@@ -240,6 +257,7 @@ export const useRefStore = create<RefState>((set, get) => ({
       jobTitles: [],
       qualifications: [],
       movementTypes: [],
+      relationships: [],
       dashboardData: null,
       error: null,
     });
@@ -698,6 +716,33 @@ export const useRefStore = create<RefState>((set, get) => ({
         isLoading: false,
         error: `Error fetching dashboard: ${error}`,
         dashboardData: null,
+      });
+    }
+  },
+
+  getFnRelationships: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const res =
+        (await getAllRelationships()) as ApiResponse<RelationshipsResponse>;
+      if (res.ok) {
+        set({
+          relationships: res.data.data.relationships,
+          isLoading: false,
+          error: null,
+        });
+      } else {
+        set({
+          isLoading: false,
+          error: 'Failed to fetch relationships data',
+          relationships: [],
+        });
+      }
+    } catch (error) {
+      set({
+        isLoading: false,
+        error: `Error fetching relationships: ${error}`,
+        relationships: [],
       });
     }
   },

@@ -3,7 +3,7 @@
 import type React from 'react';
 
 import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -16,6 +16,8 @@ import { toast } from 'sonner';
 export default function EmployeeEditPage() {
   const params = useParams();
   const router = useRouter();
+  const pathName = usePathname();
+  const [urlPrefix, setUrlPrefix] = useState('');
   const {
     getEmployeeCompleteProfile,
     updateEmployeePersonal,
@@ -58,6 +60,11 @@ export default function EmployeeEditPage() {
   const [emergencyContactId, setEmergencyContactId] = useState<number | null>(
     null
   );
+
+  useEffect(() => {
+    const prefix = pathName.split('/')[1];
+    setUrlPrefix(`/${prefix}`);
+  }, [pathName]);
 
   useEffect(() => {
     if (params.id) {
@@ -119,7 +126,7 @@ export default function EmployeeEditPage() {
         toast.success('Success', {
           description: 'Personal information updated successfully',
         });
-        router.push(`/employee/${params.id}`);
+        router.push(`${urlPrefix}/employee/${params.id}`);
       } else {
         toast.error('Error', {
           description: 'Failed to update personal information',
@@ -151,7 +158,7 @@ export default function EmployeeEditPage() {
         toast.success('Success', {
           description: 'Emergency contact updated successfully',
         });
-        router.push(`/employee/${params.id}`);
+        router.push(`${urlPrefix}/employee/${params.id}`);
       } else {
         toast.error('Error', {
           description: 'Failed to update emergency contact',

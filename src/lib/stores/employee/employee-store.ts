@@ -150,8 +150,13 @@ export interface SystemAccess {
   last_login_at: string | null;
   login_attempts: number;
   is_locked: boolean;
+  is_active: boolean;
   created_at: string;
   updated_at: string;
+  role_id: number;
+  role_name: string;
+  role_code: string;
+  role_description: string;
 }
 
 export interface CompleteEmployeeProfile {
@@ -161,6 +166,10 @@ export interface CompleteEmployeeProfile {
   documents: any[];
   emergencyContacts: EmergencyContact[];
   systemAccess: SystemAccess | null;
+  careerHistory: CareerHistory[];
+  educationHistory: EducationHistory[];
+  familyMembers: FamilyMember[];
+  workModelAssignments: WorkModelAssignment[];
 }
 
 export interface CreateEmployeePayload {
@@ -211,6 +220,118 @@ interface CompleteProfileObject {
   data: {
     employee: CompleteEmployeeProfile;
   };
+}
+
+interface CareerHistoryObject {
+  status: string;
+  data: {
+    careerHistory: CareerHistory[];
+  };
+}
+
+interface EducationHistoryObject {
+  status: string;
+  data: {
+    educationHistory: EducationHistory[];
+  };
+}
+
+interface FamilyMembersObject {
+  status: string;
+  data: {
+    familyMembers: FamilyMember[];
+  };
+}
+
+interface WorkModelAssignmentsObject {
+  status: string;
+  data: {
+    workModelAssignments: WorkModelAssignment[];
+  };
+}
+
+interface CareerHistory {
+  id: number;
+  employee_id: number;
+  company_id: number | null;
+  external_company_name: string | null;
+  job_title_id: number | null;
+  custom_job_title: string | null;
+  employment_type_id: number | null;
+  work_model_id: number | null;
+  department_id: number | null;
+  division_id: number | null;
+  branch_id: number | null;
+  start_date: string;
+  end_date: string | null;
+  is_current: boolean;
+  is_internal: boolean;
+  responsibilities: string | null;
+  achievements: string | null;
+  reason_for_leaving: string | null;
+  company_name: string | null;
+  company_code: string | null;
+  job_title: string | null;
+  grade_level: string | null;
+  employment_type: string | null;
+  work_model: string | null;
+  work_model_code: string | null;
+  department_name: string | null;
+  department_code: string | null;
+  division_name: string | null;
+  division_code: string | null;
+  branch_name: string | null;
+  branch_code: string | null;
+}
+
+interface EducationHistory {
+  id: number;
+  employee_id: number;
+  institution_name: string;
+  country_id: number;
+  qualification_id: number;
+  field_of_study: string;
+  start_date: string;
+  end_date: string;
+  status: string;
+  grade_type: string;
+  grade_value: string;
+  qualification_code: string;
+  qualification_name: string;
+  qualification_level: string;
+  country_name: string;
+  country_code: string;
+}
+
+interface FamilyMember {
+  id: number;
+  employee_id: number;
+  relationship_id: number;
+  full_name: string;
+  phone_number: string | null;
+  occupation: string | null;
+  address: string | null;
+  date_of_birth: string | null;
+  is_dependent: boolean;
+  is_emergency_contact: boolean;
+  relationship_code: string;
+  relationship_name: string;
+}
+
+interface WorkModelAssignment {
+  id: number;
+  employee_id: number;
+  work_model_id: number;
+  policy_id: number;
+  start_date: string;
+  end_date: string | null;
+  custom_config: any;
+  is_active: boolean;
+  status: string;
+  notes: string | null;
+  work_model_code: string;
+  work_model_name: string;
+  policy_name: string;
 }
 
 interface EmployeeState {

@@ -3,7 +3,7 @@
 import type React from 'react';
 
 import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -29,7 +29,9 @@ import { cn } from '@/lib/utils';
 
 export default function EditAddressPage() {
   const params = useParams();
+  const pathName = usePathname();
   const router = useRouter();
+  const [urlPrefix, setUrlPrefix] = useState('');
   const {
     getEmployeeCompleteProfile,
     updateEmployeePersonal,
@@ -139,6 +141,11 @@ export default function EditAddressPage() {
   };
 
   useEffect(() => {
+    const prefix = pathName.split('/')[1];
+    setUrlPrefix(`/${prefix}`);
+  }, [pathName]);
+
+  useEffect(() => {
     fetchCountries();
     getFnStates();
     getFnCities();
@@ -208,7 +215,7 @@ export default function EditAddressPage() {
         toast.success('Success', {
           description: 'Address information has been updated successfully.',
         });
-        router.push(`/employee/${params.id}`);
+        router.push(`${urlPrefix}/employee/${params.id}`);
       } else {
         toast.error('Update Failed', {
           description:
