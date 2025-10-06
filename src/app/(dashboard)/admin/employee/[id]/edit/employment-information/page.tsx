@@ -3,7 +3,7 @@
 import type React from 'react';
 
 import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -21,6 +21,8 @@ import { toast } from 'sonner';
 
 export default function EditEmploymentInformationPage() {
   const params = useParams();
+  const pathName = usePathname();
+  const [urlPrefix, setUrlPrefix] = useState('');
   const router = useRouter();
   const {
     getEmployeeCompleteProfile,
@@ -39,6 +41,11 @@ export default function EditEmploymentInformationPage() {
     resigned_date: '',
     retired_date: '',
   });
+
+  useEffect(() => {
+    const prefix = pathName.split('/')[1];
+    setUrlPrefix(`/${prefix}`);
+  }, [pathName]);
 
   useEffect(() => {
     if (params.id) {
@@ -90,7 +97,7 @@ export default function EditEmploymentInformationPage() {
         toast.success('Success', {
           description: 'Employment information has been updated successfully.',
         });
-        router.push(`/employee/${params.id}`);
+        router.push(`${urlPrefix}/employee/${params.id}`);
       } else {
         toast.error('Update Failed', {
           description:

@@ -9,7 +9,7 @@ const api = create({
   },
 });
 
-//Logout user when receive 401 / error
+// Logout user when receive 401 / error
 api.addResponseTransform((response) => {
   if (response.status === 401) {
     window.location.href = 'https://sso.jurunilai.com/';
@@ -17,7 +17,7 @@ api.addResponseTransform((response) => {
   }
 });
 
-// Countries
+// Get all countries
 export const getCountries = async () => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
@@ -25,6 +25,7 @@ export const getCountries = async () => {
   return response;
 };
 
+// Get country by ID
 export const getCountryById = async (id: string) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
@@ -32,7 +33,7 @@ export const getCountryById = async (id: string) => {
   return response;
 };
 
-// States
+// Get all states
 export const getStates = async () => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
@@ -40,6 +41,7 @@ export const getStates = async () => {
   return response;
 };
 
+// Get state by ID
 export const getStateById = async (id: string) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
@@ -47,7 +49,7 @@ export const getStateById = async (id: string) => {
   return response;
 };
 
-// Cities
+// Get all cities
 export const getCities = async () => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
@@ -55,14 +57,15 @@ export const getCities = async () => {
   return response;
 };
 
+// Get cities by state
 export const getCitiesByState = async (id: string) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
-  const response = await api.get(`/hr/cities/state/${id}`);
+  const response = await api.get(`/hr/states/${id}/cities`);
   return response;
 };
 
-// Genders
+// Get all genders
 export const getGenders = async () => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
@@ -70,7 +73,7 @@ export const getGenders = async () => {
   return response;
 };
 
-// Races
+// Get all races
 export const getRaces = async () => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
@@ -78,7 +81,7 @@ export const getRaces = async () => {
   return response;
 };
 
-// Religions
+// Get all religions
 export const getReligions = async () => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
@@ -86,7 +89,7 @@ export const getReligions = async () => {
   return response;
 };
 
-// Marital Statuses
+// Get all marital statuses
 export const getMaritalStatuses = async () => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
@@ -94,7 +97,7 @@ export const getMaritalStatuses = async () => {
   return response;
 };
 
-// Employment Types
+// Get all employment types
 export const getEmploymentTypes = async () => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
@@ -102,7 +105,7 @@ export const getEmploymentTypes = async () => {
   return response;
 };
 
-// Job Titles
+// Get all job titles
 export const getJobTitles = async () => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
@@ -110,6 +113,7 @@ export const getJobTitles = async () => {
   return response;
 };
 
+// Get job title by ID
 export const getJobTitleById = async (id: string) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
@@ -117,7 +121,7 @@ export const getJobTitleById = async (id: string) => {
   return response;
 };
 
-// Qualifications
+// Get all qualifications
 export const getQualifications = async () => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
@@ -125,6 +129,7 @@ export const getQualifications = async () => {
   return response;
 };
 
+// Get qualification by ID
 export const getQualificationById = async (id: string) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
@@ -132,25 +137,34 @@ export const getQualificationById = async (id: string) => {
   return response;
 };
 
-// Movement Types
+// Get all movement types
 export const getMovementTypes = async () => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
-  const response = await api.get('/hr/movement-types');
+  const response = await api.get('/hr/employee-movement-types');
   return response;
 };
 
+// Get movement type by ID
 export const getMovementTypeById = async (id: string) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
-  const response = await api.get(`/hr/movement-types/${id}`);
+  const response = await api.get(`/hr/employee-movement-types/${id}`);
   return response;
 };
 
-// Dashboard
+// Get HR dashboard data
 export const getHrDashboard = async () => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
   const response = await api.get('/hr/dashboard');
+  return response;
+};
+
+// Get all relationships
+export const getAllRelationships = async () => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.get('/hr/relationships');
   return response;
 };

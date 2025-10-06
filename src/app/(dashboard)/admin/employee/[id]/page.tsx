@@ -6,8 +6,41 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Edit, Mail, Phone, User } from 'lucide-react';
+import { ImageUploadDialog } from '@/components/employee/image-upload-dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+  ArrowLeft,
+  Edit,
+  Mail,
+  Phone,
+  User,
+  Upload,
+  Trash2,
+  Loader2,
+  Plus,
+  Briefcase,
+  GraduationCap,
+} from 'lucide-react';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
+import { useEmployeeImageStore } from '@/lib/stores/employee/employee-image-store';
+import { useEducationStore } from '@/lib/stores/hr/education';
+import { useCareerStore } from '@/lib/stores/hr/career';
+import { useFamilyMemberStore } from '@/lib/stores/hr/family';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 export default function EmployeeDetailPage() {
   const params = useParams();
@@ -17,6 +50,24 @@ export default function EmployeeDetailPage() {
   const { getEmployeeCompleteProfile, completeProfile, loading } =
     useEmployeeStore();
   const [error, setError] = useState<string | null>(null);
+
+  const { isUploading, isDeleting, uploadEmployeeImage, deleteEmployeeImage } =
+    useEmployeeImageStore();
+  const { educationHistory, getEmployeeEducationHistory } = useEducationStore();
+  const { careerHistory, getEmployeeCareerHistory } = useCareerStore();
+  const { deleteFamilyMember } = useFamilyMemberStore();
+
+  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteEducationDialogOpen, setDeleteEducationDialogOpen] =
+    useState(false);
+  const [deleteCareerDialogOpen, setDeleteCareerDialogOpen] = useState(false);
+  const [deleteFamilyDialogOpen, setDeleteFamilyDialogOpen] = useState(false);
+  const [selectedEducationId, setSelectedEducationId] = useState<number | null>(
+    null
+  );
+  const [selectedCareerId, setSelectedCareerId] = useState<number | null>(null);
+  const [selectedFamilyId, setSelectedFamilyId] = useState<number | null>(null);
 
   useEffect(() => {
     const prefix = pathName.split('/')[1];
@@ -28,13 +79,79 @@ export default function EmployeeDetailPage() {
       getEmployeeCompleteProfile(Number(params.id)).catch(() => {
         setError('Failed to load employee profile');
       });
+      getEmployeeEducationHistory(Number(params.id));
+      getEmployeeCareerHistory(Number(params.id));
     }
-  }, [params.id, getEmployeeCompleteProfile]);
+  }, [
+    params.id,
+    getEmployeeCompleteProfile,
+    getEmployeeEducationHistory,
+    getEmployeeCareerHistory,
+  ]);
+
+  const handleImageUpload = async (croppedImage: File) => {
+    if (!completeProfile?.basicInfo?.id) return;
+
+    const response = await uploadEmployeeImage(
+      completeProfile.basicInfo.id,
+      croppedImage
+    );
+    if (response.ok) {
+      await getEmployeeCompleteProfile(Number(params.id));
+      setUploadDialogOpen(false);
+    }
+  };
+
+  const handleImageDelete = async () => {
+    if (!completeProfile?.basicInfo?.id) return;
+
+    const response = await deleteEmployeeImage(completeProfile.basicInfo.id);
+    if (response.ok) {
+      await getEmployeeCompleteProfile(Number(params.id));
+      setDeleteDialogOpen(false);
+    }
+  };
+
+  const handleEducationDelete = async () => {
+    if (!selectedEducationId || !params.id) return;
+
+    const response = await useEducationStore
+      .getState()
+      .deleteEducationHistory(selectedEducationId, Number(params.id));
+    if (response.ok) {
+      setDeleteEducationDialogOpen(false);
+      setSelectedEducationId(null);
+    }
+  };
+
+  const handleCareerDelete = async () => {
+    if (!selectedCareerId || !params.id) return;
+
+    const response = await useCareerStore
+      .getState()
+      .deleteCareerHistory(selectedCareerId, Number(params.id));
+    if (response.ok) {
+      setDeleteCareerDialogOpen(false);
+      setSelectedCareerId(null);
+    }
+  };
+
+  const handleFamilyDelete = async () => {
+    if (!selectedFamilyId || !params.id) return;
+
+    const response = await deleteFamilyMember(selectedFamilyId);
+    if (response.ok) {
+      await getEmployeeCompleteProfile(Number(params.id));
+      setDeleteFamilyDialogOpen(false);
+      setSelectedFamilyId(null);
+    }
+  };
 
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
+          <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2" />
           <h2 className="text-2xl font-semibold mb-2">Loading...</h2>
           <p className="text-muted-foreground">Fetching employee information</p>
         </div>
@@ -68,6 +185,8 @@ export default function EmployeeDetailPage() {
     });
   };
 
+  const hasImage = personalInfo?.img_url;
+
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
@@ -87,7 +206,7 @@ export default function EmployeeDetailPage() {
       {/* Content */}
       <div className="p-6 bg-white">
         <Tabs defaultValue="personal" className="w-full">
-          <TabsList className="grid w-full grid-cols-7">
+          <TabsList className="grid w-full grid-cols-9">
             <TabsTrigger
               value="personal"
               className="text-blue-600 data-[state=active]:text-blue-600"
@@ -95,6 +214,8 @@ export default function EmployeeDetailPage() {
               Personal Info
             </TabsTrigger>
             <TabsTrigger value="employee">Employment Details</TabsTrigger>
+            <TabsTrigger value="education">Education</TabsTrigger>
+            <TabsTrigger value="career">Career</TabsTrigger>
             <TabsTrigger value="attendance">Attendance</TabsTrigger>
             <TabsTrigger value="payroll">Payroll History</TabsTrigger>
             <TabsTrigger value="leave">Leave History</TabsTrigger>
@@ -102,6 +223,7 @@ export default function EmployeeDetailPage() {
             <TabsTrigger value="documents">Documents</TabsTrigger>
           </TabsList>
 
+          {/* Personal Info Tab Content */}
           <TabsContent value="personal" className="space-y-6 mt-6">
             {/* Basic Information */}
             <Card>
@@ -125,15 +247,67 @@ export default function EmployeeDetailPage() {
                   {/* Left Column - Profile */}
                   <div className="space-y-4">
                     <div className="flex items-center space-x-3">
-                      <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center overflow-hidden">
-                        {personalInfo?.img_url ? (
-                          <img
-                            src={personalInfo.img_url || '/placeholder.svg'}
-                            alt={`${basicInfo.first_name} ${basicInfo.last_name}`}
-                            className="w-full h-full object-cover"
-                          />
+                      <div className="relative group">
+                        {hasImage ? (
+                          <div className="relative">
+                            <div className="w-32 h-32 bg-gray-100 rounded-full flex items-center justify-center overflow-hidden">
+                              <img
+                                src={personalInfo.img_url || '/placeholder.svg'}
+                                alt={`${basicInfo.first_name} ${basicInfo.last_name}`}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  size="icon"
+                                  variant="secondary"
+                                  className="absolute bottom-0 right-0 rounded-full shadow-lg h-8 w-8"
+                                  disabled={isUploading || isDeleting}
+                                >
+                                  {isUploading || isDeleting ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                  ) : (
+                                    <Edit className="w-4 h-4" />
+                                  )}
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem
+                                  onClick={() => setUploadDialogOpen(true)}
+                                >
+                                  <Edit className="w-4 h-4 mr-2" />
+                                  Edit Image
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() => setDeleteDialogOpen(true)}
+                                  className="text-destructive"
+                                >
+                                  <Trash2 className="w-4 h-4 mr-2" />
+                                  Delete Image
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
                         ) : (
-                          <User className="h-6 w-6 text-gray-600" />
+                          <div className="relative">
+                            <div className="w-32 h-32 bg-gray-100 rounded-full flex items-center justify-center">
+                              <User className="h-16 w-16 text-gray-600" />
+                            </div>
+                            <Button
+                              size="icon"
+                              variant="secondary"
+                              className="absolute bottom-0 right-0 rounded-full shadow-lg h-8 w-8"
+                              onClick={() => setUploadDialogOpen(true)}
+                              disabled={isUploading}
+                            >
+                              {isUploading ? (
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <Upload className="w-4 h-4" />
+                              )}
+                            </Button>
+                          </div>
                         )}
                       </div>
                       <div>
@@ -381,7 +555,7 @@ export default function EmployeeDetailPage() {
                             <p className="text-sm text-muted-foreground">
                               Address
                             </p>
-                            <p className="font-medium text-sm">
+                            <p className="text-sm font-medium">
                               {contact.address || 'N/A'}
                             </p>
                           </div>
@@ -395,9 +569,127 @@ export default function EmployeeDetailPage() {
                 </CardContent>
               </Card>
             </div>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+                <CardTitle>Family Members</CardTitle>
+                <Button
+                  size="sm"
+                  className="bg-blue-600 hover:bg-blue-700"
+                  onClick={() =>
+                    router.push(`${urlPrefix}/employee/${params.id}/new/family`)
+                  }
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Family Member
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {completeProfile.familyMembers &&
+                completeProfile.familyMembers.length > 0 ? (
+                  <div className="space-y-4">
+                    {completeProfile.familyMembers.map((member, index) => (
+                      <div
+                        key={member.id || index}
+                        className="border rounded-lg p-4 space-y-3"
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-lg">
+                              {member.full_name || 'N/A'}
+                            </h3>
+                            <p className="text-sm text-muted-foreground">
+                              {member.relationship_name || 'N/A'}
+                            </p>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() =>
+                                router.push(
+                                  `${urlPrefix}/employee/${params.id}/edit/family?id=${member.id}`
+                                )
+                              }
+                            >
+                              <Edit className="h-4 w-4 text-blue-600" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => {
+                                setSelectedFamilyId(member.id);
+                                setDeleteFamilyDialogOpen(true);
+                              }}
+                            >
+                              <Trash2 className="h-4 w-4 text-red-600" />
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+                          <div>
+                            <p className="text-muted-foreground">
+                              Date of Birth
+                            </p>
+                            <p className="font-medium">
+                              {formatDate(member.date_of_birth)}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Occupation</p>
+                            <p className="font-medium">
+                              {member.occupation || 'N/A'}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">
+                              Contact Number
+                            </p>
+                            <p className="font-medium">
+                              {member.phone_number || 'N/A'}
+                            </p>
+                          </div>
+                        </div>
+                        {member.address && (
+                          <div>
+                            <p className="text-sm text-muted-foreground">
+                              Address
+                            </p>
+                            <p className="text-sm font-medium">
+                              {member.address}
+                            </p>
+                          </div>
+                        )}
+                        <div className="flex gap-2">
+                          {member.is_dependent && (
+                            <Badge variant="secondary" className="text-xs">
+                              Dependent
+                            </Badge>
+                          )}
+                          {member.is_emergency_contact && (
+                            <Badge
+                              variant="secondary"
+                              className="text-xs bg-red-100 text-red-700"
+                            >
+                              Emergency Contact
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-sm">
+                    No family members information available
+                  </p>
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
 
-          {/* Employment Details tab */}
+          {/* Employment Details Tab Content */}
           <TabsContent value="employee" className="space-y-6 mt-6">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
@@ -585,9 +877,509 @@ export default function EmployeeDetailPage() {
                 </div>
               </CardContent>
             </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Work Model Assignments</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {completeProfile.workModelAssignments &&
+                completeProfile.workModelAssignments.length > 0 ? (
+                  <div className="space-y-4">
+                    {completeProfile.workModelAssignments.map((assignment) => (
+                      <div
+                        key={assignment.id}
+                        className="border rounded-lg p-4 space-y-3"
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              <h3 className="font-semibold text-lg">
+                                {assignment.work_model_name}
+                              </h3>
+                              {assignment.is_active && (
+                                <Badge className="bg-green-600 hover:bg-green-700">
+                                  Active
+                                </Badge>
+                              )}
+                              <Badge variant="outline">
+                                {assignment.status}
+                              </Badge>
+                            </div>
+                            <p className="text-sm text-muted-foreground">
+                              {assignment.work_model_code}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+                          <div>
+                            <p className="text-muted-foreground">Policy</p>
+                            <p className="font-medium">
+                              {assignment.policy_name}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Start Date</p>
+                            <p className="font-medium">
+                              {formatDate(assignment.start_date)}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">End Date</p>
+                            <p className="font-medium">
+                              {assignment.end_date
+                                ? formatDate(assignment.end_date)
+                                : 'Ongoing'}
+                            </p>
+                          </div>
+                        </div>
+                        {assignment.notes && (
+                          <div>
+                            <p className="text-sm text-muted-foreground">
+                              Notes
+                            </p>
+                            <p className="text-sm">{assignment.notes}</p>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-sm">
+                    No work model assignments available
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Education Tab Content */}
+          <TabsContent value="education" className="space-y-6 mt-6">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+                <CardTitle className="flex items-center gap-2">
+                  <GraduationCap className="h-5 w-5" />
+                  Education History
+                </CardTitle>
+                <Button
+                  size="sm"
+                  className="bg-blue-600 hover:bg-blue-700"
+                  onClick={() =>
+                    router.push(
+                      `${urlPrefix}/employee/${params.id}/new/education`
+                    )
+                  }
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Education
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {educationHistory && educationHistory.length > 0 ? (
+                  <div className="space-y-4">
+                    {educationHistory.map((edu) => (
+                      <div
+                        key={edu.id}
+                        className="border rounded-lg p-4 space-y-3"
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-lg">
+                              {edu.institution_name}
+                            </h3>
+                            <p className="text-sm text-muted-foreground">
+                              {edu.qualification_name} - {edu.field_of_study}
+                            </p>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() =>
+                                router.push(
+                                  `${urlPrefix}/employee/${params.id}/edit/education?id=${edu.id}`
+                                )
+                              }
+                            >
+                              <Edit className="h-4 w-4 text-blue-600" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => {
+                                setSelectedEducationId(edu.id);
+                                setDeleteEducationDialogOpen(true);
+                              }}
+                            >
+                              <Trash2 className="h-4 w-4 text-red-600" />
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                          <div>
+                            <p className="text-muted-foreground">Country</p>
+                            <p className="font-medium">{edu.country_name}</p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Period</p>
+                            <p className="font-medium">
+                              {formatDate(edu.start_date)} -{' '}
+                              {formatDate(edu.end_date)}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Status</p>
+                            <Badge variant="secondary">{edu.status}</Badge>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Grade</p>
+                            <p className="font-medium">
+                              {edu.grade_type}: {edu.grade_value}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8">
+                    <GraduationCap className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
+                    <p className="text-muted-foreground">
+                      No education history available
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Career Tab Content */}
+          <TabsContent value="career" className="space-y-6 mt-6">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+                <CardTitle className="flex items-center gap-2">
+                  <Briefcase className="h-5 w-5" />
+                  Career History
+                </CardTitle>
+                <Button
+                  size="sm"
+                  className="bg-blue-600 hover:bg-blue-700"
+                  onClick={() =>
+                    router.push(`${urlPrefix}/employee/${params.id}/new/career`)
+                  }
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Career
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {careerHistory && careerHistory.length > 0 ? (
+                  <div className="space-y-4">
+                    {careerHistory.map((career) => (
+                      <div
+                        key={career.id}
+                        className="border rounded-lg p-4 space-y-3"
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              <h3 className="font-semibold text-lg">
+                                {career.is_internal
+                                  ? career.job_title
+                                  : career.custom_job_title}
+                              </h3>
+                              {career.is_current && (
+                                <Badge className="bg-green-600 hover:bg-green-700">
+                                  Current
+                                </Badge>
+                              )}
+                              <Badge variant="outline">
+                                {career.is_internal ? 'Internal' : 'External'}
+                              </Badge>
+                            </div>
+                            <p className="text-sm text-muted-foreground">
+                              {career.is_internal
+                                ? career.company_name
+                                : career.external_company_name}
+                            </p>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() =>
+                                router.push(
+                                  `${urlPrefix}/employee/${params.id}/edit/career?id=${career.id}`
+                                )
+                              }
+                            >
+                              <Edit className="h-4 w-4 text-blue-600" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => {
+                                setSelectedCareerId(career.id);
+                                setDeleteCareerDialogOpen(true);
+                              }}
+                            >
+                              <Trash2 className="h-4 w-4 text-red-600" />
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                          <div>
+                            <p className="text-muted-foreground">
+                              Employment Type
+                            </p>
+                            <p className="font-medium">
+                              {career.employment_type}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Work Model</p>
+                            <p className="font-medium">{career.work_model}</p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Period</p>
+                            <p className="font-medium">
+                              {formatDate(career.start_date)} -{' '}
+                              {career.end_date
+                                ? formatDate(career.end_date)
+                                : 'Present'}
+                            </p>
+                          </div>
+                          {career.is_internal && (
+                            <div>
+                              <p className="text-sm text-muted-foreground">
+                                Department
+                              </p>
+                              <p className="font-medium">
+                                {career.department_name || 'N/A'}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                        {career.responsibilities && (
+                          <div>
+                            <p className="text-sm text-muted-foreground">
+                              Responsibilities
+                            </p>
+                            <p className="text-sm">{career.responsibilities}</p>
+                          </div>
+                        )}
+                        {career.achievements && (
+                          <div>
+                            <p className="text-sm text-muted-foreground">
+                              Achievements
+                            </p>
+                            <p className="text-sm">{career.achievements}</p>
+                          </div>
+                        )}
+                        {career.reason_for_leaving && (
+                          <div>
+                            <p className="text-sm text-muted-foreground">
+                              Reason for Leaving
+                            </p>
+                            <p className="text-sm">
+                              {career.reason_for_leaving}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8">
+                    <Briefcase className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
+                    <p className="text-muted-foreground">
+                      No career history available
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Other tabs remain empty for now */}
+          <TabsContent value="attendance" className="space-y-6 mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Attendance Records</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">
+                  Attendance information will be displayed here.
+                </p>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="payroll" className="space-y-6 mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Payroll History</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">
+                  Payroll information will be displayed here.
+                </p>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="leave" className="space-y-6 mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Leave History</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">
+                  Leave information will be displayed here.
+                </p>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="medical" className="space-y-6 mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Medical History</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">
+                  Medical information will be displayed here.
+                </p>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="documents" className="space-y-6 mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Documents</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">
+                  Document information will be displayed here.
+                </p>
+              </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
       </div>
+
+      <ImageUploadDialog
+        open={uploadDialogOpen}
+        onOpenChange={setUploadDialogOpen}
+        onImageCropped={handleImageUpload}
+        isUploading={isUploading}
+      />
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Profile Image</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this profile image? This action
+              cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleImageDelete}
+              disabled={isDeleting}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              {isDeleting ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                'Delete'
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={deleteEducationDialogOpen}
+        onOpenChange={setDeleteEducationDialogOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Education Entry</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this education entry? This action
+              cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleEducationDelete}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={deleteCareerDialogOpen}
+        onOpenChange={setDeleteCareerDialogOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Career Entry</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this career entry? This action
+              cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleCareerDelete}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={deleteFamilyDialogOpen}
+        onOpenChange={setDeleteFamilyDialogOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Family Member</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this family member? This action
+              cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleFamilyDelete}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

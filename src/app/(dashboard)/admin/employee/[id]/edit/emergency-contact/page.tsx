@@ -3,7 +3,7 @@
 import type React from 'react';
 
 import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -17,6 +17,8 @@ import { toast } from 'sonner';
 export default function EditEmergencyContactPage() {
   const params = useParams();
   const router = useRouter();
+  const pathName = usePathname();
+  const [urlPrefix, setUrlPrefix] = useState('');
   const {
     getEmployeeCompleteProfile,
     updateEmergencyContact,
@@ -35,6 +37,11 @@ export default function EditEmergencyContactPage() {
   });
 
   const [contactId, setContactId] = useState<number | null>(null);
+
+  useEffect(() => {
+    const prefix = pathName.split('/')[1];
+    setUrlPrefix(`/${prefix}`);
+  }, [pathName]);
 
   useEffect(() => {
     if (params.id) {
@@ -95,7 +102,7 @@ export default function EditEmergencyContactPage() {
         toast.success('Success', {
           description: 'Emergency contact has been updated successfully.',
         });
-        router.push(`/employee/${params.id}`);
+        router.push(`${urlPrefix}/employee/${params.id}`);
       } else {
         toast.error('Update Failed', {
           description:
