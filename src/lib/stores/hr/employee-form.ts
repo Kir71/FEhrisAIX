@@ -52,6 +52,8 @@ export interface EmployeeFormData {
   branch: string;
   jobTitle: string;
   employmentType: string;
+  joined_date: string;
+  current_reporting_to: string;
   gender: string;
   email: string;
   phone: string;
@@ -125,6 +127,8 @@ const initialEmployeeData: EmployeeFormData = {
   branch: '',
   jobTitle: '',
   employmentType: '',
+  joined_date: '',
+  current_reporting_to: '',
   gender: '',
   email: '',
   phone: '',
@@ -164,8 +168,26 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
   error: null,
 
   updateCurrentEmployee: (updates) => {
+    const validatedUpdates = { ...updates };
+
+    // Validate Employee ID: only alphanumeric characters (no symbols or dashes)
+    if (updates.employeeId !== undefined) {
+      validatedUpdates.employeeId = updates.employeeId.replace(
+        /[^a-zA-Z0-9]/g,
+        ''
+      );
+    }
+
+    // Validate Identification Number: only digits, max 14 characters
+    if (updates.nric !== undefined) {
+      // Remove all non-digit characters
+      const digitsOnly = updates.nric.replace(/\D/g, '');
+      // Limit to 14 digits
+      validatedUpdates.nric = digitsOnly.slice(0, 14);
+    }
+
     set((state) => ({
-      currentEmployee: { ...state.currentEmployee, ...updates },
+      currentEmployee: { ...state.currentEmployee, ...validatedUpdates },
     }));
   },
 
@@ -290,6 +312,13 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
         return region?.id;
       };
 
+      const findQualificationId = (name: string) => {
+        const qualification = refData.qualifications?.find(
+          (q: any) => q.code === name
+        );
+        return qualification?.id;
+      };
+
       const findDepartmentId = (name: string) => {
         const department = departmentStore.departments?.find(
           (d) => d.name === name
@@ -358,8 +387,11 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
         first_name: employeeData.first_name,
         last_name: employeeData.last_name,
         email: employeeData.email,
-        joined_date: new Date().toISOString().split('T')[0],
+        joined_date: employeeData.joined_date,
         employee_status: true,
+        current_reporting_to: employeeData.current_reporting_to
+          ? Number.parseInt(employeeData.current_reporting_to)
+          : null,
         personalInfo: {
           mobile_no: employeeData.phone,
           personal_email: employeeData.email,
@@ -383,23 +415,25 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
           department_id: findDepartmentId(employeeData.department),
           branch_id: findBranchId(employeeData.branch),
           region_id: findRegionId(employeeData.region),
+          qualification_id:
+            findQualificationId(employeeData.qualification) || null,
         },
         emergencyContacts,
         documents: [],
       };
 
-      console.log('[v0] Payload being sent:', JSON.stringify(payload, null, 2));
+      console.log(' Payload being sent:', JSON.stringify(payload, null, 2));
 
       const response = await createEmployeeCompleteProfile(payload);
 
       if (response.ok && response.data) {
-        console.log('[v0] Employee created successfully:', response.data);
+        console.log(' Employee created successfully:', response.data);
         get().resetCurrentEmployee();
         set({ isSubmitting: false });
       }
       return response;
     } catch (error) {
-      console.error('[v0] Error in saveEmployee:', error);
+      console.error(' Error in saveEmployee:', error);
       set({
         error:
           error instanceof Error ? error.message : 'Unknown error occurred',

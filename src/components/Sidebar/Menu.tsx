@@ -16,6 +16,7 @@ import {
   Clock,
   FileText,
   Briefcase,
+  UserCog2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -81,6 +82,11 @@ const menuItems = [
             title: 'Work Model',
             href: '/hr-configuration/work-model',
             icon: Briefcase,
+          },
+          {
+            title: 'Policies',
+            href: '/hr-configuration/policies',
+            icon: UserCog2,
           },
         ],
       },

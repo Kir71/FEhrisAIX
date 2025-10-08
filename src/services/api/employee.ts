@@ -17,6 +17,18 @@ api.addResponseTransform((response) => {
   }
 });
 
+export interface Manager {
+  id: number;
+  employee_no: string;
+  full_name: string;
+  first_name: string;
+  last_name: string;
+  job_title: string | null;
+  department_name: string | null;
+  division_name: string | null;
+  branch_name: string | null;
+}
+
 export const getAllEmployees = async () => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
@@ -42,6 +54,13 @@ export const updateEmployee = async (id: number, data: object) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
   const response = await api.put(`/hr/employee/${id}`, data);
+  return response;
+};
+
+export const updateEmployeeEmployement = async (id: number, data: object) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.put(`/hr/employee/${id}/employment`, data);
   return response;
 };
 
@@ -90,6 +109,15 @@ export const updateEmergencyContact = async (
   const response = await api.put(
     `/hr/employee/${employeeId}/emergency-contacts/${contactId}`,
     data
+  );
+  return response;
+};
+
+export const getManagersList = async (companyId: number) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.get(
+    `/hr/employees/managers?company_id=${companyId}`
   );
   return response;
 };
