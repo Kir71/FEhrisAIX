@@ -2,21 +2,33 @@
 
 import type React from 'react';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandList,
+  CommandItem,
+} from '@/components/ui/command';
+import { ArrowLeft, Loader2, Check, ChevronsUpDown } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
+import { useRefStore } from '@/lib/stores/ref';
+import { useDivisionStore } from '@/lib/stores/hr/division';
+import { useDepartmentStore } from '@/lib/stores/hr/department';
+import { useBranchStore } from '@/lib/stores/hr/branch';
+import { useRegionStore } from '@/lib/stores/hr/region';
 import { toast } from 'sonner';
 
 export default function EditEmploymentInformationPage() {
@@ -24,28 +36,167 @@ export default function EditEmploymentInformationPage() {
   const pathName = usePathname();
   const [urlPrefix, setUrlPrefix] = useState('');
   const router = useRouter();
+
   const {
     getEmployeeCompleteProfile,
-    updateEmployee,
+    updateEmploymentEmployementInfo,
     completeProfile,
     loading,
   } = useEmployeeStore();
+
+  const {
+    employmentTypes,
+    jobTitles,
+    qualifications,
+    getFnEmploymentTypes,
+    getFnJobTitles,
+    getFnQualifications,
+  } = useRefStore();
+  const { regions, getAllRegions } = useRegionStore();
+  const { branches, getAllBranches } = useBranchStore();
+  const { divisions, getAllDivisions } = useDivisionStore();
+  const { departments, getAllDepartments } = useDepartmentStore();
+
   const [submitting, setSubmitting] = useState(false);
+  const [openPopovers, setOpenPopovers] = useState<Record<string, boolean>>({});
+
+  const isInitialLoad = useRef(true);
 
   const [formData, setFormData] = useState({
-    employee_no: '',
-    employee_status: '',
-    joined_date: '',
-    confirmed_date: '',
-    probation_end_date: '',
-    resigned_date: '',
-    retired_date: '',
+    employment_type_id: 0,
+    job_title_id: 0,
+    qualification_id: 0,
+    division_id: 0,
+    department_id: 0,
+    branch_id: 0,
+    region_id: 0,
+    epf_no: '',
+    socso_no: '',
+    tax_no: '',
+    tabung_haji_no: '',
+    asnb_no: '',
   });
+
+  const togglePopover = (key: string) => {
+    setOpenPopovers((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const closePopover = (key: string) => {
+    setOpenPopovers((prev) => ({ ...prev, [key]: false }));
+  };
+
+  const ComboBox = ({
+    items,
+    value,
+    onValueChange,
+    placeholder,
+    displayKey,
+    valueKey,
+    popoverKey,
+    disabled = false,
+  }: {
+    items: any[];
+    value: number;
+    onValueChange: (value: number) => void;
+    placeholder: string;
+    displayKey: string;
+    valueKey: string;
+    popoverKey: string;
+    disabled?: boolean;
+  }) => {
+    const selectedItem = items.find((item) => item[valueKey] === value);
+
+    return (
+      <Popover
+        open={openPopovers[popoverKey]}
+        onOpenChange={(open) =>
+          setOpenPopovers((prev) => ({ ...prev, [popoverKey]: open }))
+        }
+      >
+        <PopoverTrigger asChild>
+          <Button
+            variant="outline"
+            role="combobox"
+            aria-expanded={openPopovers[popoverKey]}
+            className="w-full justify-between bg-transparent h-10 text-sm px-3"
+            disabled={disabled}
+          >
+            {selectedItem ? selectedItem[displayKey] : placeholder}
+            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
+          <Command>
+            <CommandInput
+              placeholder={`Search ${placeholder.toLowerCase()}...`}
+              className="h-9"
+            />
+            <CommandList>
+              <CommandEmpty>No items found.</CommandEmpty>
+              <CommandGroup>
+                <CommandItem
+                  value="none"
+                  onSelect={() => {
+                    onValueChange(0);
+                    closePopover(popoverKey);
+                  }}
+                >
+                  <Check
+                    className={cn(
+                      'mr-2 h-4 w-4',
+                      value === 0 ? 'opacity-100' : 'opacity-0'
+                    )}
+                  />
+                  None
+                </CommandItem>
+                {items.map((item) => (
+                  <CommandItem
+                    key={item[valueKey]}
+                    value={item[displayKey]}
+                    onSelect={() => {
+                      onValueChange(item[valueKey]);
+                      closePopover(popoverKey);
+                    }}
+                  >
+                    <Check
+                      className={cn(
+                        'mr-2 h-4 w-4',
+                        value === item[valueKey] ? 'opacity-100' : 'opacity-0'
+                      )}
+                    />
+                    {item[displayKey]}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+    );
+  };
 
   useEffect(() => {
     const prefix = pathName.split('/')[1];
     setUrlPrefix(`/${prefix}`);
   }, [pathName]);
+
+  useEffect(() => {
+    getFnEmploymentTypes();
+    getFnJobTitles();
+    getFnQualifications();
+    getAllRegions();
+    getAllBranches();
+    getAllDivisions();
+    getAllDepartments();
+  }, [
+    getFnEmploymentTypes,
+    getFnJobTitles,
+    getFnQualifications,
+    getAllRegions,
+    getAllBranches,
+    getAllDivisions,
+    getAllDepartments,
+  ]);
 
   useEffect(() => {
     if (params.id) {
@@ -54,27 +205,48 @@ export default function EditEmploymentInformationPage() {
   }, [params.id, getEmployeeCompleteProfile]);
 
   useEffect(() => {
-    if (completeProfile?.basicInfo) {
-      const basic = completeProfile.basicInfo;
+    if (completeProfile?.employmentInfo) {
+      const empInfo = completeProfile.employmentInfo;
       setFormData({
-        employee_no: basic.employee_no || '',
-        employee_status: basic.employee_status ? 'true' : 'false',
-        joined_date: basic.joined_date ? basic.joined_date.split('T')[0] : '',
-        confirmed_date: basic.confirmed_date
-          ? basic.confirmed_date.split('T')[0]
-          : '',
-        probation_end_date: basic.probation_end_date
-          ? basic.probation_end_date.split('T')[0]
-          : '',
-        resigned_date: basic.resigned_date
-          ? basic.resigned_date.split('T')[0]
-          : '',
-        retired_date: basic.retired_date
-          ? basic.retired_date.split('T')[0]
-          : '',
+        employment_type_id: empInfo.employment_type_id || 0,
+        job_title_id: empInfo.job_title_id || 0,
+        qualification_id: empInfo.qualification_id || 0,
+        division_id: empInfo.division_id || 0,
+        department_id: empInfo.department_id || 0,
+        branch_id: empInfo.branch_id || 0,
+        region_id: empInfo.region_id || 0,
+        epf_no: empInfo.epf_no || '',
+        socso_no: empInfo.socso_no || '',
+        tax_no: empInfo.tax_no || '',
+        tabung_haji_no: empInfo.tabung_haji_no || '',
+        asnb_no: empInfo.asnb_no || '',
       });
+      setTimeout(() => {
+        isInitialLoad.current = false;
+      }, 100);
     }
   }, [completeProfile]);
+
+  useEffect(() => {
+    if (formData.region_id && !isInitialLoad.current) {
+      setFormData((prev) => ({
+        ...prev,
+        branch_id: 0,
+        department_id: 0,
+        division_id: 0,
+      }));
+    }
+  }, [formData.region_id]);
+
+  useEffect(() => {
+    if (formData.branch_id && !isInitialLoad.current) {
+      setFormData((prev) => ({
+        ...prev,
+        department_id: 0,
+        division_id: 0,
+      }));
+    }
+  }, [formData.branch_id]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,16 +254,24 @@ export default function EditEmploymentInformationPage() {
 
     try {
       const payload = {
-        employee_no: formData.employee_no,
-        employee_status: formData.employee_status === 'true',
-        joined_date: formData.joined_date,
-        confirmed_date: formData.confirmed_date || null,
-        probation_end_date: formData.probation_end_date || null,
-        resigned_date: formData.resigned_date || null,
-        retired_date: formData.retired_date || null,
+        employment_type_id: formData.employment_type_id || undefined,
+        job_title_id: formData.job_title_id || undefined,
+        qualification_id: formData.qualification_id || undefined,
+        division_id: formData.division_id || undefined,
+        department_id: formData.department_id || undefined,
+        branch_id: formData.branch_id || undefined,
+        region_id: formData.region_id || undefined,
+        epf_no: formData.epf_no || undefined,
+        socso_no: formData.socso_no || undefined,
+        tax_no: formData.tax_no || undefined,
+        tabung_haji_no: formData.tabung_haji_no || undefined,
+        asnb_no: formData.asnb_no || undefined,
       };
 
-      const response = await updateEmployee(Number(params.id), payload);
+      const response = await updateEmploymentEmployementInfo(
+        Number(params.id),
+        payload
+      );
 
       if (response.ok) {
         toast.success('Success', {
@@ -154,103 +334,222 @@ export default function EditEmploymentInformationPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <Label htmlFor="employee_no">Employee Number</Label>
-                  <Input
-                    id="employee_no"
-                    value={formData.employee_no}
-                    onChange={(e) =>
-                      setFormData({ ...formData, employee_no: e.target.value })
-                    }
-                    placeholder="Enter employee number"
-                  />
-                </div>
+              {/* Job Information section divider */}
+              <div className="flex items-center gap-4">
+                <h3 className="text-sm font-medium text-muted-foreground whitespace-nowrap">
+                  Job Information
+                </h3>
+                <div className="h-px flex-1 bg-border" />
+              </div>
 
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="space-y-2">
-                  <Label htmlFor="employee_status">Employment Status</Label>
-                  <Select
-                    value={formData.employee_status}
+                  <Label htmlFor="employment_type_id">Employment Type</Label>
+                  <ComboBox
+                    items={employmentTypes}
+                    value={formData.employment_type_id}
                     onValueChange={(value) =>
-                      setFormData({ ...formData, employee_status: value })
+                      setFormData({ ...formData, employment_type_id: value })
                     }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="true">Active</SelectItem>
-                      <SelectItem value="false">Inactive</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="joined_date">Joined Date</Label>
-                  <Input
-                    id="joined_date"
-                    type="date"
-                    value={formData.joined_date}
-                    onChange={(e) =>
-                      setFormData({ ...formData, joined_date: e.target.value })
-                    }
+                    placeholder="Select employment type"
+                    displayKey="description"
+                    valueKey="id"
+                    popoverKey="employment_type"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="confirmed_date">Confirmed Date</Label>
+                  <Label htmlFor="job_title_id">Job Title</Label>
+                  <ComboBox
+                    items={jobTitles}
+                    value={formData.job_title_id}
+                    onValueChange={(value) =>
+                      setFormData({ ...formData, job_title_id: value })
+                    }
+                    placeholder="Select job title"
+                    displayKey="description"
+                    valueKey="id"
+                    popoverKey="job_title"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="qualification_id">Qualification</Label>
+                  <ComboBox
+                    items={qualifications}
+                    value={formData.qualification_id}
+                    onValueChange={(value) =>
+                      setFormData({ ...formData, qualification_id: value })
+                    }
+                    placeholder="Select qualification"
+                    displayKey="description"
+                    valueKey="id"
+                    popoverKey="qualification"
+                  />
+                </div>
+              </div>
+
+              {/* Organization Information section divider */}
+              <div className="flex items-center gap-4">
+                <h3 className="text-sm font-medium text-muted-foreground whitespace-nowrap">
+                  Organization Information
+                </h3>
+                <div className="h-px flex-1 bg-border" />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="space-y-2">
+                  <Label htmlFor="region_id">Region</Label>
+                  <ComboBox
+                    items={regions}
+                    value={formData.region_id}
+                    onValueChange={(value) =>
+                      setFormData({ ...formData, region_id: value })
+                    }
+                    placeholder="Select region"
+                    displayKey="name"
+                    valueKey="id"
+                    popoverKey="region"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="branch_id">Branch</Label>
+                  <ComboBox
+                    items={branches.filter(
+                      (b) => b.region_id === formData.region_id
+                    )}
+                    value={formData.branch_id}
+                    onValueChange={(value) =>
+                      setFormData({ ...formData, branch_id: value })
+                    }
+                    placeholder={
+                      !formData.region_id
+                        ? 'Select region first'
+                        : 'Select branch'
+                    }
+                    displayKey="name"
+                    valueKey="id"
+                    popoverKey="branch"
+                    disabled={!formData.region_id}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="department_id">Department</Label>
+                  <ComboBox
+                    items={departments}
+                    value={formData.department_id}
+                    onValueChange={(value) =>
+                      setFormData({ ...formData, department_id: value })
+                    }
+                    placeholder={
+                      !formData.branch_id
+                        ? 'Select branch first'
+                        : 'Select department'
+                    }
+                    displayKey="name"
+                    valueKey="id"
+                    popoverKey="department"
+                    disabled={!formData.branch_id}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="division_id">Division</Label>
+                  <ComboBox
+                    items={divisions}
+                    value={formData.division_id}
+                    onValueChange={(value) =>
+                      setFormData({ ...formData, division_id: value })
+                    }
+                    placeholder={
+                      !formData.branch_id
+                        ? 'Select branch first'
+                        : 'Select division'
+                    }
+                    displayKey="name"
+                    valueKey="id"
+                    popoverKey="division"
+                    disabled={!formData.branch_id}
+                  />
+                </div>
+              </div>
+
+              {/* Statutory Information section divider */}
+              <div className="flex items-center gap-4">
+                <h3 className="text-sm font-medium text-muted-foreground whitespace-nowrap">
+                  Statutory Information
+                </h3>
+                <div className="h-px flex-1 bg-border" />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {/* EPF Number */}
+                <div className="space-y-2">
+                  <Label htmlFor="epf_no">EPF Number</Label>
                   <Input
-                    id="confirmed_date"
-                    type="date"
-                    value={formData.confirmed_date}
+                    id="epf_no"
+                    value={formData.epf_no}
+                    onChange={(e) =>
+                      setFormData({ ...formData, epf_no: e.target.value })
+                    }
+                    placeholder="Enter EPF number"
+                  />
+                </div>
+
+                {/* SOCSO Number */}
+                <div className="space-y-2">
+                  <Label htmlFor="socso_no">SOCSO Number</Label>
+                  <Input
+                    id="socso_no"
+                    value={formData.socso_no}
+                    onChange={(e) =>
+                      setFormData({ ...formData, socso_no: e.target.value })
+                    }
+                    placeholder="Enter SOCSO number"
+                  />
+                </div>
+
+                {/* Tax Number */}
+                <div className="space-y-2">
+                  <Label htmlFor="tax_no">Tax Number</Label>
+                  <Input
+                    id="tax_no"
+                    value={formData.tax_no}
+                    onChange={(e) =>
+                      setFormData({ ...formData, tax_no: e.target.value })
+                    }
+                    placeholder="Enter tax number"
+                  />
+                </div>
+
+                {/* Tabung Haji Number */}
+                <div className="space-y-2">
+                  <Label htmlFor="tabung_haji_no">Tabung Haji Number</Label>
+                  <Input
+                    id="tabung_haji_no"
+                    value={formData.tabung_haji_no}
                     onChange={(e) =>
                       setFormData({
                         ...formData,
-                        confirmed_date: e.target.value,
+                        tabung_haji_no: e.target.value,
                       })
                     }
+                    placeholder="Enter Tabung Haji number"
                   />
                 </div>
 
+                {/* ASNB Number */}
                 <div className="space-y-2">
-                  <Label htmlFor="probation_end_date">Probation End Date</Label>
+                  <Label htmlFor="asnb_no">ASNB Number</Label>
                   <Input
-                    id="probation_end_date"
-                    type="date"
-                    value={formData.probation_end_date}
+                    id="asnb_no"
+                    value={formData.asnb_no}
                     onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        probation_end_date: e.target.value,
-                      })
+                      setFormData({ ...formData, asnb_no: e.target.value })
                     }
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="resigned_date">Resigned Date</Label>
-                  <Input
-                    id="resigned_date"
-                    type="date"
-                    value={formData.resigned_date}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        resigned_date: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="retired_date">Retired Date</Label>
-                  <Input
-                    id="retired_date"
-                    type="date"
-                    value={formData.retired_date}
-                    onChange={(e) =>
-                      setFormData({ ...formData, retired_date: e.target.value })
-                    }
+                    placeholder="Enter ASNB number"
                   />
                 </div>
               </div>

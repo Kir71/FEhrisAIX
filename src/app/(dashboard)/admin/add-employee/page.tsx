@@ -32,6 +32,7 @@ import { useDepartmentStore } from '@/lib/stores/hr/department';
 import { useDivisionStore } from '@/lib/stores/hr/division';
 import { useBranchStore } from '@/lib/stores/hr/branch';
 import { PhoneInput } from '@/components/custom/phone-input';
+import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 
 export default function AddEmployeePage() {
   const router = useRouter();
@@ -97,6 +98,12 @@ export default function AddEmployeePage() {
     getAllBranches,
     loading: branchesLoading,
   } = useBranchStore();
+
+  const {
+    managers,
+    getManagersList,
+    loading: managersLoading,
+  } = useEmployeeStore();
 
   const [activeTab, setActiveTab] = useState('basic');
 
@@ -214,19 +221,20 @@ export default function AddEmployeePage() {
   }, []);
 
   useEffect(() => {
-    // When company changes, reset dependent employment fields
+    // When company changes, reset dependent employment fields and fetch managers
     if (currentEmployee.company) {
       const selectedCompany = companies.find(
         (c) => c.name === currentEmployee.company
       );
       if (selectedCompany) {
-        // Reset dependent fields when company changes
         updateCurrentEmployee({
           region: '',
           department: '',
           division: '',
           branch: '',
+          current_reporting_to: '',
         });
+        getManagersList(selectedCompany.id);
       }
     }
   }, [currentEmployee.company, companies]);
@@ -234,12 +242,21 @@ export default function AddEmployeePage() {
   useEffect(() => {
     if (currentEmployee.region) {
       updateCurrentEmployee({
+        branch: '',
         department: '',
         division: '',
-        branch: '',
       });
     }
   }, [currentEmployee.region]);
+
+  useEffect(() => {
+    if (currentEmployee.branch) {
+      updateCurrentEmployee({
+        department: '',
+        division: '',
+      });
+    }
+  }, [currentEmployee.branch]);
 
   useEffect(() => {
     if (currentEmployee.country) {
@@ -278,32 +295,22 @@ export default function AddEmployeePage() {
   };
 
   const getFilteredDepartments = () => {
-    if (!currentEmployee.company) return [];
-    const selectedCompany = companies.find(
-      (c) => c.name === currentEmployee.company
-    );
-    if (!selectedCompany) return [];
-    return departments.filter((dept) => dept.company_id === selectedCompany.id);
+    // Removed dependency on branch and updated to directly use departments
+    return departments;
   };
 
   const getFilteredDivisions = () => {
-    if (!currentEmployee.company) return [];
-    const selectedCompany = companies.find(
-      (c) => c.name === currentEmployee.company
-    );
-    if (!selectedCompany) return [];
-    return divisions.filter((div) => div.company_id === selectedCompany.id);
+    // Removed dependency on branch and updated to directly use divisions
+    return divisions;
   };
 
   const getFilteredBranches = () => {
-    if (!currentEmployee.company) return [];
-    const selectedCompany = companies.find(
-      (c) => c.name === currentEmployee.company
+    if (!currentEmployee.region) return [];
+    const selectedRegion = regions.find(
+      (r) => r.name === currentEmployee.region
     );
-    if (!selectedCompany) return [];
-    return branches.filter(
-      (branch) => branch.company_id === selectedCompany.id
-    );
+    if (!selectedRegion) return [];
+    return branches.filter((branch) => branch.region_id === selectedRegion.id);
   };
 
   const getFilteredStates = () => {
@@ -334,6 +341,7 @@ export default function AddEmployeePage() {
     if (!formData.last_name?.trim()) missingFields.push('Last Name');
     if (!formData.employeeId?.trim()) missingFields.push('Employee ID');
     if (!formData.company?.trim()) missingFields.push('Company');
+    if (!formData.joined_date?.trim()) missingFields.push('Join Date');
 
     if (formData.gender && !genders.find((g) => g.code === formData.gender)) {
       missingFields.push('Valid Gender Selection');
@@ -496,6 +504,28 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
+                      <Label>Branch</Label>
+                      <ComboBox
+                        items={getFilteredBranches()}
+                        value={currentEmployee.branch || ''}
+                        onValueChange={(value) =>
+                          updateCurrentEmployee({ branch: value })
+                        }
+                        placeholder={
+                          !currentEmployee.region
+                            ? 'Select region first'
+                            : branchesLoading
+                            ? 'Loading branches...'
+                            : 'Select branch'
+                        }
+                        displayKey="name"
+                        valueKey="name"
+                        popoverKey="branch"
+                        disabled={!currentEmployee.region || branchesLoading}
+                      />
+                    </div>
+
+                    <div className="space-y-2">
                       <Label>Department</Label>
                       <ComboBox
                         items={getFilteredDepartments()}
@@ -504,8 +534,8 @@ export default function AddEmployeePage() {
                           updateCurrentEmployee({ department: value })
                         }
                         placeholder={
-                          !currentEmployee.company
-                            ? 'Select company first'
+                          !currentEmployee.branch
+                            ? 'Select branch first'
                             : departmentsLoading
                             ? 'Loading departments...'
                             : 'Select department'
@@ -513,9 +543,7 @@ export default function AddEmployeePage() {
                         displayKey="name"
                         valueKey="name"
                         popoverKey="department"
-                        disabled={
-                          !currentEmployee.company || departmentsLoading
-                        }
+                        disabled={!currentEmployee.branch || departmentsLoading}
                       />
                     </div>
 
@@ -528,8 +556,8 @@ export default function AddEmployeePage() {
                           updateCurrentEmployee({ division: value })
                         }
                         placeholder={
-                          !currentEmployee.company
-                            ? 'Select company first'
+                          !currentEmployee.branch
+                            ? 'Select branch first'
                             : divisionsLoading
                             ? 'Loading divisions...'
                             : 'Select division'
@@ -537,29 +565,7 @@ export default function AddEmployeePage() {
                         displayKey="name"
                         valueKey="name"
                         popoverKey="division"
-                        disabled={!currentEmployee.company || divisionsLoading}
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label>Branch</Label>
-                      <ComboBox
-                        items={getFilteredBranches()}
-                        value={currentEmployee.branch || ''}
-                        onValueChange={(value) =>
-                          updateCurrentEmployee({ branch: value })
-                        }
-                        placeholder={
-                          !currentEmployee.company
-                            ? 'Select company first'
-                            : branchesLoading
-                            ? 'Loading branches...'
-                            : 'Select branch'
-                        }
-                        displayKey="name"
-                        valueKey="name"
-                        popoverKey="branch"
-                        disabled={!currentEmployee.company || branchesLoading}
+                        disabled={!currentEmployee.branch || divisionsLoading}
                       />
                     </div>
 
@@ -590,6 +596,41 @@ export default function AddEmployeePage() {
                         displayKey="description"
                         valueKey="code"
                         popoverKey="employmentType"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="joinedDate">Join Date *</Label>
+                      <Input
+                        id="joinedDate"
+                        type="date"
+                        className="w-full h-8 text-sm px-3"
+                        value={currentEmployee.joined_date || ''}
+                        onChange={(e) =>
+                          updateCurrentEmployee({ joined_date: e.target.value })
+                        }
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="reportingTo">Reporting To</Label>
+                      <ComboBox
+                        items={managers}
+                        value={currentEmployee.current_reporting_to || ''}
+                        onValueChange={(value) =>
+                          updateCurrentEmployee({ current_reporting_to: value })
+                        }
+                        placeholder={
+                          !currentEmployee.company
+                            ? 'Select company first'
+                            : managersLoading
+                            ? 'Loading managers...'
+                            : 'Select manager'
+                        }
+                        displayKey="full_name"
+                        valueKey="id"
+                        popoverKey="reportingTo"
+                        disabled={!currentEmployee.company || managersLoading}
                       />
                     </div>
                   </div>
@@ -639,11 +680,19 @@ export default function AddEmployeePage() {
                         id="employeeId"
                         className="w-full h-8 text-sm px-3"
                         value={currentEmployee.employeeId || ''}
-                        onChange={(e) =>
-                          updateCurrentEmployee({ employeeId: e.target.value })
-                        }
-                        placeholder="Enter employee ID"
+                        onChange={(e) => {
+                          const value = e.target.value.replace(
+                            /[^a-zA-Z0-9]/g,
+                            ''
+                          );
+                          updateCurrentEmployee({ employeeId: value });
+                        }}
+                        placeholder="Enter employee ID (alphanumeric only)"
+                        maxLength={20}
                       />
+                      <p className="text-xs text-muted-foreground">
+                        Only letters and numbers allowed
+                      </p>
                     </div>
 
                     <div className="space-y-2">
@@ -662,17 +711,40 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="email">Identification Number</Label>
+                      <Label htmlFor="nric">Identification Number</Label>
                       <Input
                         id="nric"
-                        type="nric"
                         className="w-full h-8 text-sm px-3"
-                        value={currentEmployee.nric || ''}
-                        onChange={(e) =>
-                          updateCurrentEmployee({ nric: e.target.value })
+                        value={
+                          currentEmployee.nric &&
+                          currentEmployee.nric.length >= 6
+                            ? currentEmployee.nric.length >= 8
+                              ? `${currentEmployee.nric.slice(
+                                  0,
+                                  6
+                                )}-${currentEmployee.nric.slice(6, 8)}${
+                                  currentEmployee.nric.length > 8
+                                    ? `-${currentEmployee.nric.slice(8)}`
+                                    : ''
+                                }`
+                              : `${currentEmployee.nric.slice(
+                                  0,
+                                  6
+                                )}-${currentEmployee.nric.slice(6)}`
+                            : currentEmployee.nric || ''
                         }
-                        placeholder="Enter Identification Number"
+                        onChange={(e) => {
+                          const value = e.target.value
+                            .replace(/\D/g, '')
+                            .slice(0, 14);
+                          updateCurrentEmployee({ nric: value });
+                        }}
+                        placeholder="Enter IC number (e.g., 990101-01-1234)"
+                        maxLength={16}
                       />
+                      <p className="text-xs text-muted-foreground">
+                        Malaysia IC format: YYMMDD-PB-XXXX (max 14 digits)
+                      </p>
                     </div>
 
                     <div className="space-y-2">

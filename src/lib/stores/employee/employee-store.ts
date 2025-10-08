@@ -11,6 +11,8 @@ import {
   updateEmployeePersonal,
   getEmergencyContacts,
   updateEmergencyContact,
+  getManagersList,
+  updateEmployeeEmployement,
 } from '@/services/api/employee';
 
 export interface Employee {
@@ -200,6 +202,21 @@ export interface UpdateEmployeePayload {
   employee_status?: boolean;
 }
 
+export interface UpdateEmploymentInfoPayload {
+  employment_type_id?: number;
+  job_title_id?: number;
+  qualification_id?: number;
+  division_id?: number;
+  department_id?: number;
+  branch_id?: number;
+  region_id?: number;
+  epf_no?: string;
+  socso_no?: string;
+  tax_no?: string;
+  tabung_haji_no?: string;
+  asnb_no?: string;
+}
+
 interface EmployeeListObject {
   status: string;
   results: number;
@@ -248,6 +265,18 @@ interface WorkModelAssignmentsObject {
   data: {
     workModelAssignments: WorkModelAssignment[];
   };
+}
+
+export interface Manager {
+  id: number;
+  employee_no: string;
+  full_name: string;
+  first_name: string;
+  last_name: string;
+  job_title: string | null;
+  department_name: string | null;
+  division_name: string | null;
+  branch_name: string | null;
 }
 
 interface CareerHistory {
@@ -338,6 +367,7 @@ interface EmployeeState {
   employees: Employee[];
   selectedEmployee: Employee | null;
   completeProfile: CompleteEmployeeProfile | null;
+  managers: Manager[];
   loading: boolean;
   error: string | null;
   getAllEmployees: () => Promise<void>;
@@ -359,7 +389,16 @@ interface EmployeeState {
     id: number,
     data: UpdateEmployeePayload
   ) => Promise<ApiResponse<any>>;
+  updateEmploymentInfo: (
+    id: number,
+    data: UpdateEmploymentInfoPayload
+  ) => Promise<ApiResponse<any>>;
+  updateEmploymentEmployementInfo: (
+    id: number,
+    data: UpdateEmploymentInfoPayload
+  ) => Promise<ApiResponse<any>>;
   deleteEmployee: (id: number) => Promise<ApiResponse<any>>;
+  getManagersList: (companyId: number) => Promise<void>;
   clearError: () => void;
   resetSelectedEmployee: () => void;
 }
@@ -368,6 +407,7 @@ export const useEmployeeStore = create<EmployeeState>((set, get) => ({
   employees: [],
   selectedEmployee: null,
   completeProfile: null,
+  managers: [],
   loading: false,
   error: null,
 
@@ -652,6 +692,68 @@ export const useEmployeeStore = create<EmployeeState>((set, get) => ({
     }
   },
 
+  updateEmploymentInfo: async (
+    id: number,
+    data: UpdateEmploymentInfoPayload
+  ) => {
+    set({ loading: true, error: null });
+    try {
+      const response = await updateEmployee(id, data);
+      if (response.ok) {
+        // Refresh complete profile after update
+        get().getEmployeeCompleteProfile(id);
+      }
+      set({ loading: false });
+      return response;
+    } catch (error) {
+      set({
+        error:
+          error instanceof Error ? error.message : 'Unknown error occurred',
+        loading: false,
+      });
+      return {
+        ok: false,
+        status: 500,
+        data: {
+          status: 'error',
+          message:
+            'An unexpected error occurred while updating employment information.',
+        },
+      } as ApiResponse<any>;
+    }
+  },
+
+  updateEmploymentEmployementInfo: async (
+    id: number,
+    data: UpdateEmploymentInfoPayload
+  ) => {
+    set({ loading: true, error: null });
+    try {
+      const response = await updateEmployeeEmployement(id, data);
+      if (response.ok) {
+        // Refresh complete profile after update
+        get().getEmployeeCompleteProfile(id);
+      }
+      set({ loading: false });
+      return response;
+    } catch (error) {
+      set({
+        error:
+          error instanceof Error ? error.message : 'Unknown error occurred',
+        loading: false,
+      });
+      return {
+        ok: false,
+        status: 500,
+        data: {
+          status: 'error',
+          message:
+            'An unexpected error occurred while updating employment information.',
+        },
+      } as ApiResponse<any>;
+    }
+  },
+
   deleteEmployee: async (id: number) => {
     set({ loading: true, error: null });
     try {
@@ -678,6 +780,35 @@ export const useEmployeeStore = create<EmployeeState>((set, get) => ({
           message: 'An unexpected error occurred while deleting employee.',
         },
       } as ApiResponse<any>;
+    }
+  },
+
+  getManagersList: async (companyId: number) => {
+    set({ loading: true, error: null });
+    try {
+      const response = await getManagersList(companyId);
+      if (response.ok) {
+        const fullResponse = response.data as {
+          status: string;
+          results: number;
+          data: { managers: Manager[] };
+        };
+        set({
+          managers: fullResponse.data.managers,
+          loading: false,
+        });
+      } else {
+        set({
+          error: 'Failed to fetch managers list',
+          loading: false,
+        });
+      }
+    } catch (error) {
+      set({
+        error:
+          error instanceof Error ? error.message : 'Unknown error occurred',
+        loading: false,
+      });
     }
   },
 
