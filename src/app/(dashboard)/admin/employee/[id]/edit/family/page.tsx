@@ -26,6 +26,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ArrowLeft, Loader2, Check, ChevronsUpDown } from 'lucide-react';
 import { useFamilyMemberStore } from '@/lib/stores/hr/family';
 import { useRefStore } from '@/lib/stores/ref';
+import { PhoneInput } from '@/components/custom/phone-input';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
@@ -255,13 +256,14 @@ export default function EditFamilyMemberPage() {
                 {/* Phone Number */}
                 <div className="space-y-2">
                   <Label htmlFor="phone_number">Phone Number</Label>
-                  <Input
-                    id="phone_number"
+                  <PhoneInput
+                    international
+                    defaultCountry="MY"
+                    placeholder="Enter phone number"
                     value={formData.phone_number}
-                    onChange={(e) =>
-                      setFormData({ ...formData, phone_number: e.target.value })
+                    onChange={(val) =>
+                      setFormData({ ...formData, phone_number: val || '' })
                     }
-                    placeholder="+60123456789"
                   />
                 </div>
 

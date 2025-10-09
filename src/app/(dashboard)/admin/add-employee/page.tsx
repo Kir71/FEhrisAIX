@@ -21,7 +21,14 @@ import {
   CommandInput,
   CommandList,
 } from '@/components/ui/command';
-import { Check, ChevronsUpDown, Save, ArrowLeft } from 'lucide-react';
+import {
+  Check,
+  ChevronsUpDown,
+  Save,
+  ArrowLeft,
+  Plus,
+  Trash2,
+} from 'lucide-react'; // Added Plus and Trash2
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useRefStore } from '@/lib/stores/ref';
@@ -32,7 +39,14 @@ import { useDepartmentStore } from '@/lib/stores/hr/department';
 import { useDivisionStore } from '@/lib/stores/hr/division';
 import { useBranchStore } from '@/lib/stores/hr/branch';
 import { PhoneInput } from '@/components/custom/phone-input';
-import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
+import { useEmployeeStore } from '@/lib/stores/employee/employee-store'; // Added managers from employee store
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'; // Added Select components
 
 export default function AddEmployeePage() {
   const router = useRouter();
@@ -333,33 +347,26 @@ export default function AddEmployeePage() {
     // Collect all form data from store
     const formData = currentEmployee;
 
-    // Comprehensive validation for missing required fields
     const missingFields: string[] = [];
 
     // Basic required fields
     if (!formData.first_name?.trim()) missingFields.push('First Name');
     if (!formData.last_name?.trim()) missingFields.push('Last Name');
     if (!formData.employeeId?.trim()) missingFields.push('Employee ID');
+    if (!formData.gender?.trim()) missingFields.push('Gender');
+    if (!formData.nric?.trim()) missingFields.push('Identification Number');
+    if (!formData.email?.trim()) missingFields.push('Email');
+    if (!formData.phone?.trim()) missingFields.push('Phone Number');
+    if (!formData.placeOfBirth?.trim()) missingFields.push('Place of Birth');
+    if (!formData.birthDate?.trim()) missingFields.push('Birth Date');
+    if (!formData.maritalStatus?.trim()) missingFields.push('Marital Status');
+    if (!formData.religion?.trim()) missingFields.push('Religion');
+    if (!formData.race?.trim()) missingFields.push('Race');
+    if (!formData.qualification?.trim()) missingFields.push('Qualification');
+
+    // Employment required fields
     if (!formData.company?.trim()) missingFields.push('Company');
     if (!formData.joined_date?.trim()) missingFields.push('Join Date');
-
-    if (formData.gender && !genders.find((g) => g.code === formData.gender)) {
-      missingFields.push('Valid Gender Selection');
-    }
-
-    if (
-      formData.nationality &&
-      !countries.find((c) => c.name === formData.nationality)
-    ) {
-      missingFields.push('Valid Nationality Selection');
-    }
-
-    if (
-      formData.company &&
-      !companies.find((c) => c.name === formData.company)
-    ) {
-      missingFields.push('Valid Company Selection');
-    }
 
     // Check if there are missing required fields
     if (missingFields.length > 0) {
@@ -375,6 +382,61 @@ export default function AddEmployeePage() {
     if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
       toast.error('Invalid Email', {
         description: 'Please enter a valid email address.',
+      });
+      return;
+    }
+
+    // Validate proper selections from dropdowns
+    if (formData.gender && !genders.find((g) => g.code === formData.gender)) {
+      toast.error('Invalid Selection', {
+        description: 'Please select a valid gender from the dropdown.',
+      });
+      return;
+    }
+
+    if (
+      formData.maritalStatus &&
+      !maritalStatuses.find((m) => m.code === formData.maritalStatus)
+    ) {
+      toast.error('Invalid Selection', {
+        description: 'Please select a valid marital status from the dropdown.',
+      });
+      return;
+    }
+
+    if (
+      formData.religion &&
+      !religions.find((r) => r.code === formData.religion)
+    ) {
+      toast.error('Invalid Selection', {
+        description: 'Please select a valid religion from the dropdown.',
+      });
+      return;
+    }
+
+    if (formData.race && !races.find((r) => r.code === formData.race)) {
+      toast.error('Invalid Selection', {
+        description: 'Please select a valid race from the dropdown.',
+      });
+      return;
+    }
+
+    if (
+      formData.qualification &&
+      !qualifications.find((q) => q.code === formData.qualification)
+    ) {
+      toast.error('Invalid Selection', {
+        description: 'Please select a valid qualification from the dropdown.',
+      });
+      return;
+    }
+
+    if (
+      formData.company &&
+      !companies.find((c) => c.name === formData.company)
+    ) {
+      toast.error('Invalid Selection', {
+        description: 'Please select a valid company from the dropdown.',
       });
       return;
     }
@@ -437,11 +499,6 @@ export default function AddEmployeePage() {
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="inline-flex">
             <TabsTrigger value="basic">Basic Info</TabsTrigger>
-            {/* <TabsTrigger value="address">Address</TabsTrigger>
-            <TabsTrigger value="emergency">Emergency</TabsTrigger>
-            <TabsTrigger value="education">Education</TabsTrigger>
-            <TabsTrigger value="career">Career</TabsTrigger>
-            <TabsTrigger value="family">Family</TabsTrigger> */}
           </TabsList>
 
           <TabsContent value="basic" className="space-y-6 mt-6">
@@ -696,7 +753,7 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label>Gender</Label>
+                      <Label>Gender *</Label>
                       <ComboBox
                         items={genders}
                         value={currentEmployee.gender || ''}
@@ -711,7 +768,7 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="nric">Identification Number</Label>
+                      <Label htmlFor="nric">Identification Number *</Label>
                       <Input
                         id="nric"
                         className="w-full h-8 text-sm px-3"
@@ -748,7 +805,7 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="email">Email</Label>
+                      <Label htmlFor="email">Email *</Label>
                       <Input
                         id="email"
                         type="email"
@@ -762,7 +819,7 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="phone">Phone Number</Label>
+                      <Label htmlFor="phone">Phone Number *</Label>
                       <PhoneInput
                         international
                         defaultCountry="MY"
@@ -776,7 +833,7 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="placeOfBirth">Place of Birth</Label>
+                      <Label htmlFor="placeOfBirth">Place of Birth *</Label>
                       <Input
                         id="placeOfBirth"
                         className="w-full h-8 text-sm px-3"
@@ -791,7 +848,7 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="birthDate">Birth Date</Label>
+                      <Label htmlFor="birthDate">Birth Date *</Label>
                       <Input
                         id="birthDate"
                         type="date"
@@ -804,7 +861,7 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label>Marital Status</Label>
+                      <Label>Marital Status *</Label>
                       <ComboBox
                         items={maritalStatuses}
                         value={currentEmployee.maritalStatus || ''}
@@ -819,7 +876,7 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label>Religion</Label>
+                      <Label>Religion *</Label>
                       <ComboBox
                         items={religions}
                         value={currentEmployee.religion || ''}
@@ -834,7 +891,7 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label>Race</Label>
+                      <Label>Race *</Label>
                       <ComboBox
                         items={races}
                         value={currentEmployee.race || ''}
@@ -849,7 +906,7 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label>Qualification</Label>
+                      <Label>Qualification *</Label>
                       <ComboBox
                         items={qualifications}
                         value={currentEmployee.qualification || ''}
@@ -868,7 +925,7 @@ export default function AddEmployeePage() {
             </Card>
           </TabsContent>
 
-          {/* <TabsContent value="address" className="space-y-6 mt-6">
+          <TabsContent value="address" className="space-y-6 mt-6">
             <Card className="bg-white">
               <CardHeader>
                 <CardTitle>Address Information</CardTitle>
@@ -879,7 +936,7 @@ export default function AddEmployeePage() {
                   <Input
                     id="address"
                     className="w-full h-8 text-sm px-3"
-                    value={currentEmployee.address || ""}
+                    value={currentEmployee.address || ''}
                     onChange={(e) =>
                       updateCurrentEmployee({
                         address: e.target.value,
@@ -894,13 +951,13 @@ export default function AddEmployeePage() {
                     <Label>Country</Label>
                     <ComboBox
                       items={countries}
-                      value={currentEmployee.country || ""}
+                      value={currentEmployee.country || ''}
                       onValueChange={(value) => {
                         updateCurrentEmployee({
                           country: value,
-                          state: "",
-                          city: "",
-                        })
+                          state: '',
+                          city: '',
+                        });
                       }}
                       placeholder="Select country"
                       displayKey="name"
@@ -913,11 +970,15 @@ export default function AddEmployeePage() {
                     <Label>State/Province</Label>
                     <ComboBox
                       items={getFilteredStates()}
-                      value={currentEmployee.state || ""}
+                      value={currentEmployee.state || ''}
                       onValueChange={(value) => {
-                        updateCurrentEmployee({ state: value, city: "" })
+                        updateCurrentEmployee({ state: value, city: '' });
                       }}
-                      placeholder={currentEmployee.country ? "Select state" : "Select country first"}
+                      placeholder={
+                        currentEmployee.country
+                          ? 'Select state'
+                          : 'Select country first'
+                      }
                       displayKey="name"
                       valueKey="name"
                       popoverKey="state"
@@ -929,9 +990,15 @@ export default function AddEmployeePage() {
                     <Label>City</Label>
                     <ComboBox
                       items={getFilteredCities()}
-                      value={currentEmployee.city || ""}
-                      onValueChange={(value) => updateCurrentEmployee({ city: value })}
-                      placeholder={currentEmployee.state ? "Select city" : "Select state first"}
+                      value={currentEmployee.city || ''}
+                      onValueChange={(value) =>
+                        updateCurrentEmployee({ city: value })
+                      }
+                      placeholder={
+                        currentEmployee.state
+                          ? 'Select city'
+                          : 'Select state first'
+                      }
                       displayKey="name"
                       valueKey="name"
                       popoverKey="city"
@@ -946,8 +1013,10 @@ export default function AddEmployeePage() {
                     <Input
                       id="postcode"
                       className="w-full h-8 text-sm px-3"
-                      value={currentEmployee.postcode || ""}
-                      onChange={(e) => updateCurrentEmployee({ postcode: e.target.value })}
+                      value={currentEmployee.postcode || ''}
+                      onChange={(e) =>
+                        updateCurrentEmployee({ postcode: e.target.value })
+                      }
                       placeholder="Enter postcode"
                     />
                   </div>
@@ -956,8 +1025,10 @@ export default function AddEmployeePage() {
                     <Label>Nationality</Label>
                     <ComboBox
                       items={countries}
-                      value={currentEmployee.nationality || ""}
-                      onValueChange={(value) => updateCurrentEmployee({ nationality: value })}
+                      value={currentEmployee.nationality || ''}
+                      onValueChange={(value) =>
+                        updateCurrentEmployee({ nationality: value })
+                      }
                       placeholder="Select nationality"
                       displayKey="name"
                       valueKey="name"
@@ -980,7 +1051,7 @@ export default function AddEmployeePage() {
                   <Input
                     id="emergencyContactName"
                     className="w-full h-8 text-sm px-3"
-                    value={currentEmployee.emergencyContactName || ""}
+                    value={currentEmployee.emergencyContactName || ''}
                     onChange={(e) =>
                       updateCurrentEmployee({
                         emergencyContactName: e.target.value,
@@ -991,11 +1062,13 @@ export default function AddEmployeePage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="emergencyContactRelationship">Relationship</Label>
+                  <Label htmlFor="emergencyContactRelationship">
+                    Relationship
+                  </Label>
                   <Input
                     id="emergencyContactRelationship"
                     className="w-full h-8 text-sm px-3"
-                    value={currentEmployee.emergencyContactRelationship || ""}
+                    value={currentEmployee.emergencyContactRelationship || ''}
                     onChange={(e) =>
                       updateCurrentEmployee({
                         emergencyContactRelationship: e.target.value,
@@ -1012,10 +1085,10 @@ export default function AddEmployeePage() {
                     defaultCountry="MY"
                     placeholder="Enter emergency contact phone number"
                     className="w-full h-8 text-sm"
-                    value={currentEmployee.emergencyContactPhone || ""}
+                    value={currentEmployee.emergencyContactPhone || ''}
                     onChange={(val) =>
                       updateCurrentEmployee({
-                        emergencyContactPhone: val || "",
+                        emergencyContactPhone: val || '',
                       })
                     }
                   />
@@ -1031,12 +1104,12 @@ export default function AddEmployeePage() {
                 <Button
                   onClick={() =>
                     addEducation({
-                      degree: "",
-                      institution: "",
-                      field: "",
-                      gpa: "",
-                      startYear: "",
-                      endYear: "",
+                      degree: '',
+                      institution: '',
+                      field: '',
+                      gpa: '',
+                      startYear: '',
+                      endYear: '',
                     })
                   }
                   size="sm"
@@ -1047,10 +1120,17 @@ export default function AddEmployeePage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 {currentEmployee.education?.map((edu) => (
-                  <div key={edu.id} className="border rounded-lg p-4 space-y-4 bg-white">
+                  <div
+                    key={edu.id}
+                    className="border rounded-lg p-4 space-y-4 bg-white"
+                  >
                     <div className="flex justify-between items-start">
                       <h4 className="font-medium">Education Entry</h4>
-                      <Button variant="ghost" size="sm" onClick={() => removeEducation(edu.id)}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeEducation(edu.id)}
+                      >
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
@@ -1062,8 +1142,11 @@ export default function AddEmployeePage() {
                           value={edu.degree}
                           onChange={(e) =>
                             updateCurrentEmployee({
-                              education: currentEmployee.education?.map((entry) =>
-                                entry.id === edu.id ? { ...entry, degree: e.target.value } : entry,
+                              education: currentEmployee.education?.map(
+                                (entry) =>
+                                  entry.id === edu.id
+                                    ? { ...entry, degree: e.target.value }
+                                    : entry
                               ),
                             })
                           }
@@ -1078,8 +1161,11 @@ export default function AddEmployeePage() {
                           value={edu.institution}
                           onChange={(e) =>
                             updateCurrentEmployee({
-                              education: currentEmployee.education?.map((entry) =>
-                                entry.id === edu.id ? { ...entry, institution: e.target.value } : entry,
+                              education: currentEmployee.education?.map(
+                                (entry) =>
+                                  entry.id === edu.id
+                                    ? { ...entry, institution: e.target.value }
+                                    : entry
                               ),
                             })
                           }
@@ -1094,8 +1180,11 @@ export default function AddEmployeePage() {
                           value={edu.field}
                           onChange={(e) =>
                             updateCurrentEmployee({
-                              education: currentEmployee.education?.map((entry) =>
-                                entry.id === edu.id ? { ...entry, field: e.target.value } : entry,
+                              education: currentEmployee.education?.map(
+                                (entry) =>
+                                  entry.id === edu.id
+                                    ? { ...entry, field: e.target.value }
+                                    : entry
                               ),
                             })
                           }
@@ -1110,8 +1199,11 @@ export default function AddEmployeePage() {
                           value={edu.gpa}
                           onChange={(e) =>
                             updateCurrentEmployee({
-                              education: currentEmployee.education?.map((entry) =>
-                                entry.id === edu.id ? { ...entry, gpa: e.target.value } : entry,
+                              education: currentEmployee.education?.map(
+                                (entry) =>
+                                  entry.id === edu.id
+                                    ? { ...entry, gpa: e.target.value }
+                                    : entry
                               ),
                             })
                           }
@@ -1126,8 +1218,11 @@ export default function AddEmployeePage() {
                           value={edu.startYear}
                           onChange={(e) =>
                             updateCurrentEmployee({
-                              education: currentEmployee.education?.map((entry) =>
-                                entry.id === edu.id ? { ...entry, startYear: e.target.value } : entry,
+                              education: currentEmployee.education?.map(
+                                (entry) =>
+                                  entry.id === edu.id
+                                    ? { ...entry, startYear: e.target.value }
+                                    : entry
                               ),
                             })
                           }
@@ -1142,8 +1237,11 @@ export default function AddEmployeePage() {
                           value={edu.endYear}
                           onChange={(e) =>
                             updateCurrentEmployee({
-                              education: currentEmployee.education?.map((entry) =>
-                                entry.id === edu.id ? { ...entry, endYear: e.target.value } : entry,
+                              education: currentEmployee.education?.map(
+                                (entry) =>
+                                  entry.id === edu.id
+                                    ? { ...entry, endYear: e.target.value }
+                                    : entry
                               ),
                             })
                           }
@@ -1155,9 +1253,11 @@ export default function AddEmployeePage() {
                   </div>
                 ))}
 
-                {(!currentEmployee.education || currentEmployee.education.length === 0) && (
+                {(!currentEmployee.education ||
+                  currentEmployee.education.length === 0) && (
                   <div className="text-center py-8 text-muted-foreground">
-                    No education entries added yet. Click "Add Education" to get started.
+                    No education entries added yet. Click "Add Education" to get
+                    started.
                   </div>
                 )}
               </CardContent>
@@ -1171,12 +1271,12 @@ export default function AddEmployeePage() {
                 <Button
                   onClick={() =>
                     addCareer({
-                      position: "",
-                      company: "",
-                      employmentType: "Full Time",
-                      workType: "Onsite",
-                      startDate: "",
-                      endDate: "",
+                      position: '',
+                      company: '',
+                      employmentType: 'Full Time',
+                      workType: 'Onsite',
+                      startDate: '',
+                      endDate: '',
                       isCurrent: false,
                     })
                   }
@@ -1188,10 +1288,17 @@ export default function AddEmployeePage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 {currentEmployee.careerHistory?.map((career) => (
-                  <div key={career.id} className="border rounded-lg p-4 space-y-4 bg-white">
+                  <div
+                    key={career.id}
+                    className="border rounded-lg p-4 space-y-4 bg-white"
+                  >
                     <div className="flex justify-between items-start">
                       <h4 className="font-medium">Career Entry</h4>
-                      <Button variant="ghost" size="sm" onClick={() => removeCareer(career.id)}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeCareer(career.id)}
+                      >
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
@@ -1204,8 +1311,11 @@ export default function AddEmployeePage() {
                           value={career.position}
                           onValueChange={(value) =>
                             updateCurrentEmployee({
-                              careerHistory: currentEmployee.careerHistory?.map((c) =>
-                                c.id === career.id ? { ...c, position: value } : c,
+                              careerHistory: currentEmployee.careerHistory?.map(
+                                (c) =>
+                                  c.id === career.id
+                                    ? { ...c, position: value }
+                                    : c
                               ),
                             })
                           }
@@ -1222,8 +1332,11 @@ export default function AddEmployeePage() {
                           value={career.company}
                           onChange={(e) =>
                             updateCurrentEmployee({
-                              careerHistory: currentEmployee.careerHistory?.map((c) =>
-                                c.id === career.id ? { ...c, company: e.target.value } : c,
+                              careerHistory: currentEmployee.careerHistory?.map(
+                                (c) =>
+                                  c.id === career.id
+                                    ? { ...c, company: e.target.value }
+                                    : c
                               ),
                             })
                           }
@@ -1239,8 +1352,11 @@ export default function AddEmployeePage() {
                           value={career.employmentType}
                           onValueChange={(value) =>
                             updateCurrentEmployee({
-                              careerHistory: currentEmployee.careerHistory?.map((c) =>
-                                c.id === career.id ? { ...c, employmentType: value as any } : c,
+                              careerHistory: currentEmployee.careerHistory?.map(
+                                (c) =>
+                                  c.id === career.id
+                                    ? { ...c, employmentType: value as any }
+                                    : c
                               ),
                             })
                           }
@@ -1257,8 +1373,11 @@ export default function AddEmployeePage() {
                           value={career.workType}
                           onValueChange={(value) =>
                             updateCurrentEmployee({
-                              careerHistory: currentEmployee.careerHistory?.map((c) =>
-                                c.id === career.id ? { ...c, workType: value as any } : c,
+                              careerHistory: currentEmployee.careerHistory?.map(
+                                (c) =>
+                                  c.id === career.id
+                                    ? { ...c, workType: value as any }
+                                    : c
                               ),
                             })
                           }
@@ -1287,8 +1406,11 @@ export default function AddEmployeePage() {
                           value={career.startDate}
                           onChange={(e) =>
                             updateCurrentEmployee({
-                              careerHistory: currentEmployee.careerHistory?.map((c) =>
-                                c.id === career.id ? { ...c, startDate: e.target.value } : c,
+                              careerHistory: currentEmployee.careerHistory?.map(
+                                (c) =>
+                                  c.id === career.id
+                                    ? { ...c, startDate: e.target.value }
+                                    : c
                               ),
                             })
                           }
@@ -1303,8 +1425,11 @@ export default function AddEmployeePage() {
                           value={career.endDate}
                           onChange={(e) =>
                             updateCurrentEmployee({
-                              careerHistory: currentEmployee.careerHistory?.map((c) =>
-                                c.id === career.id ? { ...c, endDate: e.target.value } : c,
+                              careerHistory: currentEmployee.careerHistory?.map(
+                                (c) =>
+                                  c.id === career.id
+                                    ? { ...c, endDate: e.target.value }
+                                    : c
                               ),
                             })
                           }
@@ -1321,26 +1446,33 @@ export default function AddEmployeePage() {
                         checked={career.isCurrent}
                         onChange={(e) =>
                           updateCurrentEmployee({
-                            careerHistory: currentEmployee.careerHistory?.map((c) =>
-                              c.id === career.id
-                                ? {
-                                    ...c,
-                                    isCurrent: e.target.checked,
-                                    endDate: e.target.checked ? "" : c.endDate,
-                                  }
-                                : c,
+                            careerHistory: currentEmployee.careerHistory?.map(
+                              (c) =>
+                                c.id === career.id
+                                  ? {
+                                      ...c,
+                                      isCurrent: e.target.checked,
+                                      endDate: e.target.checked
+                                        ? ''
+                                        : c.endDate,
+                                    }
+                                  : c
                             ),
                           })
                         }
                       />
-                      <Label htmlFor={`current-${career.id}`}>Current Position</Label>
+                      <Label htmlFor={`current-${career.id}`}>
+                        Current Position
+                      </Label>
                     </div>
                   </div>
                 ))}
 
-                {(!currentEmployee.careerHistory || currentEmployee.careerHistory.length === 0) && (
+                {(!currentEmployee.careerHistory ||
+                  currentEmployee.careerHistory.length === 0) && (
                   <div className="text-center py-8 text-muted-foreground">
-                    No career entries added yet. Click "Add Career" to get started.
+                    No career entries added yet. Click "Add Career" to get
+                    started.
                   </div>
                 )}
               </CardContent>
@@ -1354,14 +1486,14 @@ export default function AddEmployeePage() {
                 <Button
                   onClick={() => {
                     const newMember = {
-                      type: "Father" as const,
-                      name: "",
-                      relationship: "",
-                      phoneNumber: "",
-                      occupation: "",
-                      address: "",
-                    }
-                    addFamilyMember(newMember)
+                      type: 'Father' as const,
+                      name: '',
+                      relationship: '',
+                      phoneNumber: '',
+                      occupation: '',
+                      address: '',
+                    };
+                    addFamilyMember(newMember);
                   }}
                   className="flex items-center gap-2"
                 >
@@ -1371,7 +1503,10 @@ export default function AddEmployeePage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 {currentEmployee.family?.map((member) => (
-                  <div key={member.id} className="flex items-start space-x-4 p-4 border rounded-lg bg-white">
+                  <div
+                    key={member.id}
+                    className="flex items-start space-x-4 p-4 border rounded-lg bg-white"
+                  >
                     <div className="flex-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       <div className="space-y-2">
                         <Label>Relationship</Label>
@@ -1380,7 +1515,9 @@ export default function AddEmployeePage() {
                           onValueChange={(value) =>
                             updateCurrentEmployee({
                               family: currentEmployee.family?.map((f) =>
-                                f.id === member.id ? { ...f, type: value as any } : f,
+                                f.id === member.id
+                                  ? { ...f, type: value as any }
+                                  : f
                               ),
                             })
                           }
@@ -1418,7 +1555,9 @@ export default function AddEmployeePage() {
                           onChange={(e) =>
                             updateCurrentEmployee({
                               family: currentEmployee.family?.map((f) =>
-                                f.id === member.id ? { ...f, name: e.target.value } : f,
+                                f.id === member.id
+                                  ? { ...f, name: e.target.value }
+                                  : f
                               ),
                             })
                           }
@@ -1434,11 +1573,13 @@ export default function AddEmployeePage() {
                           defaultCountry="MY"
                           placeholder="Enter phone number"
                           className="w-full h-8 text-sm"
-                          value={member.phoneNumber || ""}
+                          value={member.phoneNumber || ''}
                           onChange={(val) =>
                             updateCurrentEmployee({
                               family: currentEmployee.family?.map((f) =>
-                                f.id === member.id ? { ...f, phoneNumber: val || "" } : f,
+                                f.id === member.id
+                                  ? { ...f, phoneNumber: val || '' }
+                                  : f
                               ),
                             })
                           }
@@ -1448,11 +1589,13 @@ export default function AddEmployeePage() {
                       <div className="space-y-2">
                         <Label>Occupation</Label>
                         <Input
-                          value={member.occupation || ""}
+                          value={member.occupation || ''}
                           onChange={(e) =>
                             updateCurrentEmployee({
                               family: currentEmployee.family?.map((f) =>
-                                f.id === member.id ? { ...f, occupation: e.target.value } : f,
+                                f.id === member.id
+                                  ? { ...f, occupation: e.target.value }
+                                  : f
                               ),
                             })
                           }
@@ -1464,11 +1607,13 @@ export default function AddEmployeePage() {
                       <div className="space-y-2 md:col-span-2">
                         <Label>Address</Label>
                         <Input
-                          value={member.address || ""}
+                          value={member.address || ''}
                           onChange={(e) =>
                             updateCurrentEmployee({
                               family: currentEmployee.family?.map((f) =>
-                                f.id === member.id ? { ...f, address: e.target.value } : f,
+                                f.id === member.id
+                                  ? { ...f, address: e.target.value }
+                                  : f
                               ),
                             })
                           }
@@ -1478,20 +1623,27 @@ export default function AddEmployeePage() {
                       </div>
                     </div>
 
-                    <Button variant="ghost" size="sm" onClick={() => removeFamilyMember(member.id)} className="mt-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeFamilyMember(member.id)}
+                      className="mt-2"
+                    >
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                 ))}
 
-                {(!currentEmployee.family || currentEmployee.family.length === 0) && (
+                {(!currentEmployee.family ||
+                  currentEmployee.family.length === 0) && (
                   <div className="text-center py-8 text-muted-foreground">
-                    No family members added yet. Click "Add Family Member" to get started.
+                    No family members added yet. Click "Add Family Member" to
+                    get started.
                   </div>
                 )}
               </CardContent>
             </Card>
-          </TabsContent> */}
+          </TabsContent>
         </Tabs>
       </div>
     </div>

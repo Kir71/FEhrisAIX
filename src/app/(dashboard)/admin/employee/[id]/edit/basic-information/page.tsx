@@ -17,6 +17,8 @@ import {
 } from '@/components/ui/select';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
+import { useRefStore } from '@/lib/stores/ref';
+import { PhoneInput } from '@/components/custom/phone-input';
 import { toast } from 'sonner';
 
 export default function EditBasicInformationPage() {
@@ -30,6 +32,18 @@ export default function EditBasicInformationPage() {
     completeProfile,
     loading,
   } = useEmployeeStore();
+
+  const {
+    genders,
+    races,
+    religions,
+    maritalStatuses,
+    getFnGenders,
+    getFnRaces,
+    getFnReligions,
+    getFnMaritalStatuses,
+  } = useRefStore();
+
   const [submitting, setSubmitting] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -44,6 +58,13 @@ export default function EditBasicInformationPage() {
     house_tel_no: '',
     personal_email: '',
   });
+
+  useEffect(() => {
+    getFnGenders();
+    getFnRaces();
+    getFnReligions();
+    getFnMaritalStatuses();
+  }, []);
 
   useEffect(() => {
     if (params.id) {
@@ -71,11 +92,53 @@ export default function EditBasicInformationPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const missingFields: string[] = [];
+
+    if (!formData.nric_no?.trim()) missingFields.push('NRIC Number');
+    if (!formData.dob?.trim()) missingFields.push('Date of Birth');
+    if (!formData.gender_id?.trim()) missingFields.push('Gender');
+    if (!formData.race_id?.trim()) missingFields.push('Race');
+    if (!formData.religion_id?.trim()) missingFields.push('Religion');
+    if (!formData.marital_status_id?.trim())
+      missingFields.push('Marital Status');
+    if (!formData.mobile_no?.trim()) missingFields.push('Mobile Number');
+    if (!formData.personal_email?.trim()) missingFields.push('Personal Email');
+
+    if (missingFields.length > 0) {
+      toast.error('Missing Required Information', {
+        description: `Please fill in the following fields: ${missingFields.join(
+          ', '
+        )}`,
+      });
+      return;
+    }
+
+    // Validate email format
+    if (
+      formData.personal_email &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.personal_email)
+    ) {
+      toast.error('Invalid Email', {
+        description: 'Please enter a valid email address.',
+      });
+      return;
+    }
+
+    // Validate NRIC format (max 14 digits)
+    const nricDigits = formData.nric_no.replace(/\D/g, '');
+    if (nricDigits.length > 14) {
+      toast.error('Invalid NRIC', {
+        description: 'NRIC number cannot exceed 14 digits.',
+      });
+      return;
+    }
+
     setSubmitting(true);
 
     try {
       const payload = {
-        nric_no: formData.nric_no,
+        nric_no: formData.nric_no.replace(/\D/g, ''), // Store without dashes
         dob: formData.dob,
         gender_id: formData.gender_id ? Number(formData.gender_id) : null,
         race_id: formData.race_id ? Number(formData.race_id) : null,
@@ -158,19 +221,42 @@ export default function EditBasicInformationPage() {
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                  <Label htmlFor="nric_no">NRIC Number</Label>
+                  <Label htmlFor="nric_no">NRIC Number *</Label>
                   <Input
                     id="nric_no"
-                    value={formData.nric_no}
-                    onChange={(e) =>
-                      setFormData({ ...formData, nric_no: e.target.value })
+                    value={
+                      formData.nric_no && formData.nric_no.length >= 6
+                        ? formData.nric_no.length >= 8
+                          ? `${formData.nric_no.slice(
+                              0,
+                              6
+                            )}-${formData.nric_no.slice(6, 8)}${
+                              formData.nric_no.length > 8
+                                ? `-${formData.nric_no.slice(8)}`
+                                : ''
+                            }`
+                          : `${formData.nric_no.slice(
+                              0,
+                              6
+                            )}-${formData.nric_no.slice(6)}`
+                        : formData.nric_no || ''
                     }
-                    placeholder="Enter NRIC number"
+                    onChange={(e) => {
+                      const value = e.target.value
+                        .replace(/\D/g, '')
+                        .slice(0, 14);
+                      setFormData({ ...formData, nric_no: value });
+                    }}
+                    placeholder="Enter IC number (e.g., 990101-01-1234)"
+                    maxLength={16}
                   />
+                  <p className="text-xs text-muted-foreground">
+                    Malaysia IC format: YYMMDD-PB-XXXX (max 14 digits)
+                  </p>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="dob">Date of Birth</Label>
+                  <Label htmlFor="dob">Date of Birth *</Label>
                   <Input
                     id="dob"
                     type="date"
@@ -182,7 +268,7 @@ export default function EditBasicInformationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="gender_id">Gender</Label>
+                  <Label htmlFor="gender_id">Gender *</Label>
                   <Select
                     value={formData.gender_id}
                     onValueChange={(value) =>
@@ -193,14 +279,20 @@ export default function EditBasicInformationPage() {
                       <SelectValue placeholder="Select gender" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="1">Male</SelectItem>
-                      <SelectItem value="2">Female</SelectItem>
+                      {genders.map((gender) => (
+                        <SelectItem
+                          key={gender.id}
+                          value={gender.id.toString()}
+                        >
+                          {gender.description}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="race_id">Race</Label>
+                  <Label htmlFor="race_id">Race *</Label>
                   <Select
                     value={formData.race_id}
                     onValueChange={(value) =>
@@ -211,16 +303,17 @@ export default function EditBasicInformationPage() {
                       <SelectValue placeholder="Select race" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="1">Malay</SelectItem>
-                      <SelectItem value="2">Chinese</SelectItem>
-                      <SelectItem value="3">Indian</SelectItem>
-                      <SelectItem value="4">Others</SelectItem>
+                      {races.map((race) => (
+                        <SelectItem key={race.id} value={race.id.toString()}>
+                          {race.description}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="religion_id">Religion</Label>
+                  <Label htmlFor="religion_id">Religion *</Label>
                   <Select
                     value={formData.religion_id}
                     onValueChange={(value) =>
@@ -231,17 +324,20 @@ export default function EditBasicInformationPage() {
                       <SelectValue placeholder="Select religion" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="1">Islam</SelectItem>
-                      <SelectItem value="2">Buddhism</SelectItem>
-                      <SelectItem value="3">Christianity</SelectItem>
-                      <SelectItem value="4">Hinduism</SelectItem>
-                      <SelectItem value="5">Others</SelectItem>
+                      {religions.map((religion) => (
+                        <SelectItem
+                          key={religion.id}
+                          value={religion.id.toString()}
+                        >
+                          {religion.description}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="marital_status_id">Marital Status</Label>
+                  <Label htmlFor="marital_status_id">Marital Status *</Label>
                   <Select
                     value={formData.marital_status_id}
                     onValueChange={(value) =>
@@ -252,10 +348,14 @@ export default function EditBasicInformationPage() {
                       <SelectValue placeholder="Select marital status" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="1">Single</SelectItem>
-                      <SelectItem value="2">Married</SelectItem>
-                      <SelectItem value="3">Divorced</SelectItem>
-                      <SelectItem value="4">Widowed</SelectItem>
+                      {maritalStatuses.map((status) => (
+                        <SelectItem
+                          key={status.id}
+                          value={status.id.toString()}
+                        >
+                          {status.description}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -278,31 +378,33 @@ export default function EditBasicInformationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="mobile_no">Mobile Number</Label>
-                  <Input
-                    id="mobile_no"
-                    value={formData.mobile_no}
-                    onChange={(e) =>
-                      setFormData({ ...formData, mobile_no: e.target.value })
-                    }
+                  <Label htmlFor="mobile_no">Mobile Number *</Label>
+                  <PhoneInput
+                    international
+                    defaultCountry="MY"
                     placeholder="Enter mobile number"
+                    value={formData.mobile_no}
+                    onChange={(val) =>
+                      setFormData({ ...formData, mobile_no: val || '' })
+                    }
                   />
                 </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="house_tel_no">Home Telephone</Label>
-                  <Input
-                    id="house_tel_no"
-                    value={formData.house_tel_no}
-                    onChange={(e) =>
-                      setFormData({ ...formData, house_tel_no: e.target.value })
-                    }
+                  <PhoneInput
+                    international
+                    defaultCountry="MY"
                     placeholder="Enter home telephone"
+                    value={formData.house_tel_no}
+                    onChange={(val) =>
+                      setFormData({ ...formData, house_tel_no: val || '' })
+                    }
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="personal_email">Personal Email</Label>
+                  <Label htmlFor="personal_email">Personal Email *</Label>
                   <Input
                     id="personal_email"
                     type="email"
