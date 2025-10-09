@@ -35,6 +35,7 @@ import { useEmployeeImageStore } from '@/lib/stores/employee/employee-image-stor
 import { useEducationStore } from '@/lib/stores/hr/education';
 import { useCareerStore } from '@/lib/stores/hr/career';
 import { useFamilyMemberStore } from '@/lib/stores/hr/family';
+import { useWorkModelAssignmentStore } from '@/lib/stores/work-model-assignment';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -56,6 +57,7 @@ export default function EmployeeDetailPage() {
   const { educationHistory, getEmployeeEducationHistory } = useEducationStore();
   const { careerHistory, getEmployeeCareerHistory } = useCareerStore();
   const { deleteFamilyMember } = useFamilyMemberStore();
+  const { deleteEmployeeWorkModel } = useWorkModelAssignmentStore();
 
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -63,11 +65,16 @@ export default function EmployeeDetailPage() {
     useState(false);
   const [deleteCareerDialogOpen, setDeleteCareerDialogOpen] = useState(false);
   const [deleteFamilyDialogOpen, setDeleteFamilyDialogOpen] = useState(false);
+  const [deleteWorkModelDialogOpen, setDeleteWorkModelDialogOpen] =
+    useState(false);
   const [selectedEducationId, setSelectedEducationId] = useState<number | null>(
     null
   );
   const [selectedCareerId, setSelectedCareerId] = useState<number | null>(null);
   const [selectedFamilyId, setSelectedFamilyId] = useState<number | null>(null);
+  const [selectedWorkModelId, setSelectedWorkModelId] = useState<number | null>(
+    null
+  );
 
   useEffect(() => {
     const prefix = pathName.split('/')[1];
@@ -144,6 +151,20 @@ export default function EmployeeDetailPage() {
       await getEmployeeCompleteProfile(Number(params.id));
       setDeleteFamilyDialogOpen(false);
       setSelectedFamilyId(null);
+    }
+  };
+
+  const handleWorkModelDelete = async () => {
+    if (!selectedWorkModelId || !params.id) return;
+
+    const response = await deleteEmployeeWorkModel(
+      Number(params.id),
+      selectedWorkModelId
+    );
+    if (response.ok) {
+      await getEmployeeCompleteProfile(Number(params.id));
+      setDeleteWorkModelDialogOpen(false);
+      setSelectedWorkModelId(null);
     }
   };
 
@@ -756,8 +777,27 @@ export default function EmployeeDetailPage() {
             </Card>
 
             <Card>
-              <CardHeader>
-                <CardTitle>Work Model Assignments</CardTitle>
+              <CardHeader className="space-y-1 pb-4">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <CardTitle>Work Model Assignments</CardTitle>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {basicInfo.first_name} {basicInfo.last_name}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="bg-blue-600 hover:bg-blue-700"
+                    onClick={() =>
+                      router.push(
+                        `${urlPrefix}/employee/${params.id}/new/work-model-assignment`
+                      )
+                    }
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    Assign Work Model
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent>
                 {completeProfile.workModelAssignments &&
@@ -766,43 +806,75 @@ export default function EmployeeDetailPage() {
                     {completeProfile.workModelAssignments.map((assignment) => (
                       <div
                         key={assignment.id}
-                        className="border rounded-lg p-4 space-y-3"
+                        className="border rounded-lg p-4 space-y-4"
                       >
                         <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-1">
-                              <h3 className="font-semibold text-lg">
-                                {assignment.work_model_name}
-                              </h3>
-                              {assignment.is_active && (
-                                <Badge className="bg-green-600 hover:bg-green-700">
-                                  Active
-                                </Badge>
-                              )}
-                              <Badge variant="outline">
-                                {assignment.status}
-                              </Badge>
-                            </div>
-                            <p className="text-sm text-muted-foreground">
-                              {assignment.work_model_code}
-                            </p>
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-semibold text-lg">
+                              {assignment.work_model_name}
+                            </h3>
+                            <Badge
+                              className={
+                                assignment.status === 'ACTIVE'
+                                  ? 'bg-green-600 hover:bg-green-700'
+                                  : 'bg-gray-500 hover:bg-gray-600'
+                              }
+                            >
+                              {assignment.status === 'ACTIVE'
+                                ? 'Active'
+                                : 'Expired'}
+                            </Badge>
+                            <Badge variant="outline">{assignment.status}</Badge>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() =>
+                                router.push(
+                                  `${urlPrefix}/employee/${params.id}/edit/work-model-assignment?id=${assignment.id}`
+                                )
+                              }
+                            >
+                              <Edit className="h-4 w-4 text-blue-600" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => {
+                                setSelectedWorkModelId(assignment.id);
+                                setDeleteWorkModelDialogOpen(true);
+                              }}
+                            >
+                              <Trash2 className="h-4 w-4 text-red-600" />
+                            </Button>
                           </div>
                         </div>
-                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+
+                        <div>
+                          <p className="text-sm text-muted-foreground mb-1">
+                            Policy
+                          </p>
+                          <p className="font-medium">
+                            {assignment.policy_name}
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
                           <div>
-                            <p className="text-muted-foreground">Policy</p>
-                            <p className="font-medium">
-                              {assignment.policy_name}
+                            <p className="text-sm text-muted-foreground mb-1">
+                              Start Date
                             </p>
-                          </div>
-                          <div>
-                            <p className="text-muted-foreground">Start Date</p>
                             <p className="font-medium">
                               {formatDate(assignment.start_date)}
                             </p>
                           </div>
                           <div>
-                            <p className="text-muted-foreground">End Date</p>
+                            <p className="text-sm text-muted-foreground mb-1">
+                              End Date
+                            </p>
                             <p className="font-medium">
                               {assignment.end_date
                                 ? formatDate(assignment.end_date)
@@ -810,9 +882,58 @@ export default function EmployeeDetailPage() {
                             </p>
                           </div>
                         </div>
+
+                        {assignment.custom_config && (
+                          <div>
+                            <p className="text-sm font-medium mb-2">
+                              Custom Configuration
+                            </p>
+                            <div className="space-y-2 text-sm">
+                              <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                  <span className="text-muted-foreground">
+                                    Onsite Days:{' '}
+                                  </span>
+                                  <span className="font-medium">
+                                    {assignment.custom_config.onsite_days || 0}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className="text-muted-foreground">
+                                    Remote Days:{' '}
+                                  </span>
+                                  <span className="font-medium">
+                                    {assignment.custom_config.remote_days || 0}
+                                  </span>
+                                </div>
+                              </div>
+                              {assignment.custom_config.schedule && (
+                                <div>
+                                  <span className="text-muted-foreground">
+                                    Schedule:{' '}
+                                  </span>
+                                  <span className="font-medium">
+                                    {assignment.custom_config.schedule}
+                                  </span>
+                                </div>
+                              )}
+                              {assignment.custom_config.reason && (
+                                <div>
+                                  <span className="text-muted-foreground">
+                                    Reason:{' '}
+                                  </span>
+                                  <span className="font-medium">
+                                    {assignment.custom_config.reason}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
                         {assignment.notes && (
                           <div>
-                            <p className="text-sm text-muted-foreground">
+                            <p className="text-sm text-muted-foreground mb-1">
                               Notes
                             </p>
                             <p className="text-sm">{assignment.notes}</p>
@@ -1250,6 +1371,30 @@ export default function EmployeeDetailPage() {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleFamilyDelete}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={deleteWorkModelDialogOpen}
+        onOpenChange={setDeleteWorkModelDialogOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Work Model Assignment</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this work model assignment? This
+              action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleWorkModelDelete}
               className="bg-destructive hover:bg-destructive/90"
             >
               Delete
