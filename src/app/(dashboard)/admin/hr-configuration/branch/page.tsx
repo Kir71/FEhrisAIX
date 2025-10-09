@@ -11,6 +11,7 @@ import {
   Filter,
   Check,
   Building2,
+  ChevronDown,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -23,10 +24,20 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
 import { toast } from 'sonner';
+import { PhoneInput } from '@/components/custom/phone-input';
 import { useBranchStore } from '@/lib/stores/hr/branch';
 import { useCompanyStore } from '@/lib/stores/hr/company';
 import { useRegionStore } from '@/lib/stores/hr/region';
+import { useRefStore } from '@/lib/stores/ref/index';
 
 interface Branch {
   id: number;
@@ -35,12 +46,14 @@ interface Branch {
   description: string | null;
   company_id: number;
   region_id: number;
+  state_id: number | null;
   address: string | null;
   contact_no: string | null;
   email: string | null;
   is_active: boolean;
   company_name?: string;
   region_name?: string;
+  state_name?: string;
   created_at: string;
   updated_at: string;
 }
@@ -58,18 +71,21 @@ export default function BranchPage() {
   } = useBranchStore();
   const { companies, getAllCompanies } = useCompanyStore();
   const { regions, getAllRegions } = useRegionStore();
+  const { states, getFnStates } = useRefStore();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
   const [selectedRegionId, setSelectedRegionId] = useState<string>('');
   const [showForm, setShowForm] = useState(false);
   const [editingBranch, setEditingBranch] = useState<Branch | null>(null);
+  const [statePopoverOpen, setStatePopoverOpen] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     code: '',
     description: '',
     company_id: '',
     region_id: '',
+    state_id: '',
     address: '',
     contact_no: '',
     email: '',
@@ -80,7 +96,8 @@ export default function BranchPage() {
     getAllBranches();
     getAllCompanies();
     getAllRegions();
-  }, [getAllBranches, getAllCompanies, getAllRegions]);
+    getFnStates();
+  }, [getAllBranches, getAllCompanies, getAllRegions, getFnStates]);
 
   const filteredRegionsForForm = regions.filter((region) => {
     if (!formData.company_id) return false;
@@ -114,6 +131,7 @@ export default function BranchPage() {
         ...formData,
         company_id: Number.parseInt(formData.company_id),
         region_id: Number.parseInt(formData.region_id),
+        state_id: formData.state_id ? Number.parseInt(formData.state_id) : null,
       };
       if (editingBranch) {
         const updateData = {
@@ -121,6 +139,7 @@ export default function BranchPage() {
           code: payload.code,
           description: payload.description,
           region_id: payload.region_id,
+          state_id: payload.state_id,
           address: payload.address,
           contact_no: payload.contact_no,
           email: payload.email,
@@ -139,6 +158,7 @@ export default function BranchPage() {
             description: '',
             company_id: '',
             region_id: '',
+            state_id: '',
             address: '',
             contact_no: '',
             email: '',
@@ -164,6 +184,7 @@ export default function BranchPage() {
             description: '',
             company_id: '',
             region_id: '',
+            state_id: '',
             address: '',
             contact_no: '',
             email: '',
@@ -194,6 +215,7 @@ export default function BranchPage() {
       description: branch.description || '',
       company_id: branch.company_id.toString(),
       region_id: branch.region_id.toString(),
+      state_id: branch.state_id ? branch.state_id.toString() : '',
       address: branch.address || '',
       contact_no: formattedPhone,
       email: branch.email || '',
@@ -223,12 +245,18 @@ export default function BranchPage() {
   };
 
   const handleCompanyChange = (companyId: string) => {
-    setFormData({ ...formData, company_id: companyId, region_id: '' });
+    setFormData({
+      ...formData,
+      company_id: companyId,
+      region_id: '',
+      state_id: '',
+    });
   };
 
   const handleCompanyFilterChange = (companyId: string) => {
     setSelectedCompanyId(companyId);
     setSelectedRegionId('');
+    setFormData({ ...formData, state_id: '' });
   };
 
   return (
@@ -424,6 +452,7 @@ export default function BranchPage() {
                   onClick={() => {
                     setSelectedCompanyId('');
                     setSelectedRegionId('');
+                    setFormData({ ...formData, state_id: '' });
                   }}
                   className="text-blue-600 hover:text-blue-800 text-xs underline"
                 >
@@ -472,6 +501,7 @@ export default function BranchPage() {
                         <div className="text-xs text-gray-400">
                           <div>{branch.company_name}</div>
                           <div>{branch.region_name}</div>
+                          {branch.state_name && <div>{branch.state_name}</div>}
                         </div>
                       </div>
                     </div>
@@ -560,6 +590,86 @@ export default function BranchPage() {
                     </select>
                   </div>
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="state_id">State</Label>
+                  <Popover
+                    open={statePopoverOpen}
+                    onOpenChange={setStatePopoverOpen}
+                  >
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className="w-full justify-between h-9 font-normal bg-transparent"
+                      >
+                        <span
+                          className={
+                            formData.state_id
+                              ? 'text-foreground'
+                              : 'text-muted-foreground'
+                          }
+                        >
+                          {formData.state_id
+                            ? states.find(
+                                (s) => s.id.toString() === formData.state_id
+                              )?.name
+                            : 'Select a state'}
+                        </span>
+                        <ChevronDown className="h-4 w-4 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      className="w-[var(--radix-popover-trigger-width)] p-0"
+                      align="start"
+                    >
+                      <Command>
+                        <CommandInput placeholder="Search state..." />
+                        <CommandList>
+                          <CommandEmpty>No state found.</CommandEmpty>
+                          <CommandGroup>
+                            <CommandItem
+                              value="no-state"
+                              onSelect={() => {
+                                setFormData({ ...formData, state_id: '' });
+                                setStatePopoverOpen(false);
+                              }}
+                            >
+                              <Check
+                                className={`mr-2 h-4 w-4 ${
+                                  formData.state_id === ''
+                                    ? 'opacity-100'
+                                    : 'opacity-0'
+                                }`}
+                              />
+                              No State
+                            </CommandItem>
+                            {states.map((state) => (
+                              <CommandItem
+                                key={state.id}
+                                value={state.name}
+                                onSelect={() => {
+                                  setFormData({
+                                    ...formData,
+                                    state_id: state.id.toString(),
+                                  });
+                                  setStatePopoverOpen(false);
+                                }}
+                              >
+                                <Check
+                                  className={`mr-2 h-4 w-4 ${
+                                    formData.state_id === state.id.toString()
+                                      ? 'opacity-100'
+                                      : 'opacity-0'
+                                  }`}
+                                />
+                                {state.name}
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="name">Branch Name *</Label>
@@ -615,13 +725,15 @@ export default function BranchPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="contact_no">Contact Number</Label>
-                    <Input
-                      value={formData.contact_no}
-                      onChange={(e) =>
-                        setFormData({ ...formData, contact_no: e.target.value })
-                      }
+                    <PhoneInput
+                      international
+                      defaultCountry="MY"
                       placeholder="Enter contact number"
-                      className="w-full text-sm h-9"
+                      className="w-full h-9 text-sm"
+                      value={formData.contact_no}
+                      onChange={(val) =>
+                        setFormData({ ...formData, contact_no: val || '' })
+                      }
                     />
                   </div>
                   <div className="space-y-2">
@@ -668,6 +780,7 @@ export default function BranchPage() {
                         description: '',
                         company_id: '',
                         region_id: '',
+                        state_id: '',
                         address: '',
                         contact_no: '',
                         email: '',

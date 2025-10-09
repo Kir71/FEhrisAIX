@@ -34,7 +34,7 @@ export const getBranchById = async (id: number) => {
 export const createBranch = async (data: object) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
-  const response = await api.post('/hr/branch', data);
+  const response = await api.post('/hr/branches', data);
   return response;
 };
 

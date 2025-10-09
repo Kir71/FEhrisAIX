@@ -15,6 +15,7 @@ interface Branch {
   description: string | null;
   company_id: number;
   region_id: number;
+  state_id: number | null;
   address: string | null;
   contact_no: string | null;
   email: string | null;
@@ -27,6 +28,7 @@ interface Branch {
   company_code: string;
   region_name: string;
   region_code: string;
+  state_name?: string;
 }
 
 interface BranchListObject {
@@ -50,6 +52,7 @@ interface CreateBranchPayload {
   description?: string;
   company_id: number;
   region_id: number;
+  state_id?: number | null;
   address?: string;
   contact_no?: string;
   email?: string;
@@ -61,6 +64,7 @@ interface UpdateBranchPayload {
   name?: string;
   description?: string;
   region_id?: number;
+  state_id?: number | null;
   address?: string;
   contact_no?: string;
   email?: string;
