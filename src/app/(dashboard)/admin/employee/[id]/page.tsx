@@ -653,7 +653,7 @@ export default function EmployeeDetailPage() {
                     </div>
                   </div>
                   <div>
-                    <p className="text-sm text-muted-foreground">Join Date</p>
+                    <p className="text-sm text-muted-foreground">Joined Date</p>
                     <p className="font-medium">
                       {formatDate(basicInfo.joined_date)}
                     </p>

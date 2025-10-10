@@ -114,6 +114,10 @@ export interface EmploymentInfo {
   branch_id: number | null;
   region_id: number | null;
   joined_date: string | null;
+  probation_end_date: string | null,
+  confirmed_date: string | null,
+  resigned_date: string | null,
+  retired_date: string | null,
   current_reporting_to: number | null;
   epf_no: string | null;
   socso_no: string | null;

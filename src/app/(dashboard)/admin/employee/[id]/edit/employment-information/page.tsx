@@ -74,6 +74,10 @@ export default function EditEmploymentInformationPage() {
     region_id: 0,
     current_reporting_to: 0,
     joined_date: '',
+    probation_end_date: '',
+    confirmed_date: '',
+    resigned_date: '',
+    retired_date: '',
     epf_no: '',
     socso_no: '',
     tax_no: '',
@@ -221,6 +225,10 @@ export default function EditEmploymentInformationPage() {
         region_id: empInfo.region_id || 0,
         current_reporting_to: empInfo.current_reporting_to || 0,
         joined_date: empInfo.joined_date || '',
+        probation_end_date: empInfo.probation_end_date || '',
+        confirmed_date: empInfo.confirmed_date || '',
+        resigned_date: empInfo.resigned_date || '',
+        retired_date: empInfo.retired_date || '',
         epf_no: empInfo.epf_no || '',
         socso_no: empInfo.socso_no || '',
         tax_no: empInfo.tax_no || '',
@@ -275,6 +283,10 @@ export default function EditEmploymentInformationPage() {
         region_id: formData.region_id || null,
         current_reporting_to: formData.current_reporting_to || null,
         joined_date: formData.joined_date?.trim() ? formData.joined_date : null,
+        probation_end_date: formData.probation_end_date?.trim() ? formData.probation_end_date : null,
+        confirmed_date: formData.confirmed_date?.trim() ? formData.confirmed_date : null,
+        resigned_date: formData.resigned_date?.trim() ? formData.resigned_date : null,
+        retired_date: formData.retired_date?.trim() ? formData.retired_date : null,
         epf_no: formData.epf_no?.trim() ? formData.epf_no : null,
         socso_no: formData.socso_no?.trim() ? formData.socso_no : null,
         tax_no: formData.tax_no?.trim() ? formData.tax_no : null,
@@ -405,19 +417,6 @@ export default function EditEmploymentInformationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="joined_date">Join Date</Label>
-                  <Input
-                    id="joined_date"
-                    type="date"
-                    className="w-full h-10 text-sm px-3"
-                    value={formData.joined_date}
-                    onChange={(e) =>
-                      setFormData({ ...formData, joined_date: e.target.value })
-                    }
-                  />
-                </div>
-
-                <div className="space-y-2">
                   <Label htmlFor="current_reporting_to">Reporting To</Label>
                   <ComboBox
                     items={managers}
@@ -431,6 +430,72 @@ export default function EditEmploymentInformationPage() {
                     popoverKey="reporting_to"
                   />
                 </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="joined_date">Joined Date</Label>
+                  <Input
+                    id="joined_date"
+                    type="date"
+                    className="w-full h-10 text-sm px-3"
+                    value={formData.joined_date}
+                    onChange={(e) =>
+                      setFormData({ ...formData, joined_date: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="joined_date">Probation End Date</Label>
+                  <Input
+                    id="probation_end_date"
+                    type="date"
+                    className="w-full h-10 text-sm px-3"
+                    value={formData.probation_end_date}
+                    onChange={(e) =>
+                      setFormData({ ...formData, probation_end_date: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="joined_date">Confirmed Date</Label>
+                  <Input
+                    id="confirmed_date"
+                    type="date"
+                    className="w-full h-10 text-sm px-3"
+                    value={formData.confirmed_date}
+                    onChange={(e) =>
+                      setFormData({ ...formData, confirmed_date: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="joined_date">Resigned Date</Label>
+                  <Input
+                    id="resigned_date"
+                    type="date"
+                    className="w-full h-10 text-sm px-3"
+                    value={formData.resigned_date}
+                    onChange={(e) =>
+                      setFormData({ ...formData, resigned_date: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="joined_date">Retired Date</Label>
+                  <Input
+                    id="retired_date"
+                    type="date"
+                    className="w-full h-10 text-sm px-3"
+                    value={formData.retired_date}
+                    onChange={(e) =>
+                      setFormData({ ...formData, retired_date: e.target.value })
+                    }
+                  />
+                </div>
+
               </div>
 
               {/* Organization Information section divider */}

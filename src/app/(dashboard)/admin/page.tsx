@@ -221,7 +221,7 @@ const HomePage = () => {
       },
       {
         accessorKey: 'joinDate',
-        header: 'Join Date',
+        header: 'Joined Date',
         cell: ({ row }) => (
           <span className="text-gray-700">{row.getValue('joinDate')}</span>
         ),
@@ -512,7 +512,7 @@ const HomePage = () => {
                             setSorting([{ id: 'joinDate', desc: false }])
                           }
                         >
-                          Join Date
+                          Joined Date
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() =>

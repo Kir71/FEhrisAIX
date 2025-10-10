@@ -358,7 +358,7 @@ export default function AddEmployeePage() {
     if (!formData.email?.trim()) missingFields.push('Email');
     if (!formData.phone?.trim()) missingFields.push('Phone Number');
     if (!formData.placeOfBirth?.trim()) missingFields.push('Place of Birth');
-    if (!formData.birthDate?.trim()) missingFields.push('Birth Date');
+    if (!formData.birthDate?.trim()) missingFields.push('Date of Birth');
     if (!formData.maritalStatus?.trim()) missingFields.push('Marital Status');
     if (!formData.religion?.trim()) missingFields.push('Religion');
     if (!formData.race?.trim()) missingFields.push('Race');
@@ -366,7 +366,7 @@ export default function AddEmployeePage() {
 
     // Employment required fields
     if (!formData.company?.trim()) missingFields.push('Company');
-    if (!formData.joined_date?.trim()) missingFields.push('Join Date');
+    if (!formData.joined_date?.trim()) missingFields.push('Joined Date');
 
     // Check if there are missing required fields
     if (missingFields.length > 0) {
@@ -657,7 +657,7 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="joinedDate">Join Date *</Label>
+                      <Label htmlFor="joinedDate">Joined Date *</Label>
                       <Input
                         id="joinedDate"
                         type="date"
@@ -848,7 +848,7 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="birthDate">Birth Date *</Label>
+                      <Label htmlFor="birthDate">Date of Birth *</Label>
                       <Input
                         id="birthDate"
                         type="date"
