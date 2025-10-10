@@ -150,7 +150,9 @@ export default function EditBasicInformationPage() {
           ? Number(formData.no_of_children)
           : null,
         mobile_no: formData.mobile_no,
-        house_tel_no: formData.house_tel_no,
+        house_tel_no: formData.house_tel_no.trim()
+          ? formData.house_tel_no
+          : null,
         personal_email: formData.personal_email,
       };
 

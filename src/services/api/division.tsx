@@ -48,6 +48,6 @@ export const updateDivision = async (id: number, data: object) => {
 export const deleteDivision = async (id: number) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
-  const response = await api.delete(`/hr/divisions/${id}`);
+  const response = await api.delete(`/hr/division/${id}`);
   return response;
 };
