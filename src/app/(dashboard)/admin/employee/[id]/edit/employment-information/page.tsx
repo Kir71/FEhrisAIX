@@ -42,6 +42,8 @@ export default function EditEmploymentInformationPage() {
     updateEmploymentEmployementInfo,
     completeProfile,
     loading,
+    managers,
+    getManagersList,
   } = useEmployeeStore();
 
   const {
@@ -70,6 +72,8 @@ export default function EditEmploymentInformationPage() {
     department_id: 0,
     branch_id: 0,
     region_id: 0,
+    current_reporting_to: 0,
+    joined_date: '',
     epf_no: '',
     socso_no: '',
     tax_no: '',
@@ -215,6 +219,8 @@ export default function EditEmploymentInformationPage() {
         department_id: empInfo.department_id || 0,
         branch_id: empInfo.branch_id || 0,
         region_id: empInfo.region_id || 0,
+        current_reporting_to: empInfo.current_reporting_to || 0,
+        joined_date: empInfo.joined_date || '',
         epf_no: empInfo.epf_no || '',
         socso_no: empInfo.socso_no || '',
         tax_no: empInfo.tax_no || '',
@@ -248,24 +254,34 @@ export default function EditEmploymentInformationPage() {
     }
   }, [formData.branch_id]);
 
+  useEffect(() => {
+    if (completeProfile?.basicInfo?.company_id) {
+      getManagersList(completeProfile.basicInfo.company_id);
+    }
+  }, [completeProfile?.basicInfo?.company_id, getManagersList]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
 
     try {
       const payload = {
-        employment_type_id: formData.employment_type_id || undefined,
-        job_title_id: formData.job_title_id || undefined,
-        qualification_id: formData.qualification_id || undefined,
-        division_id: formData.division_id || undefined,
-        department_id: formData.department_id || undefined,
-        branch_id: formData.branch_id || undefined,
-        region_id: formData.region_id || undefined,
-        epf_no: formData.epf_no || undefined,
-        socso_no: formData.socso_no || undefined,
-        tax_no: formData.tax_no || undefined,
-        tabung_haji_no: formData.tabung_haji_no || undefined,
-        asnb_no: formData.asnb_no || undefined,
+        employment_type_id: formData.employment_type_id || null,
+        job_title_id: formData.job_title_id || null,
+        qualification_id: formData.qualification_id || null,
+        division_id: formData.division_id || null,
+        department_id: formData.department_id || null,
+        branch_id: formData.branch_id || null,
+        region_id: formData.region_id || null,
+        current_reporting_to: formData.current_reporting_to || null,
+        joined_date: formData.joined_date?.trim() ? formData.joined_date : null,
+        epf_no: formData.epf_no?.trim() ? formData.epf_no : null,
+        socso_no: formData.socso_no?.trim() ? formData.socso_no : null,
+        tax_no: formData.tax_no?.trim() ? formData.tax_no : null,
+        tabung_haji_no: formData.tabung_haji_no?.trim()
+          ? formData.tabung_haji_no
+          : null,
+        asnb_no: formData.asnb_no?.trim() ? formData.asnb_no : null,
       };
 
       const response = await updateEmploymentEmployementInfo(
@@ -385,6 +401,34 @@ export default function EditEmploymentInformationPage() {
                     displayKey="description"
                     valueKey="id"
                     popoverKey="qualification"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="joined_date">Join Date</Label>
+                  <Input
+                    id="joined_date"
+                    type="date"
+                    className="w-full h-10 text-sm px-3"
+                    value={formData.joined_date}
+                    onChange={(e) =>
+                      setFormData({ ...formData, joined_date: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="current_reporting_to">Reporting To</Label>
+                  <ComboBox
+                    items={managers}
+                    value={formData.current_reporting_to}
+                    onValueChange={(value) =>
+                      setFormData({ ...formData, current_reporting_to: value })
+                    }
+                    placeholder="Select manager"
+                    displayKey="full_name"
+                    valueKey="id"
+                    popoverKey="reporting_to"
                   />
                 </div>
               </div>
