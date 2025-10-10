@@ -206,20 +206,20 @@ export interface UpdateEmployeePayload {
 }
 
 export interface UpdateEmploymentInfoPayload {
-  employment_type_id?: number;
-  job_title_id?: number;
-  qualification_id?: number;
-  division_id?: number;
-  department_id?: number;
-  branch_id?: number;
-  region_id?: number;
-  epf_no?: string;
-  socso_no?: string;
-  tax_no?: string;
-  tabung_haji_no?: string;
-  asnb_no?: string;
-  joined_date?: string;
-  current_reporting_to?: number | null;
+  employment_type_id: number | null;
+  job_title_id: number | null;
+  qualification_id: number | null;
+  division_id: number | null;
+  department_id: number | null;
+  branch_id: number | null;
+  region_id: number | null;
+  epf_no: string | null;
+  socso_no: string | null;
+  tax_no: string | null;
+  tabung_haji_no: string | null;
+  asnb_no: string | null;
+  joined_date: string | null;
+  current_reporting_to: number | null;
 }
 
 interface EmployeeListObject {
