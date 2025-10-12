@@ -18,6 +18,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useMenuStore } from '@/lib/stores/menu';
 import storage from '../utils/storageUtils';
 import useAuthStore from '@/lib/stores/global/user';
+import { toast } from 'sonner';
 
 const domain = process.env.NEXT_PUBLIC_APP_URL;
 const prodURLAuth = domain + '/auth/';
@@ -136,7 +137,7 @@ export async function getAccessTokenByApp(
 
     //console.log('getAccessTokenByApp payload', payload);
 
-    const url = 'access-token-by-app';
+    const url = 'access-token-by-app';    
     const response = await axiosInstance.post(url, payload);
 
     return { status: 'ok', data: response.data };
@@ -152,6 +153,7 @@ const Navbar = () => {
   const router = useRouter();
   const pathName = usePathname();
   const [urlPath, setUrlPath] = useState('');
+  const { logout } = useAuthStore();
   const getUserProfileInfo = useAuthStore((state) => state.userProfile?.[0]);
   const [urlPrefix, setUrlPrefix] = useState('');
   const [pageTitle, setPageTitle] = useState('Dashboard');
@@ -169,7 +171,7 @@ const Navbar = () => {
       1,
       sso_user_id
     );
-    //console.log('handleSSOHomepageClick result', result);
+    console.log('handleSSOHomepageClick result', result);
     if (result.status != 'error') {
       token = result.data.token;
       //Redirect to application
@@ -190,7 +192,18 @@ const Navbar = () => {
     }
   };
 
-  const handleLogOut = async () => {};
+  const handleLogOut = async () => {
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      logout();
+      toast.success('Successfully Logout. Redirecting...');
+      window.location.href =
+        process.env.NEXT_PUBLIC_SIGNOUT_URL ||
+        'https://sso.jurunilai.com?signout=Y';
+    } catch (error) {
+      toast.error('Uh oh! Something went wrong.');
+    }
+  };
 
   const toggleSidebar = useMenuStore((state) => state.toggleSidebar);
 
