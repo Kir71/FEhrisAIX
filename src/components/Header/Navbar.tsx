@@ -21,7 +21,7 @@ import useAuthStore from '@/lib/stores/global/user';
 import { toast } from 'sonner';
 
 const domain = process.env.NEXT_PUBLIC_APP_URL;
-const prodURLAuth = domain + '/auth/';
+const prodURLAuth = domain + 'auth/';
 
 const menuItems = [
   {
@@ -115,6 +115,7 @@ export async function getAccessTokenByApp(
   sso_user_id: string
 ) {
   const SSOToken = storage.getItem('sso_token');
+  //console.log("getAccessTokenByApp prodURLAuth",prodURLAuth)
 
   const axiosInstance = axios.create({
     baseURL: prodURLAuth,
@@ -171,7 +172,7 @@ const Navbar = () => {
       1,
       sso_user_id
     );
-    console.log('handleSSOHomepageClick result', result);
+    //console.log('handleSSOHomepageClick result', result);
     if (result.status != 'error') {
       token = result.data.token;
       //Redirect to application

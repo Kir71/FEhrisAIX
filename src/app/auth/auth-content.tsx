@@ -22,7 +22,7 @@ export default function AuthContent() {
   const routeBasedOnRole = (role: string) => {
     if (hasRouted) return;
 
-    if (role === 'ADMIN' || role === 'SA' || role === 'APPR') {
+    if (role === 'ADMIN' || role === 'SA') {
       setHasRouted(true);
       router.push('/admin');
     } else {
@@ -114,7 +114,7 @@ export default function AuthContent() {
       </div>
       {userDetails && (
         <div className="text-sm text-gray-600">
-          Welcome, {userDetails.first_name + '' + userDetails.last_name}
+          Welcome, {userDetails.first_name + ' ' + userDetails.last_name}
         </div>
       )}
     </div>
