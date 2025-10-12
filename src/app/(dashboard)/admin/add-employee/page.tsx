@@ -358,7 +358,7 @@ export default function AddEmployeePage() {
     if (!formData.email?.trim()) missingFields.push('Email');
     if (!formData.phone?.trim()) missingFields.push('Phone Number');
     if (!formData.placeOfBirth?.trim()) missingFields.push('Place of Birth');
-    if (!formData.birthDate?.trim()) missingFields.push('Date of Birth');
+    if (!formData.birthDate?.trim()) missingFields.push('Birth Date');
     if (!formData.maritalStatus?.trim()) missingFields.push('Marital Status');
     if (!formData.religion?.trim()) missingFields.push('Religion');
     if (!formData.race?.trim()) missingFields.push('Race');
@@ -366,7 +366,7 @@ export default function AddEmployeePage() {
 
     // Employment required fields
     if (!formData.company?.trim()) missingFields.push('Company');
-    if (!formData.joined_date?.trim()) missingFields.push('Joined Date');
+    if (!formData.joined_date?.trim()) missingFields.push('Join Date');
 
     // Check if there are missing required fields
     if (missingFields.length > 0) {
@@ -472,7 +472,7 @@ export default function AddEmployeePage() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background pb-20">
       <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="px-6 py-4">
           <div className="flex items-center justify-between">
@@ -480,15 +480,6 @@ export default function AddEmployeePage() {
               <Button variant="outline" size="sm" onClick={handleBack}>
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back
-              </Button>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Button
-                onClick={handleSave}
-                className="bg-blue-600 hover:bg-blue-700"
-              >
-                <Save className="h-4 w-4 mr-2" />
-                Save Employee
               </Button>
             </div>
           </div>
@@ -499,6 +490,11 @@ export default function AddEmployeePage() {
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="inline-flex">
             <TabsTrigger value="basic">Basic Info</TabsTrigger>
+            <TabsTrigger value="address">Address Info</TabsTrigger>
+            <TabsTrigger value="emergency">Emergency Contact</TabsTrigger>
+            <TabsTrigger value="education">Education</TabsTrigger>
+            <TabsTrigger value="career">Career</TabsTrigger>
+            <TabsTrigger value="family">Family</TabsTrigger>
           </TabsList>
 
           <TabsContent value="basic" className="space-y-6 mt-6">
@@ -657,7 +653,7 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="joinedDate">Joined Date *</Label>
+                      <Label htmlFor="joinedDate">Join Date *</Label>
                       <Input
                         id="joinedDate"
                         type="date"
@@ -848,7 +844,7 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="birthDate">Date of Birth *</Label>
+                      <Label htmlFor="birthDate">Birth Date *</Label>
                       <Input
                         id="birthDate"
                         type="date"
@@ -1645,6 +1641,24 @@ export default function AddEmployeePage() {
             </Card>
           </TabsContent>
         </Tabs>
+      </div>
+
+      <div className="fixed bottom-0 left-0 right-0 border-t bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/90 z-50">
+        <div className="px-6 py-4 flex items-center justify-between">
+          <div className="flex flex-col">
+            <p className="text-sm font-medium text-gray-900">Ready to save?</p>
+            <p className="text-xs text-gray-500">
+              Please review all details carefully before submitting
+            </p>
+          </div>
+          <Button
+            onClick={handleSave}
+            className="bg-blue-600 hover:bg-blue-700"
+          >
+            <Save className="h-4 w-4 mr-2" />
+            Save Employee
+          </Button>
+        </div>
       </div>
     </div>
   );
