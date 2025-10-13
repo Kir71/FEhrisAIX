@@ -146,7 +146,7 @@ export function ImageUploadDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[600px]">
+      <DialogContent className="sm:max-w-[700px] max-h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Upload Profile Image</DialogTitle>
         </DialogHeader>
@@ -173,8 +173,8 @@ export function ImageUploadDialog({
             </div>
           </div>
         ) : (
-          <div className="space-y-4">
-            <div className="flex justify-center bg-muted rounded-lg overflow-hidden">
+          <div className="space-y-4 overflow-auto flex-1 px-1">
+            <div className="flex justify-center bg-muted rounded-lg overflow-hidden p-4">
               <ReactCrop
                 crop={crop}
                 onChange={(c) => setCrop(c)}
@@ -186,7 +186,7 @@ export function ImageUploadDialog({
                   ref={imgRef}
                   src={imageSrc || '/placeholder.svg'}
                   alt="Crop preview"
-                  className="max-h-[400px]"
+                  className="max-h-[350px]"
                 />
               </ReactCrop>
             </div>
