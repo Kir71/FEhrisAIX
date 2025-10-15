@@ -68,6 +68,18 @@ const menuItems = [
             title: 'Leave Types',
             href: '/admin/hr-configuration/leave-types',
           },
+          {
+            title: 'Work Model',
+            href: '/admin/hr-configuration/work-model',
+          },
+          {
+            title: 'Policies',
+            href: '/admin/hr-configuration/policies',
+          },
+          {
+            title: 'Calendar Maintenance',
+            href: '/admin/hr-configuration/calendar-maintenance',
+          },
         ],
       },
     ],
@@ -138,7 +150,7 @@ export async function getAccessTokenByApp(
 
     //console.log('getAccessTokenByApp payload', payload);
 
-    const url = 'access-token-by-app';    
+    const url = 'access-token-by-app';
     const response = await axiosInstance.post(url, payload);
 
     return { status: 'ok', data: response.data };
