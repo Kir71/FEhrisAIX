@@ -42,6 +42,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { AttendanceTab } from '@/components/employee/attendance-tab';
 
 export default function EmployeeDetailPage() {
   const params = useParams();
@@ -1204,7 +1205,7 @@ export default function EmployeeDetailPage() {
           </TabsContent>
 
           {/* Other tabs remain empty for now */}
-          <TabsContent value="attendance" className="space-y-6 mt-6">
+          {/* <TabsContent value="attendance" className="space-y-6 mt-6">
             <Card>
               <CardHeader>
                 <CardTitle>Attendance Records</CardTitle>
@@ -1215,6 +1216,9 @@ export default function EmployeeDetailPage() {
                 </p>
               </CardContent>
             </Card>
+          </TabsContent> */}
+          <TabsContent value="attendance" className="space-y-6 mt-6">
+            <AttendanceTab employeeNo={basicInfo.employee_no} />
           </TabsContent>
 
           <TabsContent value="payroll" className="space-y-6 mt-6">

@@ -16,6 +16,7 @@ import {
   FileText,
   Briefcase,
   UserCog2,
+  CalendarCog,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -118,6 +119,11 @@ const menuItems = [
             title: 'Policies',
             href: '/policies',
             icon: UserCog2,
+          },
+          {
+            title: 'Calendar Maintenance',
+            href: '/hr-configuration/calendar-maintenance',
+            icon: CalendarCog,
           },
         ],
       },

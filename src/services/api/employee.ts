@@ -121,3 +121,10 @@ export const getManagersList = async (companyId: number) => {
   );
   return response;
 };
+
+export const getEmployeeAttendance = async (employee_no: string) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.get(`/hr/attendance/${employee_no}`);
+  return response;
+};
