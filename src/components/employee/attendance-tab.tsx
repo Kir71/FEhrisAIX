@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { 
-  Calendar, 
-  Clock, 
-  Loader2, 
+import {
+  Calendar,
+  Clock,
+  Loader2,
   AlertCircle,
   LogIn,
   LogOut,
@@ -14,7 +14,7 @@ import {
   User,
   IdCard,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
 } from 'lucide-react';
 import { useAttendanceStore } from '@/lib/stores/employee/attendance-store';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -31,7 +31,8 @@ interface AttendanceTabProps {
 }
 
 export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
-  const { attendanceData, loading, error, getEmployeeAttendance } = useAttendanceStore();
+  const { attendanceData, loading, error, getEmployeeAttendance } =
+    useAttendanceStore();
   const [selectedMonth, setSelectedMonth] = useState<string>('');
 
   useEffect(() => {
@@ -64,7 +65,10 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
 
   const getMonthYear = (dateString: string) => {
     const date = new Date(dateString);
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
+      2,
+      '0'
+    )}`;
   };
 
   const formatMonthYear = (monthYearString: string) => {
@@ -74,19 +78,19 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
   };
 
   // Convert object to array if needed
-  const dailyAttendanceArray = attendanceData?.daily_attendance 
+  const dailyAttendanceArray = attendanceData?.daily_attendance
     ? Array.isArray(attendanceData.daily_attendance)
       ? attendanceData.daily_attendance
-      : Object.values(attendanceData.daily_attendance).sort((a, b) => 
-          new Date(b.date).getTime() - new Date(a.date).getTime()
+      : Object.values(attendanceData.daily_attendance).sort(
+          (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
         )
     : [];
 
   // Group records by month and get statistics
   const monthlyData = useMemo(() => {
     const grouped: Record<string, typeof dailyAttendanceArray> = {};
-    
-    dailyAttendanceArray.forEach(record => {
+
+    dailyAttendanceArray.forEach((record) => {
       const monthYear = getMonthYear(record.date);
       if (!grouped[monthYear]) {
         grouped[monthYear] = [];
@@ -95,14 +99,19 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
     });
 
     // Sort months in descending order (newest first)
-    const sortedMonths = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
-    
+    const sortedMonths = Object.keys(grouped).sort((a, b) =>
+      b.localeCompare(a)
+    );
+
     return {
       grouped,
       months: sortedMonths,
       statistics: sortedMonths.reduce((acc, month) => {
         const records = grouped[month];
-        const totalPunches = records.reduce((sum, r) => sum + r.total_punches, 0);
+        const totalPunches = records.reduce(
+          (sum, r) => sum + r.total_punches,
+          0
+        );
         acc[month] = {
           daysCount: records.length,
           totalPunches,
@@ -117,12 +126,16 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
     if (monthlyData.months.length > 0 && !selectedMonth) {
       const currentMonthYear = getMonthYear(new Date().toISOString());
       const hasCurrentMonth = monthlyData.months.includes(currentMonthYear);
-      setSelectedMonth(hasCurrentMonth ? currentMonthYear : monthlyData.months[0]);
+      setSelectedMonth(
+        hasCurrentMonth ? currentMonthYear : monthlyData.months[0]
+      );
     }
   }, [monthlyData.months, selectedMonth]);
 
   // Get current month's records
-  const currentMonthRecords = selectedMonth ? monthlyData.grouped[selectedMonth] || [] : [];
+  const currentMonthRecords = selectedMonth
+    ? monthlyData.grouped[selectedMonth] || []
+    : [];
 
   // Navigation functions
   const goToPreviousMonth = () => {
@@ -157,7 +170,8 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Calendar className="h-5 w-5" />
-            Attendance Summary - {attendanceData?.year || new Date().getFullYear()}
+            Attendance Summary -{' '}
+            {attendanceData?.year || new Date().getFullYear()}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -175,7 +189,7 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
                   {attendanceData.period}
                 </Badge>
               </div>
-              
+
               <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -202,14 +216,18 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
                 </div>
                 <div className="space-y-1">
                   <p className="text-sm text-muted-foreground">Total Days</p>
-                  <p className="font-medium text-2xl">{attendanceData.total_days}</p>
+                  <p className="font-medium text-2xl">
+                    {attendanceData.total_days}
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     of {attendanceData.dateRange.daysInRange} days
                   </p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-sm text-muted-foreground">Total Punches</p>
-                  <p className="font-medium text-2xl">{attendanceData.total_records}</p>
+                  <p className="font-medium text-2xl">
+                    {attendanceData.total_records}
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     Attendance ID: {attendanceData.attendance_id}
                   </p>
@@ -228,18 +246,21 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
               <Clock className="h-5 w-5" />
               Daily Attendance Records
             </CardTitle>
-            
+
             {monthlyData.months.length > 0 && (
               <div className="flex items-center gap-2">
                 <Button
                   variant="outline"
                   size="icon"
                   onClick={goToPreviousMonth}
-                  disabled={monthlyData.months.indexOf(selectedMonth) === monthlyData.months.length - 1}
+                  disabled={
+                    monthlyData.months.indexOf(selectedMonth) ===
+                    monthlyData.months.length - 1
+                  }
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                
+
                 <Select value={selectedMonth} onValueChange={setSelectedMonth}>
                   <SelectTrigger className="w-[200px]">
                     <SelectValue placeholder="Select month" />
@@ -277,7 +298,9 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
               <div className="flex items-center gap-4 mb-4 pb-4 border-b">
                 <div className="flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm font-medium">{formatMonthYear(selectedMonth)}</span>
+                  <span className="text-sm font-medium">
+                    {formatMonthYear(selectedMonth)}
+                  </span>
                 </div>
                 <Badge variant="secondary">
                   {monthlyData.statistics[selectedMonth].daysCount} days
@@ -314,13 +337,18 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
                         <div className="col-span-2">
                           <div className="flex items-center gap-2">
                             <div className="text-center">
-                              <p className="text-lg font-semibold leading-none">{new Date(record.date).getDate()}</p>
+                              <p className="text-lg font-semibold leading-none">
+                                {new Date(record.date).getDate()}
+                              </p>
                               <p className="text-[10px] text-muted-foreground uppercase leading-none mt-0.5">
                                 {getDayOfWeek(record.date)}
                               </p>
                             </div>
                             <div className="text-xs text-muted-foreground">
-                              {formatDate(record.date).split(' ').slice(0, 2).join(' ')}
+                              {formatDate(record.date)
+                                .split(' ')
+                                .slice(0, 2)
+                                .join(' ')}
                             </div>
                           </div>
                         </div>
@@ -330,7 +358,10 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
                           <div className="flex items-center gap-1.5">
                             <LogIn className="h-3.5 w-3.5 text-green-600 flex-shrink-0" />
                             <span className="font-medium">
-                              {formatTime(record.check_in.time || record.check_in.punch_time)}
+                              {formatTime(
+                                record.check_in.time ||
+                                  record.check_in.punch_time
+                              )}
                             </span>
                           </div>
                         </div>
@@ -341,29 +372,41 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
                             <div className="flex items-center gap-1.5">
                               <LogOut className="h-3.5 w-3.5 text-red-600 flex-shrink-0" />
                               <span className="font-medium">
-                                {formatTime(record.check_out.time || record.check_out.punch_time)}
+                                {formatTime(
+                                  record.check_out.time ||
+                                    record.check_out.punch_time
+                                )}
                               </span>
                             </div>
                           ) : (
-                            <span className="text-xs text-muted-foreground">—</span>
+                            <span className="text-xs text-muted-foreground">
+                              —
+                            </span>
                           )}
                         </div>
 
                         {/* Hours Column */}
                         <div className="col-span-2">
                           {record.working_hours ? (
-                            <Badge variant="outline" className="text-xs font-normal">
+                            <Badge
+                              variant="outline"
+                              className="text-xs font-normal"
+                            >
                               {record.working_hours}
                             </Badge>
                           ) : (
-                            <span className="text-xs text-muted-foreground">—</span>
+                            <span className="text-xs text-muted-foreground">
+                              —
+                            </span>
                           )}
                         </div>
 
                         {/* Punches Column */}
                         <div className="col-span-1">
-                          <Badge 
-                            variant={record.total_punches > 2 ? "secondary" : "outline"} 
+                          <Badge
+                            variant={
+                              record.total_punches > 2 ? 'secondary' : 'outline'
+                            }
                             className="text-xs font-normal"
                           >
                             {record.total_punches}
@@ -406,7 +449,9 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2">
                         <div className="text-center">
-                          <p className="text-xl font-bold leading-none">{new Date(record.date).getDate()}</p>
+                          <p className="text-xl font-bold leading-none">
+                            {new Date(record.date).getDate()}
+                          </p>
                           <p className="text-[10px] text-muted-foreground uppercase leading-none mt-0.5">
                             {getDayOfWeek(record.date)}
                           </p>
@@ -421,8 +466,10 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
                             {record.working_hours}
                           </Badge>
                         )}
-                        <Badge 
-                          variant={record.total_punches > 2 ? "secondary" : "outline"} 
+                        <Badge
+                          variant={
+                            record.total_punches > 2 ? 'secondary' : 'outline'
+                          }
                           className="text-xs"
                         >
                           {record.total_punches}×
@@ -435,7 +482,9 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
                       <div className="flex items-center gap-1.5">
                         <LogIn className="h-3.5 w-3.5 text-green-600" />
                         <span className="font-medium">
-                          {formatTime(record.check_in.time || record.check_in.punch_time)}
+                          {formatTime(
+                            record.check_in.time || record.check_in.punch_time
+                          )}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -443,11 +492,16 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
                           <>
                             <LogOut className="h-3.5 w-3.5 text-red-600" />
                             <span className="font-medium">
-                              {formatTime(record.check_out.time || record.check_out.punch_time)}
+                              {formatTime(
+                                record.check_out.time ||
+                                  record.check_out.punch_time
+                              )}
                             </span>
                           </>
                         ) : (
-                          <span className="text-xs text-muted-foreground">No check-out</span>
+                          <span className="text-xs text-muted-foreground">
+                            No check-out
+                          </span>
                         )}
                       </div>
                     </div>
@@ -456,7 +510,9 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
                     <div className="mt-2 pt-2 border-t flex items-center justify-between text-xs text-muted-foreground">
                       <div className="flex items-center gap-1">
                         <MapPin className="h-3 w-3" />
-                        <span className="truncate">{record.check_in.terminal_alias}</span>
+                        <span className="truncate">
+                          {record.check_in.terminal_alias}
+                        </span>
                       </div>
                       <div className="flex items-center gap-1">
                         <Fingerprint className="h-3 w-3" />
@@ -471,7 +527,9 @@ export function AttendanceTab({ employeeNo }: AttendanceTabProps) {
             <div className="text-center py-12">
               <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
               <p className="text-muted-foreground">
-                {error ? 'Failed to load attendance records' : 'No attendance records found for the selected period'}
+                {error
+                  ? 'Failed to load attendance records'
+                  : 'No attendance records found for the selected period'}
               </p>
             </div>
           )}

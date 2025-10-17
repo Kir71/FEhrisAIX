@@ -490,11 +490,11 @@ export default function AddEmployeePage() {
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="inline-flex">
             <TabsTrigger value="basic">Basic Info</TabsTrigger>
-            <TabsTrigger value="address">Address Info</TabsTrigger>
+            {/* <TabsTrigger value="address">Address Info</TabsTrigger>
             <TabsTrigger value="emergency">Emergency Contact</TabsTrigger>
             <TabsTrigger value="education">Education</TabsTrigger>
             <TabsTrigger value="career">Career</TabsTrigger>
-            <TabsTrigger value="family">Family</TabsTrigger>
+            <TabsTrigger value="family">Family</TabsTrigger> */}
           </TabsList>
 
           <TabsContent value="basic" className="space-y-6 mt-6">
