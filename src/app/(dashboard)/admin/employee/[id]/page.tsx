@@ -485,7 +485,7 @@ export default function EmployeeDetailPage() {
               </CardHeader>
               <CardContent>
                 {completeProfile.familyMembers &&
-                completeProfile.familyMembers.length > 0 ? (
+                  completeProfile.familyMembers.length > 0 ? (
                   <div className="space-y-4">
                     {completeProfile.familyMembers.map((member, index) => (
                       <div
@@ -802,7 +802,7 @@ export default function EmployeeDetailPage() {
               </CardHeader>
               <CardContent>
                 {completeProfile.workModelAssignments &&
-                completeProfile.workModelAssignments.length > 0 ? (
+                  completeProfile.workModelAssignments.length > 0 ? (
                   <div className="space-y-4">
                     {completeProfile.workModelAssignments.map((assignment) => (
                       <div
