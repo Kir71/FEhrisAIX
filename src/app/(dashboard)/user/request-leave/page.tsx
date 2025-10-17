@@ -48,7 +48,7 @@ export default function LeaveRequestPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('[v0] Leave request submitted:', {
+    console.log('Leave request submitted:', {
       leaveType: selectedLeaveType,
       startDate,
       endDate,
