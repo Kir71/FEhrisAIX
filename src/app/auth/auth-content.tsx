@@ -24,7 +24,7 @@ export default function AuthContent() {
 
     if (role === 'ADMIN' || role === 'SA') {
       setHasRouted(true);
-      router.push('/admin');
+      router.push('/user');
     } else {
       setHasRouted(true);
       router.push('/login');

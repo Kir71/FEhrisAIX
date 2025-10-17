@@ -3,7 +3,6 @@
 import {
   LayoutDashboard,
   BriefcaseBusiness,
-  Bolt,
   ChevronDown,
   ChevronRight,
   Database,
@@ -25,18 +24,50 @@ import { useEffect, useState } from 'react';
 const menuItems = [
   {
     title: 'Home',
-    href: '/',
+    href: '/user',
     icon: LayoutDashboard,
+  },
+  {
+    title: 'User',
+    href: '/user',
+    icon: UserRound,
+    children: [
+      {
+        title: 'Directory',
+        href: '/directory',
+        icon: Users,
+      },
+      {
+        title: 'Leave Status',
+        href: '/leave-status',
+        icon: Clock,
+      },
+      {
+        title: 'Profile',
+        href: '/profile',
+        icon: UserCog2,
+      },
+      {
+        title: 'Request Leave',
+        href: '/request-leave',
+        icon: FileText,
+      },
+    ],
   },
   {
     title: 'Admin',
     href: '/admin',
-    icon: Users,
+    icon: Briefcase,
     children: [
       {
         title: 'Add Employee',
         href: '/add-employee',
         icon: UserRound,
+      },
+      {
+        title: 'Employee',
+        href: '/',
+        icon: Users,
       },
       {
         title: 'HR Configuration',
@@ -45,47 +76,47 @@ const menuItems = [
         children: [
           {
             title: 'Company',
-            href: '/hr-configuration/company',
+            href: '/company',
             icon: Building2,
           },
           {
             title: 'Region',
-            href: '/hr-configuration/region',
+            href: '/region',
             icon: MapPin,
           },
           {
             title: 'Branch',
-            href: '/hr-configuration/branch',
+            href: '/branch',
             icon: GitBranch,
           },
           {
             title: 'Department',
-            href: '/hr-configuration/department',
+            href: '/department',
             icon: Layers,
           },
           {
             title: 'Division',
-            href: '/hr-configuration/division',
+            href: '/division',
             icon: Database,
           },
           {
             title: 'Leave Status',
-            href: '/hr-configuration/leave-status',
+            href: '/leave-status',
             icon: Clock,
           },
           {
             title: 'Leave Types',
-            href: '/hr-configuration/leave-types',
+            href: '/leave-types',
             icon: FileText,
           },
           {
             title: 'Work Model',
-            href: '/hr-configuration/work-model',
+            href: '/work-model',
             icon: Briefcase,
           },
           {
             title: 'Policies',
-            href: '/hr-configuration/policies',
+            href: '/policies',
             icon: UserCog2,
           },
         ],
@@ -96,6 +127,7 @@ const menuItems = [
 
 const Menu = () => {
   const pathName = usePathname();
+  const [mounted, setMounted] = useState(false);
   const [activeMenu, setActiveMenu] = useState('');
   const [urlPrefix, setUrlPrefix] = useState('');
   const [expandedMenus, setExpandedMenus] = useState<string[]>([]);
@@ -106,13 +138,15 @@ const Menu = () => {
   });
 
   useEffect(() => {
+    setMounted(true);
+
     const prefix = pathName.split('/')[1];
     setUrlPrefix(`/${prefix}`);
 
     const path = pathName.replace(`/${prefix}`, '') || '/';
     setActiveMenu(path);
 
-    allowedMenuItems.forEach((item) => {
+    menuItems.forEach((item) => {
       if (item.children) {
         const hasActiveChild = item.children.some((child) => {
           if (child.children) {
@@ -127,7 +161,7 @@ const Menu = () => {
         }
       }
     });
-  }, [pathName, allowedMenuItems]);
+  }, [pathName]);
 
   const toggleMenu = (href: string) => {
     setExpandedMenus((prev) =>
@@ -151,6 +185,32 @@ const Menu = () => {
     return false;
   };
 
+  if (!mounted) {
+    return (
+      <div className="mt-4 text-sm">
+        <div className="flex flex-col">
+          <span className="text-gray-500 font-medium mb-3 px-4 text-xs">
+            Main Menu
+          </span>
+          <div className="space-y-1">
+            <div className="flex items-center gap-3 py-2.5 px-4 mx-2 rounded-lg text-gray-700">
+              <LayoutDashboard size={18} className="text-gray-500" />
+              <span className="font-medium text-sm">Home</span>
+            </div>
+            <div className="flex items-center gap-3 py-2.5 px-4 mx-2 rounded-lg text-gray-700">
+              <UserRound size={18} className="text-gray-500" />
+              <span className="font-medium text-sm">User</span>
+            </div>
+            <div className="flex items-center gap-3 py-2.5 px-4 mx-2 rounded-lg text-gray-700">
+              <Briefcase size={18} className="text-gray-500" />
+              <span className="font-medium text-sm">Admin</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mt-4 text-sm">
       <div className="flex flex-col">
@@ -159,8 +219,7 @@ const Menu = () => {
         </span>
         <div className="space-y-1">
           {allowedMenuItems.map((item, index) => {
-            const fullUrl =
-              urlPrefix === '/' ? item.href : `${urlPrefix}${item.href}`;
+            const fullUrl = item.href === '/' ? urlPrefix : item.href;
             const isActive = activeMenu === item.href;
             const isExpanded = expandedMenus.includes(item.href);
             const hasActiveChild = isParentActive(item);
@@ -219,10 +278,7 @@ const Menu = () => {
                 {item.children && isExpanded && (
                   <div className="ml-6 mt-1 space-y-1">
                     {item.children.map((child, childIndex) => {
-                      const childFullUrl =
-                        urlPrefix === '/'
-                          ? child.href
-                          : `${urlPrefix}${child.href}`;
+                      const childFullUrl = `${item.href}${child.href}`;
                       const isChildActive = activeMenu === child.href;
                       const isChildExpanded = expandedMenus.includes(
                         child.href
@@ -302,10 +358,7 @@ const Menu = () => {
                             <div className="ml-6 mt-1 space-y-1">
                               {child.children.map(
                                 (grandchild: any, grandchildIndex: number) => {
-                                  const grandchildFullUrl =
-                                    urlPrefix === '/'
-                                      ? grandchild.href
-                                      : `${urlPrefix}${grandchild.href}`;
+                                  const grandchildFullUrl = `${item.href}${child.href}${grandchild.href}`;
                                   const isGrandchildActive =
                                     activeMenu === grandchild.href;
 
