@@ -122,7 +122,7 @@ const menuItems = [
           },
           {
             title: 'Calendar Maintenance',
-            href: '/hr-configuration/calendar-maintenance',
+            href: '/calendar-maintenance',
             icon: CalendarCog,
           },
         ],
@@ -236,10 +236,11 @@ const Menu = () => {
                 {item.children ? (
                   <div
                     onClick={() => toggleMenu(item.href)}
-                    className={`flex items-center justify-between py-2.5 px-4 mx-2 cursor-pointer rounded-lg transition-all duration-200 ${isActive || hasActiveChild
-                      ? 'bg-blue-50 text-blue-700'
-                      : 'text-gray-700 hover:bg-gray-100'
-                      }`}
+                    className={`flex items-center justify-between py-2.5 px-4 mx-2 cursor-pointer rounded-lg transition-all duration-200 ${
+                      isActive || hasActiveChild
+                        ? 'bg-blue-50 text-blue-700'
+                        : 'text-gray-700 hover:bg-gray-100'
+                    }`}
                   >
                     <div className="flex items-center gap-3">
                       {item.icon && (
@@ -263,10 +264,11 @@ const Menu = () => {
                 ) : (
                   <Link
                     href={fullUrl}
-                    className={`flex items-center gap-3 py-2.5 px-4 mx-2 rounded-lg transition-all duration-200 ${isActive
-                      ? 'bg-blue-50 text-blue-700'
-                      : 'text-gray-700 hover:bg-gray-100'
-                      }`}
+                    className={`flex items-center gap-3 py-2.5 px-4 mx-2 rounded-lg transition-all duration-200 ${
+                      isActive
+                        ? 'bg-blue-50 text-blue-700'
+                        : 'text-gray-700 hover:bg-gray-100'
+                    }`}
                   >
                     {item.icon && (
                       <item.icon
@@ -289,8 +291,8 @@ const Menu = () => {
                       );
                       const hasActiveGrandchild = child.children
                         ? child.children.some(
-                          (grandchild: any) => grandchild.href === activeMenu
-                        )
+                            (grandchild: any) => grandchild.href === activeMenu
+                          )
                         : false;
 
                       return (
@@ -299,10 +301,11 @@ const Menu = () => {
                           {child.children ? (
                             <div
                               onClick={() => toggleMenu(child.href)}
-                              className={`flex items-center justify-between py-2 px-3 mx-2 cursor-pointer rounded-md transition-all duration-200 ${isChildActive || hasActiveGrandchild
-                                ? 'bg-blue-50 text-blue-700'
-                                : 'text-gray-600 hover:bg-gray-50'
-                                }`}
+                              className={`flex items-center justify-between py-2 px-3 mx-2 cursor-pointer rounded-md transition-all duration-200 ${
+                                isChildActive || hasActiveGrandchild
+                                  ? 'bg-blue-50 text-blue-700'
+                                  : 'text-gray-600 hover:bg-gray-50'
+                              }`}
                             >
                               <div className="flex items-center gap-3">
                                 {child.icon && (
@@ -334,10 +337,11 @@ const Menu = () => {
                           ) : (
                             <Link
                               href={childFullUrl}
-                              className={`flex items-center gap-3 py-2 px-3 mx-2 rounded-md transition-all duration-200 ${isChildActive
-                                ? 'bg-blue-50 text-blue-700'
-                                : 'text-gray-600 hover:bg-gray-50'
-                                }`}
+                              className={`flex items-center gap-3 py-2 px-3 mx-2 rounded-md transition-all duration-200 ${
+                                isChildActive
+                                  ? 'bg-blue-50 text-blue-700'
+                                  : 'text-gray-600 hover:bg-gray-50'
+                              }`}
                             >
                               {child.icon && (
                                 <child.icon
@@ -368,10 +372,11 @@ const Menu = () => {
                                     <Link
                                       key={grandchildIndex}
                                       href={grandchildFullUrl}
-                                      className={`flex items-center gap-3 py-2 px-3 mx-2 rounded-md transition-all duration-200 ${isGrandchildActive
-                                        ? 'bg-blue-100 text-blue-700'
-                                        : 'text-gray-600 hover:bg-gray-50'
-                                        }`}
+                                      className={`flex items-center gap-3 py-2 px-3 mx-2 rounded-md transition-all duration-200 ${
+                                        isGrandchildActive
+                                          ? 'bg-blue-100 text-blue-700'
+                                          : 'text-gray-600 hover:bg-gray-50'
+                                      }`}
                                     >
                                       {grandchild.icon && (
                                         <grandchild.icon
