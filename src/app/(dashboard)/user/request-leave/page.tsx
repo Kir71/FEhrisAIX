@@ -39,7 +39,9 @@ export default function LeaveRequestPage() {
   const [endDate, setEndDate] = useState('');
   const [reason, setReason] = useState('');
   const [file, setFile] = useState<File | null>(null);
-  const [leaveMode, setLeaveMode] = useState<'full' | 'half'>('full');
+  const [leaveMode, setLeaveMode] = useState<'full' | 'half-am' | 'half-pm'>(
+    'full'
+  );
   const [backupPerson, setBackupPerson] = useState('');
 
   const handleBack = () => {
@@ -71,7 +73,7 @@ export default function LeaveRequestPage() {
       const end = new Date(endDate);
       const diffTime = Math.abs(end.getTime() - start.getTime());
       let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-      if (leaveMode === 'half') {
+      if (leaveMode === 'half-am' || leaveMode === 'half-pm') {
         diffDays = diffDays * 0.5;
       }
       return diffDays;
@@ -104,6 +106,13 @@ export default function LeaveRequestPage() {
     { value: 'sarah-williams', label: 'Sarah Williams' },
     { value: 'david-brown', label: 'David Brown' },
   ];
+
+  const getAvailableBalance = () => {
+    const selectedLeave = leaveBalances.find(
+      (leave) => leave.type === selectedLeaveType
+    );
+    return selectedLeave ? selectedLeave.available : 0;
+  };
 
   return (
     <div className="min-h-screen bg-white">
@@ -192,6 +201,21 @@ export default function LeaveRequestPage() {
                 </Popover>
               </div>
 
+              {selectedLeaveType && (
+                <div className="space-y-2">
+                  <Label htmlFor="availableBalance">
+                    Available Leave Balance
+                  </Label>
+                  <Input
+                    id="availableBalance"
+                    type="text"
+                    value={`${getAvailableBalance()} days`}
+                    disabled
+                    className="bg-gray-50"
+                  />
+                </div>
+              )}
+
               {/* Date Range */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
@@ -225,7 +249,6 @@ export default function LeaveRequestPage() {
                 </div>
               </div>
 
-              {/* Leave Duration */}
               <div className="space-y-2">
                 <Label>Leave Duration *</Label>
                 <div className="flex gap-2">
@@ -239,19 +262,31 @@ export default function LeaveRequestPage() {
                     }`}
                     onClick={() => setLeaveMode('full')}
                   >
-                    Full-Day
+                    Full Day
                   </Button>
                   <Button
                     type="button"
-                    variant={leaveMode === 'half' ? 'default' : 'outline'}
+                    variant={leaveMode === 'half-am' ? 'default' : 'outline'}
                     className={`flex-1 ${
-                      leaveMode === 'half'
+                      leaveMode === 'half-am'
                         ? 'bg-cyan-500 hover:bg-cyan-600'
                         : ''
                     }`}
-                    onClick={() => setLeaveMode('half')}
+                    onClick={() => setLeaveMode('half-am')}
                   >
-                    Half-Day
+                    Half Day A.M.
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={leaveMode === 'half-pm' ? 'default' : 'outline'}
+                    className={`flex-1 ${
+                      leaveMode === 'half-pm'
+                        ? 'bg-cyan-500 hover:bg-cyan-600'
+                        : ''
+                    }`}
+                    onClick={() => setLeaveMode('half-pm')}
+                  >
+                    Half Day P.M.
                   </Button>
                 </div>
               </div>

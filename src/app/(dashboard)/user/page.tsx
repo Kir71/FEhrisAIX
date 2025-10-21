@@ -167,7 +167,7 @@ export default function HRISHomepage() {
                 </span>
               </button>
               <button
-                onClick={() => router.push('/user/leave')}
+                onClick={() => router.push('/user/request-leave')}
                 className="group flex flex-col items-center gap-2 rounded-xl border-2 border-chart-1/30 bg-gradient-to-br from-chart-1/10 to-chart-1/5 p-6 transition-all hover:scale-105 hover:border-chart-1/50 hover:shadow-lg"
               >
                 <div className="rounded-full bg-chart-1/20 p-3 transition-colors group-hover:bg-chart-1/30">

@@ -18,6 +18,28 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
   ArrowLeft,
   Edit,
   Mail,
@@ -29,6 +51,9 @@ import {
   Plus,
   Briefcase,
   GraduationCap,
+  Eye,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import { useEmployeeImageStore } from '@/lib/stores/employee/employee-image-store';
@@ -43,6 +68,27 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { AttendanceTab } from '@/components/employee/attendance-tab';
+import { useLeaveTypeStore } from '@/lib/stores/hr/leave-types';
+
+interface LeaveHistoryItem {
+  id: number;
+  status: string;
+  leaveType: string;
+  startDate: string;
+  endDate: string;
+  days: number;
+  reason: string;
+  approver: string;
+  submitted: string;
+  details?: string;
+}
+
+interface LeaveBalance {
+  leaveType: string;
+  totalEntitlement: number;
+  used: number;
+  remaining: number;
+}
 
 export default function EmployeeDetailPage() {
   const params = useParams();
@@ -59,6 +105,8 @@ export default function EmployeeDetailPage() {
   const { careerHistory, getEmployeeCareerHistory } = useCareerStore();
   const { deleteFamilyMember } = useFamilyMemberStore();
   const { deleteEmployeeWorkModel } = useWorkModelAssignmentStore();
+
+  const { leaveTypes, getAllLeaveTypes } = useLeaveTypeStore();
 
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -77,10 +125,285 @@ export default function EmployeeDetailPage() {
     null
   );
 
+  const [leaveDetailsDialogOpen, setLeaveDetailsDialogOpen] = useState(false);
+  const [selectedLeave, setSelectedLeave] = useState<LeaveHistoryItem | null>(
+    null
+  );
+
+  const [leaveStatusFilter, setLeaveStatusFilter] = useState('all');
+  const [leaveRowsPerPage, setLeaveRowsPerPage] = useState(30);
+  const [leaveCurrentPage, setLeaveCurrentPage] = useState(1);
+
+  // Mock leave history data - replace with actual API call later
+  const mockLeaveHistory: LeaveHistoryItem[] = [
+    {
+      id: 1,
+      status: 'Approved',
+      leaveType: 'Annual Leave',
+      startDate: '2025-01-15',
+      endDate: '2025-01-17',
+      days: 3,
+      reason: 'Family vacation',
+      approver: 'John Smith',
+      submitted: '2025-01-05',
+      details: 'Approved by manager. All documentation submitted and verified.',
+    },
+    {
+      id: 2,
+      status: 'Pending',
+      leaveType: 'Sick Leave',
+      startDate: '2025-01-10',
+      endDate: '2025-01-11',
+      days: 2,
+      reason: 'Medical appointment',
+      approver: 'John Smith',
+      submitted: '2025-01-08',
+      details:
+        'Awaiting manager approval. Medical certificate required upon return.',
+    },
+    {
+      id: 3,
+      status: 'Approved',
+      leaveType: 'Emergency',
+      startDate: '2024-12-20',
+      endDate: '2024-12-20',
+      days: 1,
+      reason: 'Family emergency',
+      approver: 'John Smith',
+      submitted: '2024-12-19',
+      details: 'Emergency leave approved. No documentation required.',
+    },
+    {
+      id: 4,
+      status: 'Rejected',
+      leaveType: 'Annual Leave',
+      startDate: '2024-12-01',
+      endDate: '2024-12-05',
+      days: 5,
+      reason: 'Year-end holiday',
+      approver: 'John Smith',
+      submitted: '2024-11-20',
+      details:
+        'Rejected due to insufficient leave balance and peak season restrictions.',
+    },
+    {
+      id: 5,
+      status: 'Approved',
+      leaveType: 'Sick Leave',
+      startDate: '2024-11-15',
+      endDate: '2024-11-16',
+      days: 2,
+      reason: 'Flu symptoms',
+      approver: 'John Smith',
+      submitted: '2024-11-14',
+      details: 'Approved. Medical certificate submitted and verified.',
+    },
+    {
+      id: 6,
+      status: 'Approved',
+      leaveType: 'Annual Leave',
+      startDate: '2024-11-01',
+      endDate: '2024-11-03',
+      days: 3,
+      reason: 'Personal matters',
+      approver: 'John Smith',
+      submitted: '2024-10-25',
+      details: 'Approved. Standard annual leave request.',
+    },
+    {
+      id: 7,
+      status: 'Pending',
+      leaveType: 'Medical Leave',
+      startDate: '2024-10-20',
+      endDate: '2024-10-22',
+      days: 3,
+      reason: 'Surgery recovery',
+      approver: 'John Smith',
+      submitted: '2024-10-18',
+      details: 'Pending approval. Medical certificate attached.',
+    },
+    {
+      id: 8,
+      status: 'Approved',
+      leaveType: 'Annual Leave',
+      startDate: '2024-10-10',
+      endDate: '2024-10-12',
+      days: 3,
+      reason: 'Wedding anniversary',
+      approver: 'John Smith',
+      submitted: '2024-10-01',
+      details: 'Approved. Enjoy your celebration!',
+    },
+    {
+      id: 9,
+      status: 'Rejected',
+      leaveType: 'Sick Leave',
+      startDate: '2024-09-25',
+      endDate: '2024-09-26',
+      days: 2,
+      reason: 'Minor illness',
+      approver: 'John Smith',
+      submitted: '2024-09-24',
+      details: 'Rejected. Medical certificate not provided.',
+    },
+    {
+      id: 10,
+      status: 'Approved',
+      leaveType: 'Emergency',
+      startDate: '2024-09-15',
+      endDate: '2024-09-15',
+      days: 1,
+      reason: 'Home emergency',
+      approver: 'John Smith',
+      submitted: '2024-09-15',
+      details: 'Emergency leave approved immediately.',
+    },
+    {
+      id: 11,
+      status: 'Approved',
+      leaveType: 'Annual Leave',
+      startDate: '2024-08-20',
+      endDate: '2024-08-25',
+      days: 6,
+      reason: 'Summer vacation',
+      approver: 'John Smith',
+      submitted: '2024-08-01',
+      details: 'Approved. Extended vacation request.',
+    },
+    {
+      id: 12,
+      status: 'Pending',
+      leaveType: 'Sick Leave',
+      startDate: '2024-08-10',
+      endDate: '2024-08-11',
+      days: 2,
+      reason: 'Dental procedure',
+      approver: 'John Smith',
+      submitted: '2024-08-08',
+      details: 'Pending approval. Dental appointment confirmation attached.',
+    },
+    {
+      id: 13,
+      status: 'Approved',
+      leaveType: 'Annual Leave',
+      startDate: '2024-07-15',
+      endDate: '2024-07-19',
+      days: 5,
+      reason: 'Family trip',
+      approver: 'John Smith',
+      submitted: '2024-07-01',
+      details: 'Approved. Have a great trip!',
+    },
+    {
+      id: 14,
+      status: 'Approved',
+      leaveType: 'Medical Leave',
+      startDate: '2024-06-20',
+      endDate: '2024-06-21',
+      days: 2,
+      reason: 'Medical checkup',
+      approver: 'John Smith',
+      submitted: '2024-06-18',
+      details: 'Approved. Medical certificate verified.',
+    },
+    {
+      id: 15,
+      status: 'Rejected',
+      leaveType: 'Annual Leave',
+      startDate: '2024-06-01',
+      endDate: '2024-06-07',
+      days: 7,
+      reason: 'Extended vacation',
+      approver: 'John Smith',
+      submitted: '2024-05-20',
+      details: 'Rejected. Insufficient leave balance.',
+    },
+    {
+      id: 16,
+      status: 'Approved',
+      leaveType: 'Sick Leave',
+      startDate: '2024-05-15',
+      endDate: '2024-05-16',
+      days: 2,
+      reason: 'Food poisoning',
+      approver: 'John Smith',
+      submitted: '2024-05-15',
+      details: 'Approved. Get well soon!',
+    },
+    {
+      id: 17,
+      status: 'Approved',
+      leaveType: 'Emergency',
+      startDate: '2024-04-25',
+      endDate: '2024-04-25',
+      days: 1,
+      reason: 'Family matter',
+      approver: 'John Smith',
+      submitted: '2024-04-25',
+      details: 'Emergency leave approved.',
+    },
+  ];
+
+  const mockLeaveBalance: LeaveBalance[] = [
+    {
+      leaveType: 'Annual Leave',
+      totalEntitlement: 14,
+      used: 20,
+      remaining: -6,
+    },
+    { leaveType: 'Sick Leave', totalEntitlement: 14, used: 8, remaining: 6 },
+    {
+      leaveType: 'Medical Leave',
+      totalEntitlement: 60,
+      used: 5,
+      remaining: 55,
+    },
+    { leaveType: 'Emergency', totalEntitlement: 5, used: 3, remaining: 2 },
+  ];
+
+  const handleViewLeaveDetails = (leave: LeaveHistoryItem) => {
+    setSelectedLeave(leave);
+    setLeaveDetailsDialogOpen(true);
+  };
+
+  // Filter leave history based on status
+  const filteredLeaveHistory = mockLeaveHistory.filter((leave) => {
+    if (leaveStatusFilter === 'all') return true;
+    return leave.status.toLowerCase() === leaveStatusFilter.toLowerCase();
+  });
+
+  // Pagination calculations
+  const totalLeavePages = Math.ceil(
+    filteredLeaveHistory.length / leaveRowsPerPage
+  );
+  const startLeaveIndex = (leaveCurrentPage - 1) * leaveRowsPerPage;
+  const endLeaveIndex = startLeaveIndex + leaveRowsPerPage;
+  const paginatedLeaveHistory = filteredLeaveHistory.slice(
+    startLeaveIndex,
+    endLeaveIndex
+  );
+
+  const getStatusBadgeColor = (status: string) => {
+    switch (status.toLowerCase()) {
+      case 'approved':
+        return 'bg-green-100 text-green-700 hover:bg-green-100';
+      case 'pending':
+        return 'bg-yellow-100 text-yellow-700 hover:bg-yellow-100';
+      case 'rejected':
+        return 'bg-red-100 text-red-700 hover:bg-red-100';
+      default:
+        return 'bg-gray-100 text-gray-700 hover:bg-gray-100';
+    }
+  };
+
   useEffect(() => {
     const prefix = pathName.split('/')[1];
     setUrlPrefix(`/${prefix}`);
   }, [pathName]);
+
+  useEffect(() => {
+    getAllLeaveTypes();
+  }, [getAllLeaveTypes]);
 
   useEffect(() => {
     if (params.id) {
@@ -240,7 +563,7 @@ export default function EmployeeDetailPage() {
             <TabsTrigger value="career">Career</TabsTrigger>
             <TabsTrigger value="attendance">Attendance</TabsTrigger>
             <TabsTrigger value="payroll">Payroll History</TabsTrigger>
-            <TabsTrigger value="leave">Leave History</TabsTrigger>
+            <TabsTrigger value="leave">Leave</TabsTrigger>
             <TabsTrigger value="medical">Medical History</TabsTrigger>
             <TabsTrigger value="documents">Documents</TabsTrigger>
           </TabsList>
@@ -485,7 +808,7 @@ export default function EmployeeDetailPage() {
               </CardHeader>
               <CardContent>
                 {completeProfile.familyMembers &&
-                  completeProfile.familyMembers.length > 0 ? (
+                completeProfile.familyMembers.length > 0 ? (
                   <div className="space-y-4">
                     {completeProfile.familyMembers.map((member, index) => (
                       <div
@@ -802,7 +1125,7 @@ export default function EmployeeDetailPage() {
               </CardHeader>
               <CardContent>
                 {completeProfile.workModelAssignments &&
-                  completeProfile.workModelAssignments.length > 0 ? (
+                completeProfile.workModelAssignments.length > 0 ? (
                   <div className="space-y-4">
                     {completeProfile.workModelAssignments.map((assignment) => (
                       <div
@@ -1204,19 +1527,6 @@ export default function EmployeeDetailPage() {
             </Card>
           </TabsContent>
 
-          {/* Other tabs remain empty for now */}
-          {/* <TabsContent value="attendance" className="space-y-6 mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Attendance Records</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground">
-                  Attendance information will be displayed here.
-                </p>
-              </CardContent>
-            </Card>
-          </TabsContent> */}
           <TabsContent value="attendance" className="space-y-6 mt-6">
             <AttendanceTab employeeNo={basicInfo.employee_no} />
           </TabsContent>
@@ -1235,16 +1545,324 @@ export default function EmployeeDetailPage() {
           </TabsContent>
 
           <TabsContent value="leave" className="space-y-6 mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Leave History</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground">
-                  Leave information will be displayed here.
-                </p>
-              </CardContent>
-            </Card>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Leave History Table */}
+              <div className="lg:col-span-2">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Leave History</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {/* Filter */}
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-muted-foreground">
+                        Filter by status:
+                      </span>
+                      <Select
+                        value={leaveStatusFilter}
+                        onValueChange={setLeaveStatusFilter}
+                      >
+                        <SelectTrigger className="w-[180px]">
+                          <SelectValue placeholder="All Status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Status</SelectItem>
+                          <SelectItem value="approved">Approved</SelectItem>
+                          <SelectItem value="pending">Pending</SelectItem>
+                          <SelectItem value="rejected">Rejected</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {/* Table */}
+                    <div className="border rounded-lg overflow-hidden">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Status</TableHead>
+                            <TableHead>Leave Type</TableHead>
+                            <TableHead>Start Date</TableHead>
+                            <TableHead>End Date</TableHead>
+                            <TableHead>Submitted</TableHead>
+                            <TableHead>Actions</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {paginatedLeaveHistory.length > 0 ? (
+                            paginatedLeaveHistory.map((leave) => (
+                              <TableRow key={leave.id}>
+                                <TableCell className="font-medium">
+                                  {leave.leaveType}
+                                </TableCell>
+                                <TableCell>
+                                  {formatDate(leave.startDate)}
+                                </TableCell>
+                                <TableCell>
+                                  {formatDate(leave.endDate)}
+                                </TableCell>
+                                <TableCell>
+                                  <Badge
+                                    className={getStatusBadgeColor(
+                                      leave.status
+                                    )}
+                                  >
+                                    {leave.status}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>
+                                  {formatDate(leave.submitted)}
+                                </TableCell>
+                                <TableCell>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                                    onClick={() =>
+                                      handleViewLeaveDetails(leave)
+                                    }
+                                  >
+                                    <Eye className="h-4 w-4 mr-1" />
+                                    More
+                                  </Button>
+                                </TableCell>
+                              </TableRow>
+                            ))
+                          ) : (
+                            <TableRow>
+                              <TableCell
+                                colSpan={10}
+                                className="text-center text-muted-foreground py-8"
+                              >
+                                No leave history found
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
+
+                    {/* Pagination Controls */}
+                    <div className="flex items-center justify-between pt-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-muted-foreground">
+                          Rows per page:
+                        </span>
+                        <Select
+                          value={leaveRowsPerPage.toString()}
+                          onValueChange={(value) => {
+                            setLeaveRowsPerPage(Number(value));
+                            setLeaveCurrentPage(1);
+                          }}
+                        >
+                          <SelectTrigger className="w-[100px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="10">10</SelectItem>
+                            <SelectItem value="30">30</SelectItem>
+                            <SelectItem value="50">50</SelectItem>
+                            <SelectItem value="100">100</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="flex items-center gap-4">
+                        <p className="text-sm text-muted-foreground">
+                          Showing {startLeaveIndex + 1} to{' '}
+                          {Math.min(endLeaveIndex, filteredLeaveHistory.length)}{' '}
+                          of {filteredLeaveHistory.length} results
+                        </p>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              setLeaveCurrentPage((prev) =>
+                                Math.max(1, prev - 1)
+                              )
+                            }
+                            disabled={leaveCurrentPage === 1}
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                            Previous
+                          </Button>
+                          {Array.from(
+                            { length: Math.min(totalLeavePages, 5) },
+                            (_, i) => {
+                              let pageNum;
+                              if (totalLeavePages <= 5) {
+                                pageNum = i + 1;
+                              } else if (leaveCurrentPage <= 3) {
+                                pageNum = i + 1;
+                              } else if (
+                                leaveCurrentPage >=
+                                totalLeavePages - 2
+                              ) {
+                                pageNum = totalLeavePages - 4 + i;
+                              } else {
+                                pageNum = leaveCurrentPage - 2 + i;
+                              }
+                              return (
+                                <Button
+                                  key={pageNum}
+                                  variant={
+                                    pageNum === leaveCurrentPage
+                                      ? 'default'
+                                      : 'outline'
+                                  }
+                                  size="sm"
+                                  onClick={() => setLeaveCurrentPage(pageNum)}
+                                  className={
+                                    pageNum === leaveCurrentPage
+                                      ? 'bg-black text-white hover:bg-black/90 min-w-[36px]'
+                                      : 'min-w-[36px]'
+                                  }
+                                >
+                                  {pageNum}
+                                </Button>
+                              );
+                            }
+                          )}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              setLeaveCurrentPage((prev) =>
+                                Math.min(totalLeavePages, prev + 1)
+                              )
+                            }
+                            disabled={leaveCurrentPage === totalLeavePages}
+                          >
+                            Next
+                            <ChevronRight className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <div className="lg:col-span-1">
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+                    <CardTitle>Leave Entitlement</CardTitle>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={() =>
+                        router.push(
+                          `${urlPrefix}/employee/${params.id}/edit/leave-entitlements`
+                        )
+                      }
+                    >
+                      <Edit className="h-4 w-4 text-blue-600" />
+                    </Button>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {completeProfile.leaveEntitlements &&
+                    completeProfile.leaveEntitlements.length > 0 ? (
+                      <>
+                        {Object.entries(
+                          completeProfile.leaveEntitlements[0].entitlements
+                        ).map(([code, entitlement]) => {
+                          // Calculate used days from leave history for this leave type
+                          const usedDays = mockLeaveHistory
+                            .filter(
+                              (leave) =>
+                                leave.leaveType ===
+                                  entitlement.leave_type_name &&
+                                leave.status === 'Approved'
+                            )
+                            .reduce((sum, leave) => sum + leave.days, 0);
+
+                          const remainingDays =
+                            entitlement.entitled_days - usedDays;
+
+                          return (
+                            <Card key={code}>
+                              <CardContent className="pt-6 space-y-3">
+                                <div className="flex items-start justify-between">
+                                  <h4 className="font-semibold">
+                                    {entitlement.leave_type_name}
+                                  </h4>
+                                  {entitlement.is_paid && (
+                                    <Badge
+                                      variant="secondary"
+                                      className="text-xs"
+                                    >
+                                      Paid
+                                    </Badge>
+                                  )}
+                                </div>
+                                <div className="space-y-2 text-sm">
+                                  <div className="flex justify-between items-center">
+                                    <span className="text-muted-foreground">
+                                      Total Entitlement:
+                                    </span>
+                                    <span className="font-semibold">
+                                      {entitlement.entitled_days} days
+                                    </span>
+                                  </div>
+                                  <div className="flex justify-between items-center">
+                                    <span className="text-muted-foreground">
+                                      Used:
+                                    </span>
+                                    <span className="font-semibold">
+                                      {usedDays} days
+                                    </span>
+                                  </div>
+                                  <div className="flex justify-between items-center">
+                                    <span className="text-muted-foreground">
+                                      Remaining:
+                                    </span>
+                                    <span
+                                      className={`font-semibold ${
+                                        remainingDays < 0
+                                          ? 'text-red-600'
+                                          : remainingDays <= 5
+                                          ? 'text-blue-600'
+                                          : 'text-green-600'
+                                      }`}
+                                    >
+                                      {remainingDays} days
+                                    </span>
+                                  </div>
+                                </div>
+                                {/* Progress bar */}
+                                <div className="w-full bg-gray-200 rounded-full h-2.5 overflow-hidden">
+                                  <div
+                                    className={`h-full rounded-full transition-all ${
+                                      remainingDays < 0
+                                        ? 'bg-red-600'
+                                        : remainingDays <= 5
+                                        ? 'bg-blue-600'
+                                        : 'bg-green-600'
+                                    }`}
+                                    style={{
+                                      width: `${Math.min(
+                                        (usedDays / entitlement.entitled_days) *
+                                          100,
+                                        100
+                                      )}%`,
+                                    }}
+                                  />
+                                </div>
+                              </CardContent>
+                            </Card>
+                          );
+                        })}
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground text-sm">
+                        No leave entitlement data available
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
           </TabsContent>
 
           <TabsContent value="medical" className="space-y-6 mt-6">
@@ -1406,6 +2024,76 @@ export default function EmployeeDetailPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog
+        open={leaveDetailsDialogOpen}
+        onOpenChange={setLeaveDetailsDialogOpen}
+      >
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Leave Application Details</DialogTitle>
+            <DialogDescription>
+              Complete information about this leave application
+            </DialogDescription>
+          </DialogHeader>
+          {selectedLeave && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-sm text-muted-foreground">Status</p>
+                  <Badge className={getStatusBadgeColor(selectedLeave.status)}>
+                    {selectedLeave.status}
+                  </Badge>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Leave Type</p>
+                  <p className="font-medium">{selectedLeave.leaveType}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Start Date</p>
+                  <p className="font-medium">
+                    {formatDate(selectedLeave.startDate)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">End Date</p>
+                  <p className="font-medium">
+                    {formatDate(selectedLeave.endDate)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">
+                    Number of Days
+                  </p>
+                  <p className="font-medium">{selectedLeave.days}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">
+                    Submitted Date
+                  </p>
+                  <p className="font-medium">
+                    {formatDate(selectedLeave.submitted)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Approver</p>
+                  <p className="font-medium">{selectedLeave.approver}</p>
+                </div>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground mb-2">Reason</p>
+                <p className="font-medium">{selectedLeave.reason}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground mb-2">Details</p>
+                <p className="text-sm">
+                  {selectedLeave.details || 'No additional details available'}
+                </p>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

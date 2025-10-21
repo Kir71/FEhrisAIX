@@ -21,14 +21,7 @@ import {
   CommandInput,
   CommandList,
 } from '@/components/ui/command';
-import {
-  Check,
-  ChevronsUpDown,
-  Save,
-  ArrowLeft,
-  Plus,
-  Trash2,
-} from 'lucide-react'; // Added Plus and Trash2
+import { Check, ChevronsUpDown, Save, ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useRefStore } from '@/lib/stores/ref';
@@ -39,14 +32,8 @@ import { useDepartmentStore } from '@/lib/stores/hr/department';
 import { useDivisionStore } from '@/lib/stores/hr/division';
 import { useBranchStore } from '@/lib/stores/hr/branch';
 import { PhoneInput } from '@/components/custom/phone-input';
-import { useEmployeeStore } from '@/lib/stores/employee/employee-store'; // Added managers from employee store
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'; // Added Select components
+import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
+import { useLeaveTypeStore } from '@/lib/stores/hr/leave-types';
 
 export default function AddEmployeePage() {
   const router = useRouter();
@@ -88,7 +75,7 @@ export default function AddEmployeePage() {
     getFnJobTitles: fetchJobTitles,
     getFnQualifications: fetchQualifications,
     getFnCities,
-    getFnStates, // Added getFnStates
+    getFnStates,
   } = useRefStore();
 
   const {
@@ -118,6 +105,16 @@ export default function AddEmployeePage() {
     getManagersList,
     loading: managersLoading,
   } = useEmployeeStore();
+
+  const {
+    leaveTypes,
+    getAllLeaveTypes,
+    loading: leaveTypesLoading,
+  } = useLeaveTypeStore();
+
+  const [leaveEntitlements, setLeaveEntitlements] = useState<
+    Record<number, string>
+  >({});
 
   const [activeTab, setActiveTab] = useState('basic');
 
@@ -232,10 +229,10 @@ export default function AddEmployeePage() {
     getAllDepartments();
     getAllDivisions();
     getAllBranches();
+    getAllLeaveTypes();
   }, []);
 
   useEffect(() => {
-    // When company changes, reset dependent employment fields and fetch managers
     if (currentEmployee.company) {
       const selectedCompany = companies.find(
         (c) => c.name === currentEmployee.company
@@ -309,12 +306,10 @@ export default function AddEmployeePage() {
   };
 
   const getFilteredDepartments = () => {
-    // Removed dependency on branch and updated to directly use departments
     return departments;
   };
 
   const getFilteredDivisions = () => {
-    // Removed dependency on branch and updated to directly use divisions
     return divisions;
   };
 
@@ -344,12 +339,10 @@ export default function AddEmployeePage() {
   };
 
   const handleSave = async () => {
-    // Collect all form data from store
     const formData = currentEmployee;
 
     const missingFields: string[] = [];
 
-    // Basic required fields
     if (!formData.first_name?.trim()) missingFields.push('First Name');
     if (!formData.last_name?.trim()) missingFields.push('Last Name');
     if (!formData.employeeId?.trim()) missingFields.push('Employee ID');
@@ -364,11 +357,9 @@ export default function AddEmployeePage() {
     if (!formData.race?.trim()) missingFields.push('Race');
     if (!formData.qualification?.trim()) missingFields.push('Qualification');
 
-    // Employment required fields
     if (!formData.company?.trim()) missingFields.push('Company');
     if (!formData.joined_date?.trim()) missingFields.push('Join Date');
 
-    // Check if there are missing required fields
     if (missingFields.length > 0) {
       toast.error('Missing Required Information', {
         description: `Please fill in the following fields: ${missingFields.join(
@@ -378,7 +369,6 @@ export default function AddEmployeePage() {
       return;
     }
 
-    // Additional data validation
     if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
       toast.error('Invalid Email', {
         description: 'Please enter a valid email address.',
@@ -386,7 +376,6 @@ export default function AddEmployeePage() {
       return;
     }
 
-    // Validate proper selections from dropdowns
     if (formData.gender && !genders.find((g) => g.code === formData.gender)) {
       toast.error('Invalid Selection', {
         description: 'Please select a valid gender from the dropdown.',
@@ -441,10 +430,32 @@ export default function AddEmployeePage() {
       return;
     }
 
-    console.log(' Form data being sent to saveEmployee:', formData);
+    const currentYear = new Date().getFullYear();
+    const entitlementsObject: Record<string, number> = {};
+
+    Object.entries(leaveEntitlements).forEach(([leaveTypeId, days]) => {
+      const leaveType = leaveTypes.find(
+        (lt) => lt.id === Number.parseInt(leaveTypeId)
+      );
+      if (leaveType && days && Number.parseFloat(days) > 0) {
+        entitlementsObject[leaveType.code] = Number.parseFloat(days);
+      }
+    });
+
+    const leaveEntitlementData = {
+      year: currentYear,
+      entitlements: entitlementsObject,
+    };
+
+    const dataToSave = {
+      ...formData,
+      leaveEntitlement: leaveEntitlementData,
+    };
+
+    console.log('Form data being sent to saveEmployee:', dataToSave);
 
     try {
-      const response = await saveEmployee(formData);
+      const response = await saveEmployee(dataToSave);
       if (response.ok) {
         toast.success('Success', {
           description: 'Employee has been added successfully.',
@@ -457,9 +468,8 @@ export default function AddEmployeePage() {
           description: 'Failed to save employee. Please try again.',
         });
       }
-      //router.push('/');
     } catch (error) {
-      console.log(' Error in handleSave:', error);
+      console.log('Error in handleSave:', error);
       toast.error('Error', {
         description: 'Failed to save employee. Please try again.',
       });
@@ -490,11 +500,6 @@ export default function AddEmployeePage() {
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="inline-flex">
             <TabsTrigger value="basic">Basic Info</TabsTrigger>
-            {/* <TabsTrigger value="address">Address Info</TabsTrigger>
-            <TabsTrigger value="emergency">Emergency Contact</TabsTrigger>
-            <TabsTrigger value="education">Education</TabsTrigger>
-            <TabsTrigger value="career">Career</TabsTrigger>
-            <TabsTrigger value="family">Family</TabsTrigger> */}
           </TabsList>
 
           <TabsContent value="basic" className="space-y-6 mt-6">
@@ -919,722 +924,63 @@ export default function AddEmployeePage() {
                 </div>
               </CardContent>
             </Card>
-          </TabsContent>
 
-          <TabsContent value="address" className="space-y-6 mt-6">
-            <Card className="bg-white">
+            <Card className="bg-gradient-to-r from-amber-50 to-orange-50 border-amber-200">
               <CardHeader>
-                <CardTitle>Address Information</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="space-y-2">
-                  <Label htmlFor="address">Residential Address</Label>
-                  <Input
-                    id="address"
-                    className="w-full h-8 text-sm px-3"
-                    value={currentEmployee.address || ''}
-                    onChange={(e) =>
-                      updateCurrentEmployee({
-                        address: e.target.value,
-                      })
-                    }
-                    placeholder="Enter residential address"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <div className="space-y-2">
-                    <Label>Country</Label>
-                    <ComboBox
-                      items={countries}
-                      value={currentEmployee.country || ''}
-                      onValueChange={(value) => {
-                        updateCurrentEmployee({
-                          country: value,
-                          state: '',
-                          city: '',
-                        });
-                      }}
-                      placeholder="Select country"
-                      displayKey="name"
-                      valueKey="name"
-                      popoverKey="country"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>State/Province</Label>
-                    <ComboBox
-                      items={getFilteredStates()}
-                      value={currentEmployee.state || ''}
-                      onValueChange={(value) => {
-                        updateCurrentEmployee({ state: value, city: '' });
-                      }}
-                      placeholder={
-                        currentEmployee.country
-                          ? 'Select state'
-                          : 'Select country first'
-                      }
-                      displayKey="name"
-                      valueKey="name"
-                      popoverKey="state"
-                      disabled={!currentEmployee.country}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>City</Label>
-                    <ComboBox
-                      items={getFilteredCities()}
-                      value={currentEmployee.city || ''}
-                      onValueChange={(value) =>
-                        updateCurrentEmployee({ city: value })
-                      }
-                      placeholder={
-                        currentEmployee.state
-                          ? 'Select city'
-                          : 'Select state first'
-                      }
-                      displayKey="name"
-                      valueKey="name"
-                      popoverKey="city"
-                      disabled={!currentEmployee.state}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="postcode">Postcode</Label>
-                    <Input
-                      id="postcode"
-                      className="w-full h-8 text-sm px-3"
-                      value={currentEmployee.postcode || ''}
-                      onChange={(e) =>
-                        updateCurrentEmployee({ postcode: e.target.value })
-                      }
-                      placeholder="Enter postcode"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>Nationality</Label>
-                    <ComboBox
-                      items={countries}
-                      value={currentEmployee.nationality || ''}
-                      onValueChange={(value) =>
-                        updateCurrentEmployee({ nationality: value })
-                      }
-                      placeholder="Select nationality"
-                      displayKey="name"
-                      valueKey="name"
-                      popoverKey="nationality"
-                    />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="emergency" className="space-y-6 mt-6">
-            <Card className="bg-white">
-              <CardHeader>
-                <CardTitle>Emergency Contact</CardTitle>
-              </CardHeader>
-              <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="emergencyContactName">Contact Name</Label>
-                  <Input
-                    id="emergencyContactName"
-                    className="w-full h-8 text-sm px-3"
-                    value={currentEmployee.emergencyContactName || ''}
-                    onChange={(e) =>
-                      updateCurrentEmployee({
-                        emergencyContactName: e.target.value,
-                      })
-                    }
-                    placeholder="Enter contact name"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="emergencyContactRelationship">
-                    Relationship
-                  </Label>
-                  <Input
-                    id="emergencyContactRelationship"
-                    className="w-full h-8 text-sm px-3"
-                    value={currentEmployee.emergencyContactRelationship || ''}
-                    onChange={(e) =>
-                      updateCurrentEmployee({
-                        emergencyContactRelationship: e.target.value,
-                      })
-                    }
-                    placeholder="Enter relationship"
-                  />
-                </div>
-
-                <div className="space-y-2 md:col-span-2">
-                  <Label htmlFor="emergencyContactPhone">Phone Number</Label>
-                  <PhoneInput
-                    international
-                    defaultCountry="MY"
-                    placeholder="Enter emergency contact phone number"
-                    className="w-full h-8 text-sm"
-                    value={currentEmployee.emergencyContactPhone || ''}
-                    onChange={(val) =>
-                      updateCurrentEmployee({
-                        emergencyContactPhone: val || '',
-                      })
-                    }
-                  />
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="education" className="space-y-6 mt-6">
-            <Card className="bg-white">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>Education History</CardTitle>
-                <Button
-                  onClick={() =>
-                    addEducation({
-                      degree: '',
-                      institution: '',
-                      field: '',
-                      gpa: '',
-                      startYear: '',
-                      endYear: '',
-                    })
-                  }
-                  size="sm"
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Education
-                </Button>
+                <CardTitle className="text-amber-900 flex items-center gap-2">
+                  <div className="w-2 h-2 bg-amber-600 rounded-full"></div>
+                  Leave Entitlement
+                </CardTitle>
+                <p className="text-sm text-amber-700">
+                  Configure leave entitlements for this employee. Enter the
+                  number of days for each leave type.
+                </p>
               </CardHeader>
               <CardContent className="space-y-4">
-                {currentEmployee.education?.map((edu) => (
-                  <div
-                    key={edu.id}
-                    className="border rounded-lg p-4 space-y-4 bg-white"
-                  >
-                    <div className="flex justify-between items-start">
-                      <h4 className="font-medium">Education Entry</h4>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => removeEducation(edu.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label>Degree</Label>
-                        <Input
-                          value={edu.degree}
-                          onChange={(e) =>
-                            updateCurrentEmployee({
-                              education: currentEmployee.education?.map(
-                                (entry) =>
-                                  entry.id === edu.id
-                                    ? { ...entry, degree: e.target.value }
-                                    : entry
-                              ),
-                            })
-                          }
-                          placeholder="e.g., Bachelor Degree"
-                          className="h-8 text-sm px-3"
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label>Institution</Label>
-                        <Input
-                          value={edu.institution}
-                          onChange={(e) =>
-                            updateCurrentEmployee({
-                              education: currentEmployee.education?.map(
-                                (entry) =>
-                                  entry.id === edu.id
-                                    ? { ...entry, institution: e.target.value }
-                                    : entry
-                              ),
-                            })
-                          }
-                          placeholder="e.g., University of Malaysia"
-                          className="h-8 text-sm px-3"
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label>Field of Study</Label>
-                        <Input
-                          value={edu.field}
-                          onChange={(e) =>
-                            updateCurrentEmployee({
-                              education: currentEmployee.education?.map(
-                                (entry) =>
-                                  entry.id === edu.id
-                                    ? { ...entry, field: e.target.value }
-                                    : entry
-                              ),
-                            })
-                          }
-                          placeholder="e.g., Computer Science"
-                          className="h-8 text-sm px-3"
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label>GPA</Label>
-                        <Input
-                          value={edu.gpa}
-                          onChange={(e) =>
-                            updateCurrentEmployee({
-                              education: currentEmployee.education?.map(
-                                (entry) =>
-                                  entry.id === edu.id
-                                    ? { ...entry, gpa: e.target.value }
-                                    : entry
-                              ),
-                            })
-                          }
-                          placeholder="e.g., 3.5"
-                          className="h-8 text-sm px-3"
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label>Start Year</Label>
-                        <Input
-                          value={edu.startYear}
-                          onChange={(e) =>
-                            updateCurrentEmployee({
-                              education: currentEmployee.education?.map(
-                                (entry) =>
-                                  entry.id === edu.id
-                                    ? { ...entry, startYear: e.target.value }
-                                    : entry
-                              ),
-                            })
-                          }
-                          placeholder="e.g., 2017"
-                          className="h-8 text-sm px-3"
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label>End Year</Label>
-                        <Input
-                          value={edu.endYear}
-                          onChange={(e) =>
-                            updateCurrentEmployee({
-                              education: currentEmployee.education?.map(
-                                (entry) =>
-                                  entry.id === edu.id
-                                    ? { ...entry, endYear: e.target.value }
-                                    : entry
-                              ),
-                            })
-                          }
-                          placeholder="e.g., 2021"
-                          className="h-8 text-sm px-3"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-
-                {(!currentEmployee.education ||
-                  currentEmployee.education.length === 0) && (
+                {leaveTypesLoading ? (
                   <div className="text-center py-8 text-muted-foreground">
-                    No education entries added yet. Click "Add Education" to get
-                    started.
+                    Loading leave types...
                   </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="career" className="space-y-6 mt-6">
-            <Card className="bg-white">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>Career History</CardTitle>
-                <Button
-                  onClick={() =>
-                    addCareer({
-                      position: '',
-                      company: '',
-                      employmentType: 'Full Time',
-                      workType: 'Onsite',
-                      startDate: '',
-                      endDate: '',
-                      isCurrent: false,
-                    })
-                  }
-                  size="sm"
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Career
-                </Button>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {currentEmployee.careerHistory?.map((career) => (
-                  <div
-                    key={career.id}
-                    className="border rounded-lg p-4 space-y-4 bg-white"
-                  >
-                    <div className="flex justify-between items-start">
-                      <h4 className="font-medium">Career Entry</h4>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => removeCareer(career.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label>Position</Label>
-                        <ComboBox
-                          items={jobTitles}
-                          value={career.position}
-                          onValueChange={(value) =>
-                            updateCurrentEmployee({
-                              careerHistory: currentEmployee.careerHistory?.map(
-                                (c) =>
-                                  c.id === career.id
-                                    ? { ...c, position: value }
-                                    : c
-                              ),
-                            })
-                          }
-                          placeholder="Select position"
-                          displayKey="description"
-                          valueKey="description"
-                          popoverKey={`position-${career.id}`}
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label>Company</Label>
-                        <Input
-                          value={career.company}
-                          onChange={(e) =>
-                            updateCurrentEmployee({
-                              careerHistory: currentEmployee.careerHistory?.map(
-                                (c) =>
-                                  c.id === career.id
-                                    ? { ...c, company: e.target.value }
-                                    : c
-                              ),
-                            })
-                          }
-                          placeholder="e.g., Tech Corp"
-                          className="h-8 text-sm px-3"
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label>Employment Type</Label>
-                        <ComboBox
-                          items={employmentTypes}
-                          value={career.employmentType}
-                          onValueChange={(value) =>
-                            updateCurrentEmployee({
-                              careerHistory: currentEmployee.careerHistory?.map(
-                                (c) =>
-                                  c.id === career.id
-                                    ? { ...c, employmentType: value as any }
-                                    : c
-                              ),
-                            })
-                          }
-                          placeholder="Select employment type"
-                          displayKey="description"
-                          valueKey="code"
-                          popoverKey={`employmentType-${career.id}`}
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label>Work Type</Label>
-                        <Select
-                          value={career.workType}
-                          onValueChange={(value) =>
-                            updateCurrentEmployee({
-                              careerHistory: currentEmployee.careerHistory?.map(
-                                (c) =>
-                                  c.id === career.id
-                                    ? { ...c, workType: value as any }
-                                    : c
-                              ),
-                            })
-                          }
+                ) : leaveTypes.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No leave types available. Please configure leave types
+                    first.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {leaveTypes
+                      .filter((lt) => lt.is_active)
+                      .map((leaveType) => (
+                        <div
+                          key={leaveType.id}
+                          className="flex items-center gap-4 p-3 bg-white rounded-lg border border-amber-200"
                         >
-                          <SelectTrigger className="w-full h-8 text-sm px-3">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="Onsite" className="text-sm">
-                              Onsite
-                            </SelectItem>
-                            <SelectItem value="Remote" className="text-sm">
-                              Remote
-                            </SelectItem>
-                            <SelectItem value="Hybrid" className="text-sm">
-                              Hybrid
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label>Start Date</Label>
-                        <Input
-                          type="date"
-                          value={career.startDate}
-                          onChange={(e) =>
-                            updateCurrentEmployee({
-                              careerHistory: currentEmployee.careerHistory?.map(
-                                (c) =>
-                                  c.id === career.id
-                                    ? { ...c, startDate: e.target.value }
-                                    : c
-                              ),
-                            })
-                          }
-                          className="h-8 text-sm px-3"
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label>End Date</Label>
-                        <Input
-                          type="date"
-                          value={career.endDate}
-                          onChange={(e) =>
-                            updateCurrentEmployee({
-                              careerHistory: currentEmployee.careerHistory?.map(
-                                (c) =>
-                                  c.id === career.id
-                                    ? { ...c, endDate: e.target.value }
-                                    : c
-                              ),
-                            })
-                          }
-                          disabled={career.isCurrent}
-                          className="h-8 text-sm px-3"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex items-center space-x-2">
-                      <input
-                        type="checkbox"
-                        id={`current-${career.id}`}
-                        checked={career.isCurrent}
-                        onChange={(e) =>
-                          updateCurrentEmployee({
-                            careerHistory: currentEmployee.careerHistory?.map(
-                              (c) =>
-                                c.id === career.id
-                                  ? {
-                                      ...c,
-                                      isCurrent: e.target.checked,
-                                      endDate: e.target.checked
-                                        ? ''
-                                        : c.endDate,
-                                    }
-                                  : c
-                            ),
-                          })
-                        }
-                      />
-                      <Label htmlFor={`current-${career.id}`}>
-                        Current Position
-                      </Label>
-                    </div>
-                  </div>
-                ))}
-
-                {(!currentEmployee.careerHistory ||
-                  currentEmployee.careerHistory.length === 0) && (
-                  <div className="text-center py-8 text-muted-foreground">
-                    No career entries added yet. Click "Add Career" to get
-                    started.
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="family" className="space-y-6 mt-6">
-            <Card className="bg-white">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>Family Members</CardTitle>
-                <Button
-                  onClick={() => {
-                    const newMember = {
-                      type: 'Father' as const,
-                      name: '',
-                      relationship: '',
-                      phoneNumber: '',
-                      occupation: '',
-                      address: '',
-                    };
-                    addFamilyMember(newMember);
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add Family Member
-                </Button>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {currentEmployee.family?.map((member) => (
-                  <div
-                    key={member.id}
-                    className="flex items-start space-x-4 p-4 border rounded-lg bg-white"
-                  >
-                    <div className="flex-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      <div className="space-y-2">
-                        <Label>Relationship</Label>
-                        <Select
-                          value={member.type}
-                          onValueChange={(value) =>
-                            updateCurrentEmployee({
-                              family: currentEmployee.family?.map((f) =>
-                                f.id === member.id
-                                  ? { ...f, type: value as any }
-                                  : f
-                              ),
-                            })
-                          }
-                        >
-                          <SelectTrigger className="w-full h-8 text-sm px-3">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="Father" className="text-sm">
-                              Father
-                            </SelectItem>
-                            <SelectItem value="Mother" className="text-sm">
-                              Mother
-                            </SelectItem>
-                            <SelectItem value="Siblings" className="text-sm">
-                              Siblings
-                            </SelectItem>
-                            <SelectItem value="Husband" className="text-sm">
-                              Husband
-                            </SelectItem>
-                            <SelectItem value="Wife" className="text-sm">
-                              Wife
-                            </SelectItem>
-                            <SelectItem value="Children" className="text-sm">
-                              Children
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label>Full Name</Label>
-                        <Input
-                          value={member.name}
-                          onChange={(e) =>
-                            updateCurrentEmployee({
-                              family: currentEmployee.family?.map((f) =>
-                                f.id === member.id
-                                  ? { ...f, name: e.target.value }
-                                  : f
-                              ),
-                            })
-                          }
-                          placeholder="Enter full name"
-                          className="h-8 text-sm px-3"
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label>Phone Number</Label>
-                        <PhoneInput
-                          international
-                          defaultCountry="MY"
-                          placeholder="Enter phone number"
-                          className="w-full h-8 text-sm"
-                          value={member.phoneNumber || ''}
-                          onChange={(val) =>
-                            updateCurrentEmployee({
-                              family: currentEmployee.family?.map((f) =>
-                                f.id === member.id
-                                  ? { ...f, phoneNumber: val || '' }
-                                  : f
-                              ),
-                            })
-                          }
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label>Occupation</Label>
-                        <Input
-                          value={member.occupation || ''}
-                          onChange={(e) =>
-                            updateCurrentEmployee({
-                              family: currentEmployee.family?.map((f) =>
-                                f.id === member.id
-                                  ? { ...f, occupation: e.target.value }
-                                  : f
-                              ),
-                            })
-                          }
-                          placeholder="Enter occupation"
-                          className="h-8 text-sm px-3"
-                        />
-                      </div>
-
-                      <div className="space-y-2 md:col-span-2">
-                        <Label>Address</Label>
-                        <Input
-                          value={member.address || ''}
-                          onChange={(e) =>
-                            updateCurrentEmployee({
-                              family: currentEmployee.family?.map((f) =>
-                                f.id === member.id
-                                  ? { ...f, address: e.target.value }
-                                  : f
-                              ),
-                            })
-                          }
-                          placeholder="Enter address"
-                          className="h-8 text-sm px-3"
-                        />
-                      </div>
-                    </div>
-
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => removeFamilyMember(member.id)}
-                      className="mt-2"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ))}
-
-                {(!currentEmployee.family ||
-                  currentEmployee.family.length === 0) && (
-                  <div className="text-center py-8 text-muted-foreground">
-                    No family members added yet. Click "Add Family Member" to
-                    get started.
+                          <div className="flex-1">
+                            <Label className="text-sm font-medium text-gray-900">
+                              {leaveType.description}
+                            </Label>
+                            <p className="text-xs text-gray-500 mt-0.5">
+                              {leaveType.is_paid ? 'Paid' : 'Unpaid'} • Code:{' '}
+                              {leaveType.code}
+                            </p>
+                          </div>
+                          <div className="w-24">
+                            <Input
+                              type="number"
+                              min="0"
+                              placeholder="Days"
+                              className="h-8 text-sm px-3"
+                              value={leaveEntitlements[leaveType.id] || ''}
+                              onChange={(e) =>
+                                setLeaveEntitlements((prev) => ({
+                                  ...prev,
+                                  [leaveType.id]: e.target.value,
+                                }))
+                              }
+                            />
+                          </div>
+                        </div>
+                      ))}
                   </div>
                 )}
               </CardContent>

@@ -114,10 +114,10 @@ export interface EmploymentInfo {
   branch_id: number | null;
   region_id: number | null;
   joined_date: string | null;
-  probation_end_date: string | null,
-  confirmed_date: string | null,
-  resigned_date: string | null,
-  retired_date: string | null,
+  probation_end_date: string | null;
+  confirmed_date: string | null;
+  resigned_date: string | null;
+  retired_date: string | null;
   current_reporting_to: number | null;
   epf_no: string | null;
   socso_no: string | null;
@@ -168,6 +168,37 @@ export interface SystemAccess {
   role_description: string;
 }
 
+export interface LeaveEntitlementDetail {
+  leave_type_id: number;
+  leave_type_name: string;
+  is_paid: boolean;
+  max_consecutive_days: number;
+  requires_medical_cert: boolean;
+  entitled_days: number;
+}
+
+export interface LeaveEntitlementItem {
+  id: number;
+  leave_type_id: number;
+  leave_type_code: string;
+  leave_type_name: string;
+  is_paid: boolean;
+  max_consecutive_days: number;
+  requires_medical_cert: boolean;
+  entitled_days: number;
+  created_at: string;
+  updated_at: string;
+  created_by: number;
+  updated_by: number;
+}
+
+export interface LeaveEntitlement {
+  year: number;
+  entitlements: Record<string, LeaveEntitlementDetail>; // leave type code -> detailed object
+  entitlements_array: LeaveEntitlementItem[];
+  total_entitled_days: number;
+}
+
 export interface CompleteEmployeeProfile {
   basicInfo: BasicInfo;
   personalInfo: PersonalInfo | null;
@@ -179,6 +210,7 @@ export interface CompleteEmployeeProfile {
   educationHistory: EducationHistory[];
   familyMembers: FamilyMember[];
   workModelAssignments: WorkModelAssignment[];
+  leaveEntitlements: LeaveEntitlement[]; // Changed to array
 }
 
 export interface CreateEmployeePayload {

@@ -198,7 +198,6 @@ export default function EditCareerHistoryPage() {
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back
               </Button>
-              <h1 className="text-2xl font-semibold">Edit Career History</h1>
             </div>
           </div>
         </div>

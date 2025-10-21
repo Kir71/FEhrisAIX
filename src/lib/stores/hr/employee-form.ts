@@ -79,6 +79,11 @@ export interface EmployeeFormData {
   education: EducationEntry[];
   careerHistory: CareerEntry[];
   family: FamilyMember[];
+
+  leaveEntitlement?: {
+    year: number;
+    entitlements: Record<string, number>;
+  };
 }
 
 interface EmployeeFormState {
@@ -421,6 +426,10 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
         emergencyContacts,
         documents: [],
       };
+
+      if (employeeData.leaveEntitlement) {
+        payload.leaveEntitlement = employeeData.leaveEntitlement;
+      }
 
       console.log(' Payload being sent:', JSON.stringify(payload, null, 2));
 
