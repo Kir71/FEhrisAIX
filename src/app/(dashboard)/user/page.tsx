@@ -20,21 +20,10 @@ import {
   XCircle,
 } from 'lucide-react';
 import Image from 'next/image';
-import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 export default function HRISHomepage() {
   const router = useRouter();
-  const pathName = usePathname();
-  const [urlPath, setUrlPath] = useState('');
-  const [urlPrefix, setUrlPrefix] = useState('');
-
-  useEffect(() => {
-    const prefix = pathName.split('/')[1];
-    const path = pathName.replace(`/${prefix}`, '') || '/';
-    setUrlPath(path);
-    setUrlPrefix(prefix);
-  }, [pathName, urlPrefix]);
 
   const leaveRequests = [
     {
@@ -63,6 +52,40 @@ export default function HRISHomepage() {
       days: 1,
       status: 'Rejected',
       submittedDate: '2024-12-19',
+    },
+  ];
+
+  const upcomingEvents = [
+    {
+      id: 1,
+      title: 'Sarah Johnson - Annual Leave',
+      date: '2025-10-14',
+      type: 'leave',
+    },
+    {
+      id: 3,
+      title: 'National Holiday',
+      date: '2025-10-20',
+      type: 'holiday',
+    },
+  ];
+
+  const staffOnLeave = [
+    {
+      id: 1,
+      name: 'Sarah Johnson',
+      position: 'Senior Developer',
+      leaveType: 'Annual Leave',
+      endDate: '2025-10-18',
+      status: 'On Leave',
+    },
+    {
+      id: 2,
+      name: 'Michael Chen',
+      position: 'Frontend Developer',
+      leaveType: 'Sick Leave',
+      endDate: '2025-10-16',
+      status: 'On Leave',
     },
   ];
 
@@ -128,7 +151,7 @@ export default function HRISHomepage() {
           <CardContent>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-4">
               <button
-                onClick={() => router.push(`${urlPrefix}/profile`)}
+                onClick={() => router.push('/user/profile')}
                 className="group flex flex-col items-center gap-2 rounded-xl border-2 border-chart-3/30 bg-gradient-to-br from-chart-3/10 to-chart-3/5 p-6 transition-all hover:scale-105 hover:border-chart-3/50 hover:shadow-lg"
               >
                 <div className="rounded-full bg-chart-3/20 p-3 transition-colors group-hover:bg-chart-3/30">
@@ -144,7 +167,7 @@ export default function HRISHomepage() {
                 </span>
               </button>
               <button
-                onClick={() => router.push(`${urlPrefix}/request-leave`)}
+                onClick={() => router.push('/user/leave')}
                 className="group flex flex-col items-center gap-2 rounded-xl border-2 border-chart-1/30 bg-gradient-to-br from-chart-1/10 to-chart-1/5 p-6 transition-all hover:scale-105 hover:border-chart-1/50 hover:shadow-lg"
               >
                 <div className="rounded-full bg-chart-1/20 p-3 transition-colors group-hover:bg-chart-1/30">
@@ -175,7 +198,7 @@ export default function HRISHomepage() {
               </button>
 
               <button
-                onClick={() => router.push(`${urlPrefix}/directory`)}
+                onClick={() => router.push('/user/directory')}
                 className="group flex flex-col items-center gap-2 rounded-xl border-2 border-chart-4/30 bg-gradient-to-br from-chart-4/10 to-chart-4/5 p-6 transition-all hover:scale-105 hover:border-chart-4/50 hover:shadow-lg"
               >
                 <div className="rounded-full bg-chart-4/20 p-3 transition-colors group-hover:bg-chart-4/30">
@@ -271,7 +294,7 @@ export default function HRISHomepage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => router.push(`${urlPrefix}/leave-status`)}
+                    onClick={() => router.push('/user/leave-status')}
                   >
                     View All
                   </Button>
@@ -306,6 +329,99 @@ export default function HRISHomepage() {
                           Submitted: {formatDate(request.submittedDate)}
                         </p>
                       </div>
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between text-base">
+                  <span className="flex items-center gap-2">
+                    <Calendar className="h-5 w-5" />
+                    Upcoming Events
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => router.push('/user/calendar')}
+                  >
+                    View Calendar
+                  </Button>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {upcomingEvents.map((event) => (
+                  <div
+                    key={event.id}
+                    className={`flex items-center justify-between rounded-lg border p-4`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <Calendar className="h-5 w-5" />
+                      <div>
+                        <p className="text-sm font-medium">{event.title}</p>
+                        <p className="text-xs opacity-80">
+                          {formatDate(event.date)}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="secondary" className="capitalize">
+                      {event.type}
+                    </Badge>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between text-base">
+                  <span className="flex items-center gap-2">
+                    <Users className="h-5 w-5" />
+                    Team Members On Leave
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => router.push('/user/staff-status')}
+                  >
+                    View All
+                  </Button>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {staffOnLeave.map((staff) => (
+                  <div
+                    key={staff.id}
+                    className="flex items-center justify-between rounded-lg border bg-muted/30 p-4"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Avatar className="h-10 w-10">
+                        <AvatarFallback className="bg-primary text-primary-foreground">
+                          {staff.name
+                            .split(' ')
+                            .map((n) => n[0])
+                            .join('')}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <p className="text-sm font-medium">{staff.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {staff.position}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <Badge
+                        variant="secondary"
+                        className="mb-1 bg-red-100 text-red-800"
+                      >
+                        {staff.status}
+                      </Badge>
+                      <p className="text-xs text-muted-foreground">
+                        Until {formatDate(staff.endDate)}
+                      </p>
                     </div>
                   </div>
                 ))}

@@ -26,70 +26,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-
-const employeeData = {
-  basicInfo: {
-    id: 138,
-    employee_no: 'TEST02',
-    first_name: 'Bruce',
-    last_name: 'Lee',
-    email: 'test@test.com',
-    joined_date: '2025-10-01',
-    retired_date: '2046-10-01',
-    company_name: 'JB Jurunilai Bersekutu Sdn Bhd',
-    company_code: 'JBSB',
-    manager_name: 'Mohd Khairul A. Khalid',
-    manager_employee_no: 'MKK',
-  },
-  personalInfo: {
-    house_tel_no: '+60387654321',
-    mobile_no: '+60198765432',
-    personal_email: 'fi.doe.updated@gmail.com',
-    address: 'No. 456, Jalan Baru, Taman Seri Petaling',
-    postal: '43400',
-    city_name: 'Muar',
-    state_name: 'Johor',
-    country_name: 'Malaysia',
-    dob: '1990-10-08',
-    gender: 'Male',
-    nric_no: '333333333333',
-    race: 'Malay',
-    religion: 'Islam',
-    marital_status: 'Married',
-    no_of_children: 1,
-    spouse_name: 'Fida Doe',
-    spouse_contact_no: '+60123987654',
-    img_url:
-      'https://jurunilai-images.sgp1.digitaloceanspaces.com/employees/uat/employee-138-1760360653491.jpeg',
-  },
-  employmentInfo: {
-    employment_type: 'Contract',
-    job_title: 'Officer In Charge',
-    qualification: 'Higher Diploma',
-    qualification_level: 'Diploma',
-    department_name: 'Technical',
-    department_code: 'TEC',
-    division_name: 'Property Management',
-    division_code: 'PROP',
-    branch_name: 'Desa Pandan',
-    branch_code: 'DP',
-    state_name: 'Kuala Lumpur',
-    region_name: 'Central Region',
-  },
-  careerHistory: [
-    {
-      company_name: 'JB Jurunilai Bersekutu Sdn Bhd',
-      job_title: 'Officer In Charge',
-      employment_type: 'Contract',
-      department_name: 'Technical',
-      division_name: 'Property Management',
-      branch_name: 'Desa Pandan',
-      start_date: '2025-10-01',
-      end_date: null,
-      is_current: true,
-    },
-  ],
-};
+import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
+import useAuthStore from '@/lib/stores/global/user';
 
 // Helper Components
 function InfoRow({
@@ -132,7 +70,8 @@ function EmptyState({
   );
 }
 
-function formatDate(dateString: string): string {
+function formatDate(dateString: string | null | undefined): string {
+  if (!dateString) return 'N/A';
   const date = new Date(dateString);
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -145,7 +84,10 @@ export default function ProfilePage() {
   const pathName = usePathname();
   const [urlPath, setUrlPath] = useState('');
   const [urlPrefix, setUrlPrefix] = useState('');
-  const fullName = `${employeeData.basicInfo.first_name} ${employeeData.basicInfo.last_name}`;
+
+  const { completeProfile, loading, error, getEmployeeCompleteProfile } =
+    useEmployeeStore();
+  const { userDetails } = useAuthStore();
 
   const handleBack = () => {
     router.push(`/${urlPrefix}`);
@@ -157,6 +99,59 @@ export default function ProfilePage() {
     setUrlPath(path);
     setUrlPrefix(prefix);
   }, [pathName, urlPrefix]);
+
+  useEffect(() => {
+    if (userDetails?.employee_id) {
+      const employeeId = Number(userDetails.employee_id);
+      getEmployeeCompleteProfile(employeeId);
+    }
+  }, [userDetails, getEmployeeCompleteProfile]);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="text-center">
+          <div className="mb-4 h-12 w-12 animate-spin rounded-full border-4 border-primary border-t-transparent mx-auto" />
+          <p className="text-muted-foreground">Loading profile...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="text-center">
+          <p className="text-destructive mb-4">
+            Error loading profile: {error}
+          </p>
+          <Button onClick={() => router.push(`/${urlPrefix}`)}>Go Back</Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!completeProfile) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="text-center">
+          <p className="text-muted-foreground mb-4">
+            No profile data available
+          </p>
+          <Button onClick={() => router.push(`/${urlPrefix}`)}>Go Back</Button>
+        </div>
+      </div>
+    );
+  }
+
+  const {
+    basicInfo,
+    personalInfo,
+    employmentInfo,
+    careerHistory,
+    emergencyContacts,
+  } = completeProfile;
+  const fullName = `${basicInfo.first_name} ${basicInfo.last_name}`;
 
   return (
     <div className="min-h-screen bg-background">
@@ -184,35 +179,32 @@ export default function ProfilePage() {
                   <div className="relative mb-4">
                     <Avatar className="h-32 w-32 border-4 border-background shadow-lg">
                       <AvatarImage
-                        src={
-                          employeeData.personalInfo.img_url ||
-                          '/placeholder.svg'
-                        }
+                        src={personalInfo?.img_url || '/placeholder.svg'}
                         alt={fullName}
                       />
                       <AvatarFallback className="bg-primary text-3xl text-primary-foreground">
-                        {employeeData.basicInfo.first_name[0]}
-                        {employeeData.basicInfo.last_name[0]}
+                        {basicInfo.first_name[0]}
+                        {basicInfo.last_name[0]}
                       </AvatarFallback>
                     </Avatar>
                     <Badge className="absolute bottom-0 right-0 bg-blue-600 hover:bg-blue-700">
-                      {employeeData.basicInfo.employee_no}
+                      {basicInfo.employee_no}
                     </Badge>
                   </div>
 
                   {/* Name and Title */}
                   <h2 className="text-2xl font-bold">{fullName}</h2>
                   <p className="mt-1 text-muted-foreground">
-                    {employeeData.employmentInfo.job_title}
+                    {employmentInfo?.job_title || 'N/A'}
                   </p>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {employeeData.basicInfo.company_code}
+                    {basicInfo.company_code}
                   </p>
 
                   {/* Location */}
                   <div className="mt-3 flex items-center gap-1 text-sm text-muted-foreground">
                     <MapPin className="h-4 w-4" />
-                    <span>{employeeData.personalInfo.country_name}</span>
+                    <span>{personalInfo?.country_name || 'N/A'}</span>
                   </div>
 
                   <Separator className="my-6" />
@@ -228,7 +220,7 @@ export default function ProfilePage() {
                         <CheckCircle2 className="mt-0.5 h-5 w-5 text-green-600" />
                         <div className="flex-1 text-left">
                           <p className="font-medium">
-                            {employeeData.employmentInfo.employment_type}
+                            {employmentInfo?.employment_type || 'N/A'}
                           </p>
                           <p className="text-xs text-muted-foreground">
                             Current Employment
@@ -240,10 +232,10 @@ export default function ProfilePage() {
                         <Building2 className="mt-0.5 h-5 w-5 text-blue-600" />
                         <div className="flex-1 text-left">
                           <p className="font-medium">
-                            {employeeData.employmentInfo.department_name}
+                            {employmentInfo?.department_name || 'N/A'}
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            {employeeData.employmentInfo.division_name}
+                            {employmentInfo?.division_name || 'N/A'}
                           </p>
                         </div>
                       </div>
@@ -254,7 +246,7 @@ export default function ProfilePage() {
                         Joined Date
                       </p>
                       <p className="font-medium">
-                        {formatDate(employeeData.basicInfo.joined_date)}
+                        {formatDate(basicInfo.joined_date)}
                       </p>
                     </div>
                   </div>
@@ -303,27 +295,27 @@ export default function ProfilePage() {
                       <InfoRow
                         icon={<Phone />}
                         label="Mobile"
-                        value={employeeData.personalInfo.mobile_no}
+                        value={personalInfo?.mobile_no || 'N/A'}
                       />
                       <InfoRow
                         icon={<Mail />}
                         label="Personal Email"
-                        value={employeeData.personalInfo.personal_email}
+                        value={personalInfo?.personal_email || 'N/A'}
                       />
                       <InfoRow
                         icon={<Calendar />}
                         label="Date of Birth"
-                        value={formatDate(employeeData.personalInfo.dob)}
+                        value={formatDate(personalInfo?.dob)}
                       />
                       <InfoRow
                         icon={<User />}
                         label="Gender"
-                        value={employeeData.personalInfo.gender}
+                        value={personalInfo?.gender || 'N/A'}
                       />
                       <InfoRow
                         icon={<Heart />}
                         label="Marital Status"
-                        value={employeeData.personalInfo.marital_status}
+                        value={personalInfo?.marital_status || 'N/A'}
                       />
                     </CardContent>
                   </Card>
@@ -342,27 +334,27 @@ export default function ProfilePage() {
                       <InfoRow
                         icon={<Building2 />}
                         label="Division"
-                        value={employeeData.employmentInfo.division_name}
+                        value={employmentInfo?.division_name || 'N/A'}
                       />
                       <InfoRow
                         icon={<Briefcase />}
                         label="Employment Type"
-                        value={employeeData.employmentInfo.employment_type}
+                        value={employmentInfo?.employment_type || 'N/A'}
                       />
                       <InfoRow
                         icon={<GraduationCap />}
                         label="Qualification"
-                        value={employeeData.employmentInfo.qualification}
+                        value={employmentInfo?.qualification || 'N/A'}
                       />
                       <InfoRow
                         icon={<MapPin />}
                         label="Region"
-                        value={employeeData.employmentInfo.region_name}
+                        value={employmentInfo?.region_name || 'N/A'}
                       />
                       <InfoRow
                         icon={<Users />}
                         label="Reports To"
-                        value={employeeData.basicInfo.manager_name}
+                        value={basicInfo.manager_name || 'N/A'}
                       />
                     </CardContent>
                   </Card>
@@ -389,22 +381,22 @@ export default function ProfilePage() {
                           <InfoRow
                             icon={<Phone />}
                             label="Mobile Number"
-                            value={employeeData.personalInfo.mobile_no}
+                            value={personalInfo?.mobile_no || 'N/A'}
                           />
                           <InfoRow
                             icon={<Phone />}
                             label="House Tel"
-                            value={employeeData.personalInfo.house_tel_no}
+                            value={personalInfo?.house_tel_no || 'N/A'}
                           />
                           <InfoRow
                             icon={<Mail />}
                             label="Personal Email"
-                            value={employeeData.personalInfo.personal_email}
+                            value={personalInfo?.personal_email || 'N/A'}
                           />
                           <InfoRow
                             icon={<Mail />}
                             label="Work Email"
-                            value={employeeData.basicInfo.email}
+                            value={basicInfo.email}
                           />
                         </div>
                       </div>
@@ -417,27 +409,27 @@ export default function ProfilePage() {
                           <InfoRow
                             icon={<MapPin />}
                             label="Street"
-                            value={employeeData.personalInfo.address}
+                            value={personalInfo?.address || 'N/A'}
                           />
                           <InfoRow
                             icon={<MapPin />}
                             label="Postal Code"
-                            value={employeeData.personalInfo.postal}
+                            value={personalInfo?.postal || 'N/A'}
                           />
                           <InfoRow
                             icon={<MapPin />}
                             label="City"
-                            value={employeeData.personalInfo.city_name}
+                            value={personalInfo?.city_name || 'N/A'}
                           />
                           <InfoRow
                             icon={<MapPin />}
                             label="State"
-                            value={employeeData.personalInfo.state_name}
+                            value={personalInfo?.state_name || 'N/A'}
                           />
                           <InfoRow
                             icon={<MapPin />}
                             label="Country"
-                            value={employeeData.personalInfo.country_name}
+                            value={personalInfo?.country_name || 'N/A'}
                           />
                         </div>
                       </div>
@@ -454,27 +446,27 @@ export default function ProfilePage() {
                           <InfoRow
                             icon={<Calendar />}
                             label="Date of Birth"
-                            value={formatDate(employeeData.personalInfo.dob)}
+                            value={formatDate(personalInfo?.dob)}
                           />
                           <InfoRow
                             icon={<User />}
                             label="Gender"
-                            value={employeeData.personalInfo.gender}
+                            value={personalInfo?.gender || 'N/A'}
                           />
                           <InfoRow
                             icon={<Shield />}
                             label="NRIC No"
-                            value={employeeData.personalInfo.nric_no}
+                            value={personalInfo?.nric_no || 'N/A'}
                           />
                           <InfoRow
                             icon={<User />}
                             label="Race"
-                            value={employeeData.personalInfo.race}
+                            value={personalInfo?.race || 'N/A'}
                           />
                           <InfoRow
                             icon={<User />}
                             label="Religion"
-                            value={employeeData.personalInfo.religion}
+                            value={personalInfo?.religion || 'N/A'}
                           />
                         </div>
                       </div>
@@ -487,22 +479,24 @@ export default function ProfilePage() {
                           <InfoRow
                             icon={<Heart />}
                             label="Marital Status"
-                            value={employeeData.personalInfo.marital_status}
+                            value={personalInfo?.marital_status || 'N/A'}
                           />
                           <InfoRow
                             icon={<Users />}
                             label="Number of Children"
-                            value={employeeData.personalInfo.no_of_children.toString()}
+                            value={
+                              personalInfo?.no_of_children?.toString() || '0'
+                            }
                           />
                           <InfoRow
                             icon={<User />}
                             label="Spouse Name"
-                            value={employeeData.personalInfo.spouse_name}
+                            value={personalInfo?.spouse_name || 'N/A'}
                           />
                           <InfoRow
                             icon={<Phone />}
                             label="Spouse Contact"
-                            value={employeeData.personalInfo.spouse_contact_no}
+                            value={personalInfo?.spouse_contact_no || 'N/A'}
                           />
                         </div>
                       </div>
@@ -523,7 +517,6 @@ export default function ProfilePage() {
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-6">
-                    {/* ... existing employment content ... */}
                     <div className="grid gap-6 md:grid-cols-2">
                       <div className="space-y-4">
                         <h3 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
@@ -533,24 +526,17 @@ export default function ProfilePage() {
                           <InfoRow
                             icon={<Briefcase />}
                             label="Job Title"
-                            value={employeeData.employmentInfo.job_title}
+                            value={employmentInfo?.job_title || 'N/A'}
                           />
                           <InfoRow
                             icon={<Building2 />}
                             label="Employment Type"
-                            value={employeeData.employmentInfo.employment_type}
+                            value={employmentInfo?.employment_type || 'N/A'}
                           />
                           <InfoRow
                             icon={<GraduationCap />}
                             label="Qualification"
-                            value={employeeData.employmentInfo.qualification}
-                          />
-                          <InfoRow
-                            icon={<GraduationCap />}
-                            label="Qualification Level"
-                            value={
-                              employeeData.employmentInfo.qualification_level
-                            }
+                            value={employmentInfo?.qualification || 'N/A'}
                           />
                         </div>
                       </div>
@@ -563,22 +549,22 @@ export default function ProfilePage() {
                           <InfoRow
                             icon={<Building2 />}
                             label="Company"
-                            value={`${employeeData.basicInfo.company_name} (${employeeData.basicInfo.company_code})`}
+                            value={`${basicInfo.company_name} (${basicInfo.company_code})`}
                           />
                           <InfoRow
                             icon={<Building2 />}
                             label="Division"
-                            value={`${employeeData.employmentInfo.division_name} (${employeeData.employmentInfo.division_code})`}
+                            value={employmentInfo?.division_name || 'N/A'}
                           />
                           <InfoRow
                             icon={<Building2 />}
                             label="Department"
-                            value={`${employeeData.employmentInfo.department_name} (${employeeData.employmentInfo.department_code})`}
+                            value={employmentInfo?.department_name || 'N/A'}
                           />
                           <InfoRow
                             icon={<MapPin />}
                             label="Branch"
-                            value={`${employeeData.employmentInfo.branch_name} (${employeeData.employmentInfo.branch_code})`}
+                            value={employmentInfo?.branch_name || 'N/A'}
                           />
                         </div>
                       </div>
@@ -594,13 +580,8 @@ export default function ProfilePage() {
                         <div className="space-y-3">
                           <InfoRow
                             icon={<MapPin />}
-                            label="State"
-                            value={employeeData.employmentInfo.state_name}
-                          />
-                          <InfoRow
-                            icon={<MapPin />}
                             label="Region"
-                            value={employeeData.employmentInfo.region_name}
+                            value={employmentInfo?.region_name || 'N/A'}
                           />
                         </div>
                       </div>
@@ -613,7 +594,7 @@ export default function ProfilePage() {
                           <InfoRow
                             icon={<Users />}
                             label="Manager"
-                            value={`${employeeData.basicInfo.manager_name} (${employeeData.basicInfo.manager_employee_no})`}
+                            value={basicInfo.manager_name || 'N/A'}
                           />
                         </div>
                       </div>
@@ -629,19 +610,17 @@ export default function ProfilePage() {
                         <InfoRow
                           icon={<Calendar />}
                           label="Joined Date"
-                          value={formatDate(employeeData.basicInfo.joined_date)}
+                          value={formatDate(basicInfo.joined_date)}
                         />
                         <InfoRow
                           icon={<Calendar />}
                           label="Retirement Date"
-                          value={formatDate(
-                            employeeData.basicInfo.retired_date
-                          )}
+                          value={formatDate(basicInfo.retired_date)}
                         />
                         <InfoRow
                           icon={<Clock />}
                           label="Confirmed Date"
-                          value="Not confirmed"
+                          value={formatDate(basicInfo.confirmed_date)}
                         />
                       </div>
                     </div>
@@ -661,10 +640,9 @@ export default function ProfilePage() {
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
-                    {/* ... existing career history content ... */}
-                    {employeeData.careerHistory.length > 0 ? (
+                    {careerHistory && careerHistory.length > 0 ? (
                       <div className="space-y-6">
-                        {employeeData.careerHistory.map((position, index) => (
+                        {careerHistory.map((position, index) => (
                           <div
                             key={index}
                             className="relative border-l-2 border-primary pl-6 pb-6 last:pb-0"
@@ -673,32 +651,38 @@ export default function ProfilePage() {
                             <div className="space-y-2">
                               <div className="flex flex-wrap items-center gap-2">
                                 <h3 className="font-semibold">
-                                  {position.job_title}
+                                  {position.job_title ||
+                                    position.custom_job_title ||
+                                    'N/A'}
                                 </h3>
                                 {position.is_current && (
-                                  <Badge className="bg-success text-success-foreground">
+                                  <Badge className="bg-green-600 hover:bg-green-700">
                                     Current
                                   </Badge>
                                 )}
                               </div>
                               <p className="text-sm text-muted-foreground">
-                                {position.company_name}
+                                {position.company_name ||
+                                  position.external_company_name ||
+                                  'N/A'}
                               </p>
                               <div className="grid gap-2 text-sm md:grid-cols-2">
                                 <div className="flex items-center gap-2">
                                   <Building2 className="h-4 w-4 text-muted-foreground" />
                                   <span>
-                                    {position.division_name} -{' '}
-                                    {position.department_name}
+                                    {position.division_name || 'N/A'} -{' '}
+                                    {position.department_name || 'N/A'}
                                   </span>
                                 </div>
                                 <div className="flex items-center gap-2">
                                   <MapPin className="h-4 w-4 text-muted-foreground" />
-                                  <span>{position.branch_name}</span>
+                                  <span>{position.branch_name || 'N/A'}</span>
                                 </div>
                                 <div className="flex items-center gap-2">
                                   <Briefcase className="h-4 w-4 text-muted-foreground" />
-                                  <span>{position.employment_type}</span>
+                                  <span>
+                                    {position.employment_type || 'N/A'}
+                                  </span>
                                 </div>
                                 <div className="flex items-center gap-2">
                                   <Calendar className="h-4 w-4 text-muted-foreground" />
@@ -716,7 +700,7 @@ export default function ProfilePage() {
                       </div>
                     ) : (
                       <EmptyState
-                        icon={<Briefcase />}
+                        icon={<Briefcase className="h-8 w-8" />}
                         title="No Career History"
                         description="Career history information will appear here once added."
                       />
@@ -738,7 +722,7 @@ export default function ProfilePage() {
                   </CardHeader>
                   <CardContent>
                     <EmptyState
-                      icon={<FileText />}
+                      icon={<FileText className="h-8 w-8" />}
                       title="No Documents"
                       description="Employee documents will appear here once uploaded."
                     />
@@ -758,11 +742,59 @@ export default function ProfilePage() {
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <EmptyState
-                      icon={<Shield />}
-                      title="No Emergency Contacts"
-                      description="Emergency contact information will appear here once added."
-                    />
+                    {emergencyContacts && emergencyContacts.length > 0 ? (
+                      <div className="space-y-4">
+                        {emergencyContacts.map((contact, index) => (
+                          <div
+                            key={contact.id}
+                            className="rounded-lg border p-4"
+                          >
+                            <div className="flex items-start justify-between mb-3">
+                              <div>
+                                <h3 className="font-semibold">
+                                  {contact.contact_name}
+                                </h3>
+                                <p className="text-sm text-muted-foreground">
+                                  {contact.relationship}
+                                </p>
+                              </div>
+                              {contact.is_primary && (
+                                <Badge className="bg-red-600 hover:bg-red-700">
+                                  Primary
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="space-y-2">
+                              <InfoRow
+                                icon={<Phone className="h-4 w-4" />}
+                                label="Contact Number"
+                                value={contact.contact_no}
+                              />
+                              {contact.email && (
+                                <InfoRow
+                                  icon={<Mail className="h-4 w-4" />}
+                                  label="Email"
+                                  value={contact.email}
+                                />
+                              )}
+                              {contact.address && (
+                                <InfoRow
+                                  icon={<MapPin className="h-4 w-4" />}
+                                  label="Address"
+                                  value={contact.address}
+                                />
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <EmptyState
+                        icon={<Shield className="h-8 w-8" />}
+                        title="No Emergency Contacts"
+                        description="Emergency contact information will appear here once added."
+                      />
+                    )}
                   </CardContent>
                 </Card>
               </TabsContent>

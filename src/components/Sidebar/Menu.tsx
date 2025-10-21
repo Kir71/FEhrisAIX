@@ -34,16 +34,6 @@ const menuItems = [
     icon: UserRound,
     children: [
       {
-        title: 'Directory',
-        href: '/directory',
-        icon: Users,
-      },
-      {
-        title: 'Leave Status',
-        href: '/leave-status',
-        icon: Clock,
-      },
-      {
         title: 'Profile',
         href: '/profile',
         icon: UserCog2,
@@ -52,6 +42,26 @@ const menuItems = [
         title: 'Request Leave',
         href: '/request-leave',
         icon: FileText,
+      },
+      {
+        title: 'Leave Status',
+        href: '/leave-status',
+        icon: Clock,
+      },
+      {
+        title: 'Directory',
+        href: '/directory',
+        icon: Users,
+      },
+      {
+        title: 'Staff Status',
+        href: '/staff-status',
+        icon: Users,
+      },
+      {
+        title: 'Calendar',
+        href: '/calendar',
+        icon: UserCog2,
       },
     ],
   },
