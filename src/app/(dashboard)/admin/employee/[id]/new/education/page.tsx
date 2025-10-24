@@ -68,7 +68,7 @@ export default function NewEducationPage() {
         toast.success('Success', {
           description: 'Education history has been added successfully.',
         });
-        router.push(`/admin/employee/${params.id}`);
+        router.push(`/admin/employee/${params.id}?tab=education`);
       } else {
         toast.error('Creation Failed', {
           description:

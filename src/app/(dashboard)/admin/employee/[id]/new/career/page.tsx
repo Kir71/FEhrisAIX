@@ -126,7 +126,7 @@ export default function NewCareerHistoryPage() {
         toast.success('Success', {
           description: 'Career history has been added successfully.',
         });
-        router.push(`/admin/employee/${params.id}`);
+        router.push(`/admin/employee/${params.id}?tab=career`);
       } else {
         toast.error('Creation Failed', {
           description:

@@ -84,7 +84,7 @@ export default function NewFamilyMemberPage() {
         toast.success('Success', {
           description: 'Family member has been added successfully.',
         });
-        router.push(`/admin/employee/${params.id}`);
+        router.push(`/admin/employee/${params.id}?tab=personal`);
       } else {
         toast.error('Creation Failed', {
           description: response.data?.message || 'Failed to add family member.',

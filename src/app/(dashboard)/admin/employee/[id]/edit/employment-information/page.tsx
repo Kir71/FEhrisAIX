@@ -283,10 +283,18 @@ export default function EditEmploymentInformationPage() {
         region_id: formData.region_id || null,
         current_reporting_to: formData.current_reporting_to || null,
         joined_date: formData.joined_date?.trim() ? formData.joined_date : null,
-        probation_end_date: formData.probation_end_date?.trim() ? formData.probation_end_date : null,
-        confirmed_date: formData.confirmed_date?.trim() ? formData.confirmed_date : null,
-        resigned_date: formData.resigned_date?.trim() ? formData.resigned_date : null,
-        retired_date: formData.retired_date?.trim() ? formData.retired_date : null,
+        probation_end_date: formData.probation_end_date?.trim()
+          ? formData.probation_end_date
+          : null,
+        confirmed_date: formData.confirmed_date?.trim()
+          ? formData.confirmed_date
+          : null,
+        resigned_date: formData.resigned_date?.trim()
+          ? formData.resigned_date
+          : null,
+        retired_date: formData.retired_date?.trim()
+          ? formData.retired_date
+          : null,
         epf_no: formData.epf_no?.trim() ? formData.epf_no : null,
         socso_no: formData.socso_no?.trim() ? formData.socso_no : null,
         tax_no: formData.tax_no?.trim() ? formData.tax_no : null,
@@ -305,7 +313,7 @@ export default function EditEmploymentInformationPage() {
         toast.success('Success', {
           description: 'Employment information has been updated successfully.',
         });
-        router.push(`${urlPrefix}/employee/${params.id}`);
+        router.push(`${urlPrefix}/employee/${params.id}?tab=employee`);
       } else {
         toast.error('Update Failed', {
           description:
@@ -452,7 +460,10 @@ export default function EditEmploymentInformationPage() {
                     className="w-full h-10 text-sm px-3"
                     value={formData.probation_end_date}
                     onChange={(e) =>
-                      setFormData({ ...formData, probation_end_date: e.target.value })
+                      setFormData({
+                        ...formData,
+                        probation_end_date: e.target.value,
+                      })
                     }
                   />
                 </div>
@@ -465,7 +476,10 @@ export default function EditEmploymentInformationPage() {
                     className="w-full h-10 text-sm px-3"
                     value={formData.confirmed_date}
                     onChange={(e) =>
-                      setFormData({ ...formData, confirmed_date: e.target.value })
+                      setFormData({
+                        ...formData,
+                        confirmed_date: e.target.value,
+                      })
                     }
                   />
                 </div>
@@ -478,7 +492,10 @@ export default function EditEmploymentInformationPage() {
                     className="w-full h-10 text-sm px-3"
                     value={formData.resigned_date}
                     onChange={(e) =>
-                      setFormData({ ...formData, resigned_date: e.target.value })
+                      setFormData({
+                        ...formData,
+                        resigned_date: e.target.value,
+                      })
                     }
                   />
                 </div>
@@ -495,7 +512,6 @@ export default function EditEmploymentInformationPage() {
                     }
                   />
                 </div>
-
               </div>
 
               {/* Organization Information section divider */}

@@ -60,7 +60,7 @@ export default function EditSpouseInformationPage() {
         toast.success('Success', {
           description: 'Spouse information has been updated successfully.',
         });
-        router.push(`/employee/${params.id}`);
+        router.push(`/employee/${params.id}?tab=personal`);
       } else {
         toast.error('Update Failed', {
           description:

@@ -183,10 +183,7 @@ const HomePage = () => {
                   alt={employee.name}
                 />
                 <AvatarFallback className="bg-green-100 text-green-700 text-xs font-medium">
-                  {employee.name
-                    .split(' ')
-                    .map((n) => n[0])
-                    .join('')}
+                  {row.getValue('id_employee_no')}
                 </AvatarFallback>
               </Avatar>
               <span className="font-medium text-gray-900">{employee.name}</span>

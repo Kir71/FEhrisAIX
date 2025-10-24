@@ -102,7 +102,7 @@ export default function EditEmergencyContactPage() {
         toast.success('Success', {
           description: 'Emergency contact has been updated successfully.',
         });
-        router.push(`${urlPrefix}/employee/${params.id}`);
+        router.push(`${urlPrefix}/employee/${params.id}?tab=personal`);
       } else {
         toast.error('Update Failed', {
           description:

@@ -215,7 +215,7 @@ export default function EditAddressPage() {
         toast.success('Success', {
           description: 'Address information has been updated successfully.',
         });
-        router.push(`${urlPrefix}/employee/${params.id}`);
+        router.push(`${urlPrefix}/employee/${params.id}?tab=personal`);
       } else {
         toast.error('Update Failed', {
           description:

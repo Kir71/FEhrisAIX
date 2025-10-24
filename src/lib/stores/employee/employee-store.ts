@@ -112,13 +112,8 @@ export interface EmploymentInfo {
   division_id: number | null;
   department_id: number | null;
   branch_id: number | null;
+  state_id: number | null;
   region_id: number | null;
-  joined_date: string | null;
-  probation_end_date: string | null;
-  confirmed_date: string | null;
-  resigned_date: string | null;
-  retired_date: string | null;
-  current_reporting_to: number | null;
   epf_no: string | null;
   socso_no: string | null;
   tax_no: string | null;
@@ -126,12 +121,37 @@ export interface EmploymentInfo {
   asnb_no: string | null;
   employment_type: string | null;
   job_title: string | null;
+  job_title_grade_level: string | null;
   qualification: string | null;
+  qualification_level: string | null;
   department_name: string | null;
+  department_code: string | null;
   division_name: string | null;
+  division_code: string | null;
   branch_name: string | null;
+  branch_code: string | null;
+  state_name: string | null;
+  state_code: string | null;
   region_name: string | null;
+  region_code: string | null;
+  company_id: number;
+  employee_no: string;
+  employee_status: boolean;
+  first_name: string;
+  last_name: string;
+  email: string;
+  joined_date: string;
+  confirmed_date: string | null;
+  resigned_date: string | null;
+  probation_end_date: string | null;
+  retired_date: string | null;
+  current_reporting_to: number | null;
+  employee_created_at: string;
+  employee_updated_at: string;
+  company_name: string;
+  company_code: string;
   manager_name: string | null;
+  manager_employee_no: string | null;
 }
 
 export interface EmergencyContact {
@@ -199,6 +219,98 @@ export interface LeaveEntitlement {
   total_entitled_days: number;
 }
 
+export interface LeaveBalance {
+  id: number;
+  employee_id: number;
+  leave_type_id: number;
+  year: number;
+  entitled_days: number;
+  used_days: number;
+  pending_days: number;
+  remaining_days: number;
+  carried_forward_days: number;
+  expired_days: number;
+  created_at: string;
+  updated_at: string;
+  leave_type_code: string;
+  leave_type_name: string;
+  is_paid: boolean;
+}
+
+export interface TeamMemberOnLeave {
+  id: number;
+  employee_no: string;
+  first_name: string;
+  last_name: string;
+  job_title: string | null;
+  department_name: string | null;
+  leave_type_name: string;
+  start_date: string;
+  end_date: string;
+  total_days: number;
+  status_name: string;
+}
+
+export interface Announcement {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  created_by: number;
+  updated_by: number;
+  company_id: number;
+  title: string;
+  description: string;
+  img_url: string | null;
+  date_release: string;
+  date_expiry: string;
+  is_active: boolean;
+  priority_level: string;
+  target_audience: string;
+  company_name: string;
+  created_by_name: string;
+  seconds_since_release: string;
+}
+
+export interface Birthday {
+  id: number;
+  employee_no: string;
+  first_name: string;
+  last_name: string;
+  dob: string;
+  img_url: string | null;
+  birth_month: string;
+  birth_day: string;
+  job_title: string | null;
+  branch_name: string | null;
+  department_name: string | null;
+  division_name: string | null;
+  region_name: string | null;
+  state_name: string | null;
+  days_until_birthday: number;
+  current_age: number;
+  next_birthday_date: string;
+}
+
+export interface Anniversary {
+  id: number;
+  employee_no: string;
+  first_name: string;
+  last_name: string;
+  joined_date: string;
+  img_url: string | null;
+  joined_month: string;
+  joined_day: string;
+  job_title: string | null;
+  branch_name: string | null;
+  department_name: string | null;
+  division_name: string | null;
+  region_name: string | null;
+  state_name: string | null;
+  years_of_service: number;
+  days_until_anniversary: number;
+  next_anniversary_date: string;
+}
+
 export interface CompleteEmployeeProfile {
   basicInfo: BasicInfo;
   personalInfo: PersonalInfo | null;
@@ -210,7 +322,26 @@ export interface CompleteEmployeeProfile {
   educationHistory: EducationHistory[];
   familyMembers: FamilyMember[];
   workModelAssignments: WorkModelAssignment[];
-  leaveEntitlements: LeaveEntitlement[]; // Changed to array
+  leaveEntitlements: LeaveEntitlement[];
+  leaveBalances: LeaveBalance[];
+  teamMembersOnLeave: {
+    count: number;
+    data: TeamMemberOnLeave[];
+  };
+  announcements: {
+    count: number;
+    data: Announcement[];
+  };
+  celebrations: {
+    birthdays: {
+      count: number;
+      data: Birthday[];
+    };
+    anniversaries: {
+      count: number;
+      data: Anniversary[];
+    };
+  };
 }
 
 export interface CreateEmployeePayload {
@@ -345,13 +476,17 @@ interface CareerHistory {
   grade_level: string | null;
   employment_type: string | null;
   work_model: string | null;
-  work_model_code: string;
+  work_model_code: string | null;
   department_name: string | null;
   department_code: string | null;
   division_name: string | null;
   division_code: string | null;
   branch_name: string | null;
   branch_code: string | null;
+  state_name: string | null;
+  state_code: string | null;
+  region_name: string | null;
+  region_code: string | null;
 }
 
 interface EducationHistory {

@@ -350,7 +350,6 @@ export default function AddEmployeePage() {
     if (!formData.nric?.trim()) missingFields.push('Identification Number');
     if (!formData.email?.trim()) missingFields.push('Email');
     if (!formData.phone?.trim()) missingFields.push('Phone Number');
-    if (!formData.placeOfBirth?.trim()) missingFields.push('Place of Birth');
     if (!formData.birthDate?.trim()) missingFields.push('Birth Date');
     if (!formData.maritalStatus?.trim()) missingFields.push('Marital Status');
     if (!formData.religion?.trim()) missingFields.push('Religion');
@@ -834,7 +833,7 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="placeOfBirth">Place of Birth *</Label>
+                      <Label htmlFor="placeOfBirth">Place of Birth</Label>
                       <Input
                         id="placeOfBirth"
                         className="w-full h-8 text-sm px-3"

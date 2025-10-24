@@ -111,7 +111,7 @@ export default function EditEducationPage() {
         toast.success('Success', {
           description: 'Education history has been updated successfully.',
         });
-        router.push(`${urlPrefix}/employee/${params.id}`);
+        router.push(`${urlPrefix}/employee/${params.id}?tab=education`);
       } else {
         toast.error('Update Failed', {
           description:

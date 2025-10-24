@@ -162,7 +162,7 @@ export default function EditBasicInformationPage() {
         toast.success('Success', {
           description: 'Basic information has been updated successfully.',
         });
-        router.push(`${urlPrefix}/employee/${params.id}`);
+        router.push(`${urlPrefix}/employee/${params.id}?tab=personal`);
       } else {
         toast.error('Update Failed', {
           description:

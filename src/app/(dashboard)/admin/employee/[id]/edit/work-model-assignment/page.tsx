@@ -93,7 +93,7 @@ export default function EditWorkModelAssignmentPage() {
 
       if (response.ok) {
         toast.success('Work model assignment updated successfully');
-        router.push(`/admin/employee/${employeeId}`);
+        router.push(`/admin/employee/${employeeId}?tab=employee`);
       } else {
         toast.error(
           response.data?.message || 'Failed to update work model assignment'

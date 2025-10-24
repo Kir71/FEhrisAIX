@@ -21,9 +21,20 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
+import { useEffect } from 'react';
+import useAuthStore from '@/lib/stores/global/user';
 
 export default function HRISHomepage() {
   const router = useRouter();
+  const { completeProfile, getEmployeeCompleteProfile } = useEmployeeStore();
+  const { userDetails } = useAuthStore();
+
+  useEffect(() => {
+    if (userDetails?.employee_id) {
+      getEmployeeCompleteProfile(Number(userDetails.employee_id));
+    }
+  }, [userDetails?.employee_id, getEmployeeCompleteProfile]);
 
   const leaveRequests = [
     {
@@ -123,6 +134,27 @@ export default function HRISHomepage() {
       day: 'numeric',
     });
   };
+
+  const getRelativeTime = (dateString: string) => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffInMs = now.getTime() - date.getTime();
+    const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60));
+    const diffInDays = Math.floor(diffInHours / 24);
+
+    if (diffInHours < 1) return 'Just now';
+    if (diffInHours < 24)
+      return `${diffInHours} ${diffInHours === 1 ? 'hour' : 'hours'} ago`;
+    if (diffInDays < 7)
+      return `${diffInDays} ${diffInDays === 1 ? 'day' : 'days'} ago`;
+    return formatDate(dateString);
+  };
+
+  const announcements = completeProfile?.announcements?.data || [];
+
+  const birthdays = completeProfile?.celebrations?.birthdays?.data || [];
+  const anniversaries =
+    completeProfile?.celebrations?.anniversaries?.data || [];
 
   return (
     <div className="min-h-screen bg-background">
@@ -475,36 +507,44 @@ export default function HRISHomepage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <div className="space-y-2 rounded-lg border-l-4 border-l-info bg-muted/30 p-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-medium">
-                      New Health Benefits Available
-                    </p>
-                    <Badge variant="secondary" className="shrink-0">
-                      New
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Check out our enhanced health coverage options for 2025.
+                {announcements.length > 0 ? (
+                  announcements.slice(0, 3).map((announcement) => {
+                    const isNew = announcement.seconds_since_release
+                      ? Number.parseInt(announcement.seconds_since_release) <
+                        7 * 24 * 60 * 60
+                      : false;
+
+                    return (
+                      <div
+                        key={announcement.id}
+                        className={`space-y-2 rounded-lg border-l-4 ${
+                          isNew ? 'border-l-info' : 'border-l-muted'
+                        } bg-muted/30 p-3`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-medium">
+                            {announcement.title}
+                          </p>
+                          {isNew && (
+                            <Badge variant="secondary" className="shrink-0">
+                              New
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {announcement.description}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {getRelativeTime(announcement.date_release)}
+                        </p>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    No announcements available
                   </p>
-                  <p className="text-xs text-muted-foreground">2 hours ago</p>
-                </div>
-                <div className="space-y-2 rounded-lg border-l-4 border-l-muted bg-muted/30 p-3">
-                  <p className="text-sm font-medium">
-                    Office Closure - Public Holiday
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Office will be closed on March 17th for St. Patrick's Day.
-                  </p>
-                  <p className="text-xs text-muted-foreground">1 day ago</p>
-                </div>
-                <div className="space-y-2 rounded-lg border-l-4 border-l-muted bg-muted/30 p-3">
-                  <p className="text-sm font-medium">Team Building Event</p>
-                  <p className="text-xs text-muted-foreground">
-                    Join us for a fun team outing on March 20th!
-                  </p>
-                  <p className="text-xs text-muted-foreground">3 days ago</p>
-                </div>
+                )}
               </CardContent>
             </Card>
 
@@ -528,38 +568,35 @@ export default function HRISHomepage() {
                     Upcoming Birthdays
                   </h4>
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between rounded-lg bg-muted/50 p-2">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-10 w-10">
-                          <AvatarFallback className="bg-chart-1 text-white">
-                            TS
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="text-sm font-medium">Taylor's Swift</p>
-                          <p className="text-xs text-muted-foreground">
-                            Singer
-                          </p>
+                    {birthdays.length > 0 ? (
+                      birthdays.slice(0, 2).map((birthday) => (
+                        <div
+                          key={birthday.id}
+                          className="flex items-center justify-between rounded-lg bg-muted/50 p-2"
+                        >
+                          <div className="flex items-center gap-3">
+                            <Avatar className="h-10 w-10">
+                              <AvatarFallback className="bg-chart-1 text-white">
+                                {`${birthday.first_name[0]}${birthday.last_name[0]}`.toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div>
+                              <p className="text-sm font-medium">{`${birthday.first_name} ${birthday.last_name}`}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {birthday.job_title || 'Employee'}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="text-sm font-medium">
+                            {formatDate(birthday.next_birthday_date)}
+                          </span>
                         </div>
-                      </div>
-                      <span className="text-sm font-medium">Sep 15th</span>
-                    </div>
-                    <div className="flex items-center justify-between rounded-lg bg-muted/50 p-2">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-10 w-10">
-                          <AvatarFallback className="bg-chart-2 text-white">
-                            JT
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="text-sm font-medium">Jackie Tyler</p>
-                          <p className="text-xs text-muted-foreground">
-                            Singer
-                          </p>
-                        </div>
-                      </div>
-                      <span className="text-sm font-medium">Sep 21th</span>
-                    </div>
+                      ))
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        No upcoming birthdays
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div>
@@ -568,22 +605,38 @@ export default function HRISHomepage() {
                     Work Anniversaries
                   </h4>
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between rounded-lg bg-muted/50 p-2">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-10 w-10">
-                          <AvatarFallback className="bg-chart-3 text-white">
-                            MJ
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="text-sm font-medium">Michael Jordan</p>
-                          <p className="text-xs text-muted-foreground">
-                            5 years
-                          </p>
+                    {anniversaries.length > 0 ? (
+                      anniversaries.slice(0, 2).map((anniversary) => (
+                        <div
+                          key={anniversary.id}
+                          className="flex items-center justify-between rounded-lg bg-muted/50 p-2"
+                        >
+                          <div className="flex items-center gap-3">
+                            <Avatar className="h-10 w-10">
+                              <AvatarFallback className="bg-chart-3 text-white">
+                                {`${anniversary.first_name[0]}${anniversary.last_name[0]}`.toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div>
+                              <p className="text-sm font-medium">{`${anniversary.first_name} ${anniversary.last_name}`}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {anniversary.years_of_service}{' '}
+                                {anniversary.years_of_service === 1
+                                  ? 'year'
+                                  : 'years'}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="text-sm font-medium">
+                            {formatDate(anniversary.next_anniversary_date)}
+                          </span>
                         </div>
-                      </div>
-                      <span className="text-sm font-medium">Sep 18th</span>
-                    </div>
+                      ))
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        No upcoming anniversaries
+                      </p>
+                    )}
                   </div>
                 </div>
               </CardContent>

@@ -125,7 +125,7 @@ export default function EditFamilyMemberPage() {
         toast.success('Success', {
           description: 'Family member has been updated successfully.',
         });
-        router.push(`/admin/employee/${params.id}`);
+        router.push(`/admin/employee/${params.id}?tab=personal`);
       } else {
         toast.error('Update Failed', {
           description:
