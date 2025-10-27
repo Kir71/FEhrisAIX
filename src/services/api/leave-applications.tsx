@@ -2,6 +2,63 @@ import storage from '@/components/utils/storageUtils';
 import useAuthStore from '@/lib/stores/global/user';
 import { create } from 'apisauce';
 
+export interface LeaveApplicationDay {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  created_by: number;
+  updated_by: number;
+  leave_application_id: number;
+  leave_date: string;
+  day_type: string;
+}
+
+export interface LeaveApplication {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  created_by: number;
+  updated_by: number;
+  employee_id: number;
+  leave_type_id: number;
+  apply_year: number;
+  start_date: string;
+  end_date: string;
+  total_days: string;
+  is_full_day: boolean;
+  leave_reason: string;
+  leave_address: string;
+  attachment_url: string | null;
+  backup_person_id: number | null;
+  status_id: number;
+  applied_at: string;
+  approved_at: string | null;
+  approved_by: number | null;
+  rejection_reason: string | null;
+  working_days: string;
+  leave_type_code: string;
+  leave_type_name: string;
+  status_code: string;
+  status_name: string;
+  employee_name: string;
+  employee_no: string;
+  backup_person_name: string | null;
+  days: LeaveApplicationDay[];
+  holidays_excluded: string[];
+}
+
+export interface ApplyLeavePayload {
+  employee_id: number;
+  leave_type_id: number;
+  start_date: string;
+  end_date: string;
+  day_types: string[];
+  leave_reason: string;
+  leave_address: string;
+  backup_person_id?: number;
+  attachment_url?: string;
+}
+
 const api = create({
   baseURL: process.env.NEXT_PUBLIC_APP_URL,
   headers: {
@@ -23,5 +80,12 @@ export const getEmployeeLeaveApplications = async (employeeId: number) => {
   const response = await api.get(
     `/hr/leave-applications/employee/${employeeId}`
   );
+  return response;
+};
+
+export const applyLeave = async (data: ApplyLeavePayload) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.post(`/hr/leave-applications`, data);
   return response;
 };

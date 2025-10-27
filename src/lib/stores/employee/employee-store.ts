@@ -219,7 +219,7 @@ export interface LeaveEntitlement {
   total_entitled_days: number;
 }
 
-export interface LeaveBalance {
+export interface LeaveBalanceItem {
   id: number;
   employee_id: number;
   leave_type_id: number;
@@ -227,7 +227,7 @@ export interface LeaveBalance {
   entitled_days: number;
   used_days: number;
   pending_days: number;
-  remaining_days: number;
+  balance_days: number;
   carried_forward_days: number;
   expired_days: number;
   created_at: string;
@@ -235,6 +235,15 @@ export interface LeaveBalance {
   leave_type_code: string;
   leave_type_name: string;
   is_paid: boolean;
+}
+
+export interface LeaveBalance {
+  year: number;
+  balances: Record<string, LeaveBalanceItem>; // leave type code -> balance object
+  balances_array: LeaveBalanceItem[];
+  total_entitled_days: number;
+  total_used_days: number;
+  total_balance_days: number;
 }
 
 export interface TeamMemberOnLeave {

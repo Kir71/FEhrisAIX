@@ -1,7 +1,7 @@
 'use client';
 
 import type React from 'react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -29,42 +29,115 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { useLeaveApplicationStore } from '@/lib/stores/leave-applications/leave-applications-store';
+import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
+import useAuthStore from '@/lib/stores/global/user';
+import { toast } from 'sonner';
 
 export default function LeaveRequestPage() {
   const router = useRouter();
+  const { applyLeave, loading } = useLeaveApplicationStore();
+  const {
+    employees,
+    completeProfile,
+    getAllEmployees,
+    getEmployeeCompleteProfile,
+  } = useEmployeeStore();
+  const { userDetails } = useAuthStore();
+
   const [selectedLeaveType, setSelectedLeaveType] = useState<string>('');
+  const [selectedLeaveTypeId, setSelectedLeaveTypeId] = useState<number>(0);
   const [openLeaveType, setOpenLeaveType] = useState(false);
   const [openBackupPerson, setOpenBackupPerson] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [reason, setReason] = useState('');
+  const [leaveAddress, setLeaveAddress] = useState('');
   const [file, setFile] = useState<File | null>(null);
-  const [leaveMode, setLeaveMode] = useState<'full' | 'half-am' | 'half-pm'>(
-    'full'
-  );
-  const [backupPerson, setBackupPerson] = useState('');
+  const [leaveDuration, setLeaveDuration] = useState<
+    'full_day' | 'half_day_am' | 'half_day_pm'
+  >('full_day');
+  const [backupPersonId, setBackupPersonId] = useState<number>(0);
+  const [backupPersonName, setBackupPersonName] = useState('');
+  const [dayTypes, setDayTypes] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (userDetails?.employee_id) {
+      getAllEmployees();
+      getEmployeeCompleteProfile(Number(userDetails.employee_id));
+    }
+  }, [userDetails?.employee_id, getAllEmployees, getEmployeeCompleteProfile]);
+
+  useEffect(() => {
+    if (startDate && endDate) {
+      const start = new Date(startDate);
+      const end = new Date(endDate);
+      const diffTime = Math.abs(end.getTime() - start.getTime());
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+
+      // Create array of day types based on duration selection
+      const types: string[] = [];
+      for (let i = 0; i < diffDays; i++) {
+        types.push(leaveDuration);
+      }
+      setDayTypes(types);
+    } else {
+      setDayTypes([]);
+    }
+  }, [startDate, endDate, leaveDuration]);
 
   const handleBack = () => {
     router.push('/user');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Leave request submitted:', {
-      leaveType: selectedLeaveType,
-      startDate,
-      endDate,
-      leaveMode,
-      reason,
-      backupPerson,
-      file,
-    });
-    setSelectedLeaveType('');
-    setStartDate('');
-    setEndDate('');
-    setReason('');
-    setBackupPerson('');
-    setFile(null);
+
+    if (!userDetails?.employee_id) {
+      toast.error('Error', {
+        description: 'Employee ID not found. Please log in again.',
+      });
+      return;
+    }
+
+    const payload = {
+      employee_id: Number(userDetails.employee_id),
+      leave_type_id: selectedLeaveTypeId,
+      start_date: startDate,
+      end_date: endDate,
+      day_types: dayTypes,
+      leave_reason: reason,
+      leave_address: leaveAddress,
+      ...(backupPersonId && { backup_person_id: backupPersonId }),
+      ...(file && { attachment_url: 'https://example.com/attachment.pdf' }), // TODO: Implement file upload
+    };
+
+    const response = await applyLeave(payload);
+
+    if (response.ok) {
+      toast.success('Success', {
+        description: 'Leave application submitted successfully',
+      });
+      // Reset form
+      setSelectedLeaveType('');
+      setSelectedLeaveTypeId(0);
+      setStartDate('');
+      setEndDate('');
+      setReason('');
+      setLeaveAddress('');
+      setBackupPersonId(0);
+      setBackupPersonName('');
+      setFile(null);
+      setLeaveDuration('full_day');
+
+      // Redirect to leave status page
+      router.push('/user/leave-status');
+    } else {
+      toast.error('Error', {
+        description:
+          response.data?.message || 'Failed to submit leave application',
+      });
+    }
   };
 
   const calculateDays = () => {
@@ -73,7 +146,8 @@ export default function LeaveRequestPage() {
       const end = new Date(endDate);
       const diffTime = Math.abs(end.getTime() - start.getTime());
       let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-      if (leaveMode === 'half-am' || leaveMode === 'half-pm') {
+
+      if (leaveDuration === 'half_day_am' || leaveDuration === 'half_day_pm') {
         diffDays = diffDays * 0.5;
       }
       return diffDays;
@@ -81,38 +155,23 @@ export default function LeaveRequestPage() {
     return 0;
   };
 
-  const leaveBalances = [
-    {
-      type: 'Annual Leave',
-      available: 3,
-      total: 15,
-    },
-    {
-      type: 'Sick Leave',
-      available: 2,
-      total: 10,
-    },
-    {
-      type: 'Emergency',
-      available: 1,
-      total: 3,
-    },
-  ];
+  const leaveBalances =
+    completeProfile?.leaveBalances?.[0]?.balances_array || [];
 
-  const backupPersonOptions = [
-    { value: 'john-doe', label: 'John Doe' },
-    { value: 'jane-smith', label: 'Jane Smith' },
-    { value: 'mike-johnson', label: 'Mike Johnson' },
-    { value: 'sarah-williams', label: 'Sarah Williams' },
-    { value: 'david-brown', label: 'David Brown' },
-  ];
+  const backupPersonOptions = employees.map((emp) => ({
+    value: emp.id,
+    label: `${emp.first_name} ${emp.last_name}`,
+  }));
 
   const getAvailableBalance = () => {
     const selectedLeave = leaveBalances.find(
-      (leave) => leave.type === selectedLeaveType
+      (leave) => leave.leave_type_name === selectedLeaveType
     );
-    return selectedLeave ? selectedLeave.available : 0;
+    return selectedLeave ? selectedLeave.balance_days : 0;
   };
+
+  const approverName =
+    completeProfile?.employmentInfo?.manager_name || 'Not assigned';
 
   return (
     <div className="min-h-screen bg-white">
@@ -147,11 +206,7 @@ export default function LeaveRequestPage() {
                       aria-expanded={openLeaveType}
                       className="w-full justify-between bg-transparent"
                     >
-                      {selectedLeaveType
-                        ? leaveBalances.find(
-                            (leave) => leave.type === selectedLeaveType
-                          )?.type
-                        : 'Select leave type'}
+                      {selectedLeaveType || 'Select leave type'}
                       <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
                   </PopoverTrigger>
@@ -167,29 +222,26 @@ export default function LeaveRequestPage() {
                         <CommandGroup>
                           {leaveBalances.map((leave) => (
                             <CommandItem
-                              key={leave.type}
-                              value={leave.type}
-                              onSelect={(currentValue) => {
-                                setSelectedLeaveType(
-                                  currentValue === selectedLeaveType
-                                    ? ''
-                                    : leave.type
-                                );
+                              key={leave.leave_type_id}
+                              value={leave.leave_type_name}
+                              onSelect={() => {
+                                setSelectedLeaveType(leave.leave_type_name);
+                                setSelectedLeaveTypeId(leave.leave_type_id);
                                 setOpenLeaveType(false);
                               }}
                             >
                               <Check
                                 className={cn(
                                   'mr-2 h-4 w-4',
-                                  selectedLeaveType === leave.type
+                                  selectedLeaveType === leave.leave_type_name
                                     ? 'opacity-100'
                                     : 'opacity-0'
                                 )}
                               />
                               <div className="flex flex-col">
-                                <span>{leave.type}</span>
+                                <span>{leave.leave_type_name}</span>
                                 <span className="text-xs text-muted-foreground">
-                                  {leave.available} days available
+                                  {leave.balance_days} days available
                                 </span>
                               </div>
                             </CommandItem>
@@ -254,41 +306,54 @@ export default function LeaveRequestPage() {
                 <div className="flex gap-2">
                   <Button
                     type="button"
-                    variant={leaveMode === 'full' ? 'default' : 'outline'}
+                    variant={
+                      leaveDuration === 'full_day' ? 'default' : 'outline'
+                    }
                     className={`flex-1 ${
-                      leaveMode === 'full'
+                      leaveDuration === 'full_day'
                         ? 'bg-cyan-500 hover:bg-cyan-600'
                         : ''
                     }`}
-                    onClick={() => setLeaveMode('full')}
+                    onClick={() => setLeaveDuration('full_day')}
                   >
                     Full Day
                   </Button>
                   <Button
                     type="button"
-                    variant={leaveMode === 'half-am' ? 'default' : 'outline'}
+                    variant={
+                      leaveDuration === 'half_day_am' ? 'default' : 'outline'
+                    }
                     className={`flex-1 ${
-                      leaveMode === 'half-am'
+                      leaveDuration === 'half_day_am'
                         ? 'bg-cyan-500 hover:bg-cyan-600'
                         : ''
                     }`}
-                    onClick={() => setLeaveMode('half-am')}
+                    onClick={() => setLeaveDuration('half_day_am')}
+                    disabled={!startDate || !endDate || startDate !== endDate}
                   >
                     Half Day A.M.
                   </Button>
                   <Button
                     type="button"
-                    variant={leaveMode === 'half-pm' ? 'default' : 'outline'}
+                    variant={
+                      leaveDuration === 'half_day_pm' ? 'default' : 'outline'
+                    }
                     className={`flex-1 ${
-                      leaveMode === 'half-pm'
+                      leaveDuration === 'half_day_pm'
                         ? 'bg-cyan-500 hover:bg-cyan-600'
                         : ''
                     }`}
-                    onClick={() => setLeaveMode('half-pm')}
+                    onClick={() => setLeaveDuration('half_day_pm')}
+                    disabled={!startDate || !endDate || startDate !== endDate}
                   >
                     Half Day P.M.
                   </Button>
                 </div>
+                {startDate && endDate && startDate !== endDate && (
+                  <p className="text-xs text-muted-foreground">
+                    Half day options are only available for single day leave
+                  </p>
+                )}
               </div>
 
               {/* Total Leave Apply */}
@@ -320,6 +385,18 @@ export default function LeaveRequestPage() {
               </div>
 
               <div className="space-y-2">
+                <Label htmlFor="leaveAddress">Leave Address *</Label>
+                <Input
+                  id="leaveAddress"
+                  type="text"
+                  placeholder="Where will you be during your leave?"
+                  value={leaveAddress}
+                  onChange={(e) => setLeaveAddress(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
                 <Label>Backup Person</Label>
                 <Popover
                   open={openBackupPerson}
@@ -332,11 +409,7 @@ export default function LeaveRequestPage() {
                       aria-expanded={openBackupPerson}
                       className="w-full justify-between bg-transparent"
                     >
-                      {backupPerson
-                        ? backupPersonOptions.find(
-                            (person) => person.value === backupPerson
-                          )?.label
-                        : 'Select backup person'}
+                      {backupPersonName || 'Select backup person'}
                       <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
                   </PopoverTrigger>
@@ -353,20 +426,17 @@ export default function LeaveRequestPage() {
                           {backupPersonOptions.map((person) => (
                             <CommandItem
                               key={person.value}
-                              value={person.value}
-                              onSelect={(currentValue) => {
-                                setBackupPerson(
-                                  currentValue === backupPerson
-                                    ? ''
-                                    : currentValue
-                                );
+                              value={person.label}
+                              onSelect={() => {
+                                setBackupPersonId(person.value);
+                                setBackupPersonName(person.label);
                                 setOpenBackupPerson(false);
                               }}
                             >
                               <Check
                                 className={cn(
                                   'mr-2 h-4 w-4',
-                                  backupPerson === person.value
+                                  backupPersonId === person.value
                                     ? 'opacity-100'
                                     : 'opacity-0'
                                 )}
@@ -386,7 +456,7 @@ export default function LeaveRequestPage() {
                 <Input
                   id="approver"
                   type="text"
-                  value="Sophie Lawrence"
+                  value={approverName}
                   disabled
                   className="bg-gray-50"
                 />
@@ -452,10 +522,15 @@ export default function LeaveRequestPage() {
                   type="submit"
                   className="flex-1 bg-black hover:bg-gray-800"
                   disabled={
-                    !selectedLeaveType || !startDate || !endDate || !reason
+                    !selectedLeaveType ||
+                    !startDate ||
+                    !endDate ||
+                    !reason ||
+                    !leaveAddress ||
+                    loading
                   }
                 >
-                  Submit Request
+                  {loading ? 'Submitting...' : 'Submit Request'}
                 </Button>
               </div>
             </form>

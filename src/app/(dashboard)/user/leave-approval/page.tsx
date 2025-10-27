@@ -1,0 +1,870 @@
+'use client';
+import { useState, useMemo, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Calendar,
+  User,
+  FileText,
+  Eye,
+  ChevronRight,
+  ArrowUpDown,
+  CalendarIcon,
+  Check,
+  X,
+} from 'lucide-react';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import { Calendar as CalendarComponent } from '@/components/ui/calendar';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
+import useAuthStore from '@/lib/stores/global/user';
+
+const formatDate = (dateString: string) => {
+  return new Date(dateString).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+};
+
+const formatDateLong = (dateString: string) => {
+  return new Date(dateString).toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+};
+
+export default function LeaveApprovalPage() {
+  const router = useRouter();
+  const [selectedRequest, setSelectedRequest] = useState<any>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isApproveDialogOpen, setIsApproveDialogOpen] = useState(false);
+  const [isRejectDialogOpen, setIsRejectDialogOpen] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<string>('pending');
+  const [rowsPerPage, setRowsPerPage] = useState(30);
+  const [submittedDate, setSubmittedDate] = useState<Date | undefined>(
+    undefined
+  );
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [loading, setLoading] = useState(false);
+
+  const { userDetails } = useAuthStore();
+
+  const [pendingApprovals, setPendingApprovals] = useState<any[]>([]);
+
+  const handleBack = () => {
+    router.back();
+  };
+
+  const handleViewDetails = (request: any) => {
+    setSelectedRequest(request);
+    setIsDialogOpen(true);
+  };
+
+  const handleApproveClick = (request: any) => {
+    setSelectedRequest(request);
+    setIsApproveDialogOpen(true);
+  };
+
+  const handleRejectClick = (request: any) => {
+    setSelectedRequest(request);
+    setRejectionReason('');
+    setIsRejectDialogOpen(true);
+  };
+
+  const handleApprove = async () => {
+    if (!selectedRequest) return;
+
+    setLoading(true);
+    try {
+      // await approveLeaveApplication(selectedRequest.id)
+
+      toast.success('Leave application approved successfully');
+      setIsApproveDialogOpen(false);
+      setSelectedRequest(null);
+
+      // Refresh the list
+      // await fetchPendingApprovals()
+    } catch (error) {
+      toast.error('Failed to approve leave application');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReject = async () => {
+    if (!selectedRequest || !rejectionReason.trim()) {
+      toast.error('Please provide a rejection reason');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      // await rejectLeaveApplication(selectedRequest.id, rejectionReason)
+
+      toast.success('Leave application rejected');
+      setIsRejectDialogOpen(false);
+      setSelectedRequest(null);
+      setRejectionReason('');
+
+      // Refresh the list
+      // await fetchPendingApprovals()
+    } catch (error) {
+      toast.error('Failed to reject leave application');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    // This should fetch leave applications where the current user is the approver
+    // and the status is pending
+    if (userDetails?.employee_id) {
+      // fetchPendingApprovals()
+    }
+  }, [userDetails?.employee_id]);
+
+  const filteredRequests = useMemo(() => {
+    return pendingApprovals.filter((request) => {
+      if (
+        statusFilter !== 'all' &&
+        request.status_name.toLowerCase() !== statusFilter.toLowerCase()
+      ) {
+        return false;
+      }
+
+      if (submittedDate) {
+        const requestSubmittedDate = new Date(request.applied_at);
+        requestSubmittedDate.setHours(0, 0, 0, 0);
+
+        const filterDate = new Date(submittedDate);
+        filterDate.setHours(0, 0, 0, 0);
+
+        if (requestSubmittedDate.getTime() !== filterDate.getTime()) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [statusFilter, submittedDate, pendingApprovals]);
+
+  const sortedRequests = useMemo(() => {
+    return [...filteredRequests].sort((a, b) => {
+      const dateA = new Date(a.start_date).getTime();
+      const dateB = new Date(b.start_date).getTime();
+      return sortOrder === 'asc' ? dateA - dateB : dateB - dateA;
+    });
+  }, [filteredRequests, sortOrder]);
+
+  const totalPages = Math.ceil(sortedRequests.length / rowsPerPage);
+  const paginatedRequests = useMemo(() => {
+    const startIndex = (currentPage - 1) * rowsPerPage;
+    return sortedRequests.slice(startIndex, startIndex + rowsPerPage);
+  }, [sortedRequests, currentPage, rowsPerPage]);
+
+  const handleStatusFilterChange = (value: string) => {
+    setStatusFilter(value);
+    setCurrentPage(1);
+  };
+
+  const getStatusBadge = (status: string) => {
+    const statusLower = status.toLowerCase();
+
+    if (statusLower === 'approved') {
+      return (
+        <Badge className="bg-green-100 text-green-800 hover:bg-green-100 flex items-center gap-1 w-fit">
+          <CheckCircle2 className="h-3 w-3" />
+          Approved
+        </Badge>
+      );
+    }
+
+    if (statusLower === 'pending' || statusLower === 'pending approval') {
+      return (
+        <Badge className="bg-gray-100 text-gray-700 hover:bg-gray-100 flex items-center gap-1 w-fit">
+          <Clock className="h-3 w-3" />
+          Pending Approval
+        </Badge>
+      );
+    }
+
+    if (statusLower === 'rejected') {
+      return (
+        <Badge className="bg-red-100 text-red-800 hover:bg-red-100 flex items-center gap-1 w-fit">
+          <XCircle className="h-3 w-3" />
+          Rejected
+        </Badge>
+      );
+    }
+
+    return <Badge className="bg-gray-100 text-gray-700">{status}</Badge>;
+  };
+
+  return (
+    <div className="min-h-screen">
+      {/* Header */}
+      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10">
+        <div className="px-6 py-4">
+          <div className="flex items-center justify-between">
+            <Button variant="outline" size="sm" onClick={handleBack}>
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="px-4 py-8 sm:px-6 lg:px-8 mx-auto">
+        <div className="space-y-4">
+          {/* Filter Section */}
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">
+              Filter by status:
+            </span>
+            <Select
+              value={statusFilter}
+              onValueChange={handleStatusFilterChange}
+            >
+              <SelectTrigger className="w-[180px]">
+                <SelectValue placeholder="All Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="approved">Approved</SelectItem>
+                <SelectItem value="rejected">Rejected</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Date Filter */}
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">
+                Submitted on:
+              </span>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      'w-[180px] justify-start text-left font-normal',
+                      !submittedDate && 'text-muted-foreground'
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {submittedDate
+                      ? format(submittedDate, 'dd MMM yyyy')
+                      : 'Select date'}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  className="w-auto p-0"
+                  align="start"
+                  side="top"
+                  sideOffset={4}
+                >
+                  <CalendarComponent
+                    mode="single"
+                    selected={submittedDate}
+                    onSelect={setSubmittedDate}
+                    initialFocus
+                    className="w-[320px]"
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+
+            {submittedDate && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSubmittedDate(undefined)}
+              >
+                Clear date
+              </Button>
+            )}
+          </div>
+
+          {/* Table */}
+          <div className="border rounded-lg overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Employee</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Leave Type</TableHead>
+                  <TableHead>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 px-2 hover:bg-transparent"
+                      onClick={() =>
+                        setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')
+                      }
+                    >
+                      Start Date
+                      <ArrowUpDown className="ml-2 h-4 w-4" />
+                    </Button>
+                  </TableHead>
+                  <TableHead>End Date</TableHead>
+                  <TableHead>Days</TableHead>
+                  <TableHead>Submitted</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {paginatedRequests.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="text-center py-12">
+                      <FileText className="h-12 w-12 mx-auto mb-4 opacity-50 text-muted-foreground" />
+                      <p className="text-muted-foreground">
+                        No pending leave approvals
+                      </p>
+                      <p className="text-sm text-muted-foreground mt-2">
+                        Leave requests requiring your approval will appear here
+                      </p>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  paginatedRequests.map((request) => (
+                    <TableRow key={request.id}>
+                      <TableCell className="font-medium">
+                        {request.employee_name}
+                      </TableCell>
+                      <TableCell>
+                        {getStatusBadge(request.status_name)}
+                      </TableCell>
+                      <TableCell>{request.leave_type_name}</TableCell>
+                      <TableCell>{formatDate(request.start_date)}</TableCell>
+                      <TableCell>{formatDate(request.end_date)}</TableCell>
+                      <TableCell>{request.total_days} days</TableCell>
+                      <TableCell>{formatDate(request.applied_at)}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleViewDetails(request)}
+                            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                          >
+                            <Eye className="h-4 w-4 mr-1" />
+                            View
+                          </Button>
+                          {request.status_name.toLowerCase() === 'pending' && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleApproveClick(request)}
+                                className="text-green-600 hover:text-green-700 hover:bg-green-50"
+                              >
+                                <Check className="h-4 w-4 mr-1" />
+                                Approve
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleRejectClick(request)}
+                                className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                              >
+                                <X className="h-4 w-4 mr-1" />
+                                Reject
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Pagination Controls */}
+          {sortedRequests.length > 0 && (
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">
+                  Rows per page:
+                </span>
+                <Select
+                  value={rowsPerPage.toString()}
+                  onValueChange={(value) => {
+                    setRowsPerPage(Number(value));
+                    setCurrentPage(1);
+                  }}
+                >
+                  <SelectTrigger className="w-[100px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="30">30</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="100">100</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center gap-4">
+                <p className="text-sm text-muted-foreground">
+                  Showing {(currentPage - 1) * rowsPerPage + 1} to{' '}
+                  {Math.min(currentPage * rowsPerPage, sortedRequests.length)}{' '}
+                  of {sortedRequests.length} results
+                </p>
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                    let pageNum;
+                    if (totalPages <= 5) {
+                      pageNum = i + 1;
+                    } else if (currentPage <= 3) {
+                      pageNum = i + 1;
+                    } else if (currentPage >= totalPages - 2) {
+                      pageNum = totalPages - 4 + i;
+                    } else {
+                      pageNum = currentPage - 2 + i;
+                    }
+                    return (
+                      <Button
+                        key={pageNum}
+                        variant={
+                          pageNum === currentPage ? 'default' : 'outline'
+                        }
+                        size="sm"
+                        onClick={() => setCurrentPage(pageNum)}
+                        className={
+                          pageNum === currentPage
+                            ? 'bg-black text-white hover:bg-black/90 min-w-[36px]'
+                            : 'min-w-[36px]'
+                        }
+                      >
+                        {pageNum}
+                      </Button>
+                    );
+                  })}
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setCurrentPage((prev) => Math.min(totalPages, prev + 1))
+                  }
+                  disabled={currentPage === totalPages}
+                >
+                  Next
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* View Details Dialog */}
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              Leave Request Details
+              {selectedRequest && getStatusBadge(selectedRequest.status_name)}
+            </DialogTitle>
+            <DialogDescription>
+              Complete information about this leave request
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedRequest && (
+            <div className="space-y-6 py-4">
+              {/* Employee Information */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">
+                    Employee
+                  </label>
+                  <p className="text-base font-semibold mt-1">
+                    {selectedRequest.employee_name}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">
+                    Employee No
+                  </label>
+                  <p className="text-base mt-1">
+                    {selectedRequest.employee_no}
+                  </p>
+                </div>
+              </div>
+
+              {/* Leave Type and Duration */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">
+                    Leave Type
+                  </label>
+                  <p className="text-base font-semibold mt-1">
+                    {selectedRequest.leave_type_name}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">
+                    Duration
+                  </label>
+                  <p className="text-base font-semibold mt-1">
+                    {selectedRequest.total_days}{' '}
+                    {selectedRequest.total_days === 1 ? 'day' : 'days'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Dates */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+                    <Calendar className="h-4 w-4" />
+                    Start Date
+                  </label>
+                  <p className="text-base mt-1">
+                    {formatDateLong(selectedRequest.start_date)}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+                    <Calendar className="h-4 w-4" />
+                    End Date
+                  </label>
+                  <p className="text-base mt-1">
+                    {formatDateLong(selectedRequest.end_date)}
+                  </p>
+                </div>
+              </div>
+
+              {/* Reason */}
+              <div>
+                <label className="text-sm font-medium text-muted-foreground">
+                  Reason
+                </label>
+                <p className="text-base mt-1 bg-gray-50 p-3 rounded-md border">
+                  {selectedRequest.leave_reason}
+                </p>
+              </div>
+
+              {/* Leave Address */}
+              {selectedRequest.leave_address && (
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">
+                    Leave Address
+                  </label>
+                  <p className="text-base mt-1 bg-gray-50 p-3 rounded-md border">
+                    {selectedRequest.leave_address}
+                  </p>
+                </div>
+              )}
+
+              {/* Backup Person */}
+              {selectedRequest.backup_person_name && (
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+                    <User className="h-4 w-4" />
+                    Backup Person
+                  </label>
+                  <p className="text-base mt-1">
+                    {selectedRequest.backup_person_name}
+                  </p>
+                </div>
+              )}
+
+              {/* Timeline */}
+              <div className="border-t pt-4">
+                <h3 className="text-sm font-semibold mb-3">Timeline</h3>
+                <div className="space-y-3">
+                  <div className="flex items-start gap-3">
+                    <div className="bg-blue-100 p-2 rounded-full">
+                      <FileText className="h-4 w-4 text-blue-600" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium">Request Submitted</p>
+                      <p className="text-sm text-muted-foreground">
+                        {formatDateLong(selectedRequest.applied_at)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {selectedRequest.status_name.toLowerCase() !== 'pending' && (
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={`p-2 rounded-full ${
+                          selectedRequest.status_name.toLowerCase() ===
+                          'approved'
+                            ? 'bg-green-100'
+                            : 'bg-red-100'
+                        }`}
+                      >
+                        {selectedRequest.status_name.toLowerCase() ===
+                        'approved' ? (
+                          <CheckCircle2 className="h-4 w-4 text-green-600" />
+                        ) : (
+                          <XCircle className="h-4 w-4 text-red-600" />
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">
+                          Request {selectedRequest.status_name}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {selectedRequest.approved_by_name || 'System'}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Rejection Reason */}
+              {selectedRequest.rejection_reason && (
+                <div className="border-t pt-4">
+                  <label className="text-sm font-medium text-muted-foreground">
+                    Rejection Reason
+                  </label>
+                  <div className="mt-2 p-4 rounded-md border-l-4 bg-red-50 border-red-500">
+                    <p className="text-sm">
+                      {selectedRequest.rejection_reason}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Leave Days Breakdown */}
+              {selectedRequest.days && selectedRequest.days.length > 0 && (
+                <div className="border-t pt-4">
+                  <label className="text-sm font-medium text-muted-foreground mb-2 block">
+                    Leave Days Breakdown
+                  </label>
+                  <div className="space-y-2">
+                    {selectedRequest.days.map((day: any, index: number) => (
+                      <div
+                        key={`${day.id}-${index}`}
+                        className="flex items-center justify-between text-sm p-2 bg-gray-50 rounded"
+                      >
+                        <span>{formatDate(day.leave_date)}</span>
+                        <Badge variant="outline" className="text-xs">
+                          {day.day_type === 'full_day'
+                            ? 'Full Day'
+                            : day.day_type === 'half_day_am'
+                            ? 'Half Day A.M.'
+                            : 'Half Day P.M.'}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              {selectedRequest.status_name.toLowerCase() === 'pending' && (
+                <div className="flex items-center justify-end gap-2 border-t pt-4">
+                  <Button
+                    variant="outline"
+                    onClick={() => setIsDialogOpen(false)}
+                  >
+                    Close
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setIsDialogOpen(false);
+                      handleRejectClick(selectedRequest);
+                    }}
+                    className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                  >
+                    <X className="h-4 w-4 mr-2" />
+                    Reject
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setIsDialogOpen(false);
+                      handleApproveClick(selectedRequest);
+                    }}
+                    className="bg-green-600 hover:bg-green-700"
+                  >
+                    <Check className="h-4 w-4 mr-2" />
+                    Approve
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Approve Confirmation Dialog */}
+      <Dialog open={isApproveDialogOpen} onOpenChange={setIsApproveDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Approve Leave Request</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to approve this leave request for{' '}
+              {selectedRequest?.employee_name}?
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <Card>
+              <CardContent className="pt-6 space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">
+                    Leave Type:
+                  </span>
+                  <span className="font-medium">
+                    {selectedRequest?.leave_type_name}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">
+                    Duration:
+                  </span>
+                  <span className="font-medium">
+                    {selectedRequest?.total_days} days
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">Period:</span>
+                  <span className="font-medium">
+                    {selectedRequest && formatDate(selectedRequest.start_date)}{' '}
+                    - {selectedRequest && formatDate(selectedRequest.end_date)}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setIsApproveDialogOpen(false)}
+              disabled={loading}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleApprove}
+              disabled={loading}
+              className="bg-green-600 hover:bg-green-700"
+            >
+              {loading ? 'Approving...' : 'Confirm Approval'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reject Dialog */}
+      <Dialog open={isRejectDialogOpen} onOpenChange={setIsRejectDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reject Leave Request</DialogTitle>
+            <DialogDescription>
+              Please provide a reason for rejecting this leave request from{' '}
+              {selectedRequest?.employee_name}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <Card>
+              <CardContent className="pt-6 space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">
+                    Leave Type:
+                  </span>
+                  <span className="font-medium">
+                    {selectedRequest?.leave_type_name}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">
+                    Duration:
+                  </span>
+                  <span className="font-medium">
+                    {selectedRequest?.total_days} days
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">Period:</span>
+                  <span className="font-medium">
+                    {selectedRequest && formatDate(selectedRequest.start_date)}{' '}
+                    - {selectedRequest && formatDate(selectedRequest.end_date)}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+            <div className="space-y-2">
+              <Label htmlFor="rejection-reason">Rejection Reason *</Label>
+              <Textarea
+                id="rejection-reason"
+                placeholder="Please explain why this leave request is being rejected..."
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                rows={4}
+                className="resize-none"
+              />
+            </div>
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setIsRejectDialogOpen(false)}
+              disabled={loading}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleReject}
+              disabled={loading || !rejectionReason.trim()}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {loading ? 'Rejecting...' : 'Confirm Rejection'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

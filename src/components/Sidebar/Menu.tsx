@@ -16,7 +16,8 @@ import {
   FileText,
   Briefcase,
   UserCog2,
-  CalendarCog,
+  CalendarIcon as CalendarCog,
+  CheckSquare,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -39,14 +40,25 @@ const menuItems = [
         icon: UserCog2,
       },
       {
-        title: 'Request Leave',
-        href: '/request-leave',
+        title: 'Leave',
         icon: FileText,
-      },
-      {
-        title: 'Leave Status',
-        href: '/leave-status',
-        icon: Clock,
+        children: [
+          {
+            title: 'Leave Status',
+            href: '/leave-status',
+            icon: Clock,
+          },
+          {
+            title: 'Request Leave',
+            href: '/request-leave',
+            icon: FileText,
+          },
+          {
+            title: 'Leave Approval',
+            href: '/leave-approval',
+            icon: CheckSquare,
+          },
+        ],
       },
       {
         title: 'Directory',
@@ -294,11 +306,10 @@ const Menu = () => {
                 {item.children && isExpanded && (
                   <div className="ml-6 mt-1 space-y-1">
                     {item.children.map((child, childIndex) => {
-                      const childFullUrl = `${item.href}${child.href}`;
-                      const isChildActive = activeMenu === child.href;
-                      const isChildExpanded = expandedMenus.includes(
-                        child.href
-                      );
+                      const childHref = child.href || '';
+                      const childFullUrl = `${item.href}${childHref}`;
+                      const isChildActive = activeMenu === childHref;
+                      const isChildExpanded = expandedMenus.includes(childHref);
                       const hasActiveGrandchild = child.children
                         ? child.children.some(
                             (grandchild: any) => grandchild.href === activeMenu
@@ -310,7 +321,7 @@ const Menu = () => {
                           {/* Child Menu Item */}
                           {child.children ? (
                             <div
-                              onClick={() => toggleMenu(child.href)}
+                              onClick={() => toggleMenu(childHref)}
                               className={`flex items-center justify-between py-2 px-3 mx-2 cursor-pointer rounded-md transition-all duration-200 ${
                                 isChildActive || hasActiveGrandchild
                                   ? 'bg-blue-50 text-blue-700'
@@ -374,7 +385,7 @@ const Menu = () => {
                             <div className="ml-6 mt-1 space-y-1">
                               {child.children.map(
                                 (grandchild: any, grandchildIndex: number) => {
-                                  const grandchildFullUrl = `${item.href}${child.href}${grandchild.href}`;
+                                  const grandchildFullUrl = `${item.href}${childHref}${grandchild.href}`;
                                   const isGrandchildActive =
                                     activeMenu === grandchild.href;
 

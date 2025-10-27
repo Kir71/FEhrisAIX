@@ -23,6 +23,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import { useEffect } from 'react';
+import Link from 'next/link';
 import useAuthStore from '@/lib/stores/global/user';
 
 export default function HRISHomepage() {
@@ -156,6 +157,25 @@ export default function HRISHomepage() {
   const anniversaries =
     completeProfile?.celebrations?.anniversaries?.data || [];
 
+  const leaveBalances =
+    completeProfile?.leaveBalances?.[0]?.balances_array?.slice(0, 3) || [];
+
+  const getLeaveIcon = (leaveTypeName: string) => {
+    const lowerName = leaveTypeName.toLowerCase();
+    if (lowerName.includes('annual')) return Calendar;
+    if (lowerName.includes('sick')) return Smile;
+    return AlertCircle;
+  };
+
+  const getCardColor = (index: number) => {
+    const colors = [
+      'border-chart-1/30 bg-gradient-to-br from-chart-1/10 to-chart-1/5',
+      'border-chart-2/30 bg-gradient-to-br from-chart-2/10 to-chart-2/5',
+      'border-chart-4/30 bg-gradient-to-br from-chart-4/10 to-chart-4/5',
+    ];
+    return colors[index] || colors[0];
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <div className=" px-4 py-8 sm:px-6 lg:px-8">
@@ -254,66 +274,115 @@ export default function HRISHomepage() {
           {/* Left Column - 2 cols */}
           <div className="space-y-6 lg:col-span-2">
             {/* Leave Balances */}
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Card className="border-chart-1/30 bg-gradient-to-br from-chart-1/10 to-chart-1/5">
-                <CardHeader className="pb-3">
-                  <CardTitle className="flex items-center gap-2 text-sm font-medium">
-                    <Calendar className="h-4 w-4" />
-                    Annual Leave
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    <div className="flex items-end justify-between">
-                      <span className="text-3xl font-bold">3</span>
-                      <span className="text-sm text-muted-foreground">
-                        of 15 days
-                      </span>
-                    </div>
-                    <Progress value={20} className="h-2" />
-                  </div>
-                </CardContent>
-              </Card>
+            <div>
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-lg font-semibold">Leave Balance</h2>
+                <Link href="/user/leave-status?tab=balance">
+                  <Button variant="ghost" size="sm">
+                    View All
+                  </Button>
+                </Link>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                {leaveBalances.length > 0 ? (
+                  leaveBalances.map((balance, index) => {
+                    const Icon = getLeaveIcon(balance.leave_type_name);
+                    const progress =
+                      balance.entitled_days > 0
+                        ? Math.round(
+                            (balance.used_days / balance.entitled_days) * 100
+                          )
+                        : 0;
 
-              <Card className="border-chart-2/30 bg-gradient-to-br from-chart-2/10 to-chart-2/5">
-                <CardHeader className="pb-3">
-                  <CardTitle className="flex items-center gap-2 text-sm font-medium">
-                    <Smile className="h-4 w-4" />
-                    Sick Leave
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    <div className="flex items-end justify-between">
-                      <span className="text-3xl font-bold">2</span>
-                      <span className="text-sm text-muted-foreground">
-                        of 10 days
-                      </span>
-                    </div>
-                    <Progress value={20} className="h-2" />
-                  </div>
-                </CardContent>
-              </Card>
+                    return (
+                      <Card key={balance.id} className={getCardColor(index)}>
+                        <CardHeader className="pb-3">
+                          <CardTitle className="flex items-center gap-2 text-sm font-medium">
+                            <Icon className="h-4 w-4" />
+                            {balance.leave_type_name}
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="space-y-2">
+                            <div className="flex items-end justify-between">
+                              <span className="text-3xl font-bold">
+                                {balance.used_days}
+                              </span>
+                              <span className="text-sm text-muted-foreground">
+                                of {balance.entitled_days} days
+                              </span>
+                            </div>
+                            <Progress value={progress} className="h-2" />
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+                  })
+                ) : (
+                  // Fallback to show loading or empty state
+                  <>
+                    <Card className="border-chart-1/30 bg-gradient-to-br from-chart-1/10 to-chart-1/5">
+                      <CardHeader className="pb-3">
+                        <CardTitle className="flex items-center gap-2 text-sm font-medium">
+                          <Calendar className="h-4 w-4" />
+                          Annual Leave
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-2">
+                          <div className="flex items-end justify-between">
+                            <span className="text-3xl font-bold">-</span>
+                            <span className="text-sm text-muted-foreground">
+                              of - days
+                            </span>
+                          </div>
+                          <Progress value={0} className="h-2" />
+                        </div>
+                      </CardContent>
+                    </Card>
 
-              <Card className="border-chart-4/30 bg-gradient-to-br from-chart-4/10 to-chart-4/5">
-                <CardHeader className="pb-3">
-                  <CardTitle className="flex items-center gap-2 text-sm font-medium">
-                    <AlertCircle className="h-4 w-4" />
-                    Emergency
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    <div className="flex items-end justify-between">
-                      <span className="text-3xl font-bold">1</span>
-                      <span className="text-sm text-muted-foreground">
-                        of 3 days
-                      </span>
-                    </div>
-                    <Progress value={33} className="h-2" />
-                  </div>
-                </CardContent>
-              </Card>
+                    <Card className="border-chart-2/30 bg-gradient-to-br from-chart-2/10 to-chart-2/5">
+                      <CardHeader className="pb-3">
+                        <CardTitle className="flex items-center gap-2 text-sm font-medium">
+                          <Smile className="h-4 w-4" />
+                          Sick Leave
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-2">
+                          <div className="flex items-end justify-between">
+                            <span className="text-3xl font-bold">-</span>
+                            <span className="text-sm text-muted-foreground">
+                              of - days
+                            </span>
+                          </div>
+                          <Progress value={0} className="h-2" />
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Card className="border-chart-4/30 bg-gradient-to-br from-chart-4/10 to-chart-4/5">
+                      <CardHeader className="pb-3">
+                        <CardTitle className="flex items-center gap-2 text-sm font-medium">
+                          <AlertCircle className="h-4 w-4" />
+                          Emergency
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-2">
+                          <div className="flex items-end justify-between">
+                            <span className="text-3xl font-bold">-</span>
+                            <span className="text-sm text-muted-foreground">
+                              of - days
+                            </span>
+                          </div>
+                          <Progress value={0} className="h-2" />
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </>
+                )}
+              </div>
             </div>
 
             <Card>

@@ -1,8 +1,9 @@
 'use client';
-import { useState, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useMemo, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -12,8 +13,9 @@ import {
   User,
   FileText,
   Eye,
-  ChevronLeft,
   ChevronRight,
+  ArrowUpDown,
+  CalendarIcon,
 } from 'lucide-react';
 import {
   Table,
@@ -38,6 +40,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import { Calendar as CalendarComponent } from '@/components/ui/calendar';
+import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
+import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
+import { useLeaveApplicationStore } from '@/lib/stores/hr/leave-applications';
+import useAuthStore from '@/lib/stores/global/user';
 
 const formatDate = (dateString: string) => {
   return new Date(dateString).toLocaleDateString('en-US', {
@@ -58,14 +71,25 @@ const formatDateLong = (dateString: string) => {
 
 export default function LeaveStatusPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [selectedRequest, setSelectedRequest] = useState<any>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const itemsPerPage = 5;
+  const [rowsPerPage, setRowsPerPage] = useState(30);
+  const [submittedDate, setSubmittedDate] = useState<Date | undefined>(
+    undefined
+  );
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+
+  const [activeTab, setActiveTab] = useState('status');
+  const { getEmployeeCompleteProfile, completeProfile } = useEmployeeStore();
+  const { userDetails } = useAuthStore();
+  const { leaveApplications, getEmployeeLeaveApplications } =
+    useLeaveApplicationStore();
 
   const handleBack = () => {
-    router.push('/user');
+    router.back();
   };
 
   const handleViewDetails = (request: any) => {
@@ -73,110 +97,78 @@ export default function LeaveStatusPage() {
     setIsDialogOpen(true);
   };
 
-  const leaveRequests = [
-    {
-      id: 1,
-      type: 'Annual Leave',
-      startDate: '2025-01-15',
-      endDate: '2025-01-17',
-      days: 3,
-      reason: 'Family vacation',
-      status: 'Approved',
-      approver: 'John Smith',
-      submittedDate: '2025-01-05',
-      approvedDate: '2025-01-06',
-      comments: 'Approved. Enjoy your vacation!',
-    },
-    {
-      id: 2,
-      type: 'Sick Leave',
-      startDate: '2025-01-10',
-      endDate: '2025-01-11',
-      days: 2,
-      reason: 'Medical appointment',
-      status: 'Pending',
-      approver: 'John Smith',
-      submittedDate: '2025-01-08',
-      approvedDate: null,
-      comments: null,
-    },
-    {
-      id: 3,
-      type: 'Emergency',
-      startDate: '2024-12-20',
-      endDate: '2024-12-20',
-      days: 1,
-      reason: 'Family emergency',
-      status: 'Approved',
-      approver: 'John Smith',
-      submittedDate: '2024-12-19',
-      approvedDate: '2024-12-19',
-      comments: 'Emergency leave approved.',
-    },
-    {
-      id: 4,
-      type: 'Annual Leave',
-      startDate: '2024-12-01',
-      endDate: '2024-12-05',
-      days: 5,
-      reason: 'Year-end holiday',
-      status: 'Rejected',
-      approver: 'John Smith',
-      submittedDate: '2024-11-20',
-      approvedDate: '2024-11-22',
-      comments: 'Insufficient leave balance. Please check your available days.',
-    },
-    {
-      id: 5,
-      type: 'Sick Leave',
-      startDate: '2024-11-15',
-      endDate: '2024-11-16',
-      days: 2,
-      reason: 'Flu symptoms',
-      status: 'Approved',
-      approver: 'John Smith',
-      submittedDate: '2024-11-14',
-      approvedDate: '2024-11-14',
-      comments: 'Get well soon!',
-    },
-    {
-      id: 6,
-      type: 'Annual Leave',
-      startDate: '2024-10-10',
-      endDate: '2024-10-12',
-      days: 3,
-      reason: 'Personal matters',
-      status: 'Pending',
-      approver: 'John Smith',
-      submittedDate: '2024-10-01',
-      approvedDate: null,
-      comments: null,
-    },
-    {
-      id: 7,
-      type: 'Sick Leave',
-      startDate: '2024-09-05',
-      endDate: '2024-09-06',
-      days: 2,
-      reason: 'Doctor appointment',
-      status: 'Rejected',
-      approver: 'John Smith',
-      submittedDate: '2024-09-01',
-      approvedDate: '2024-09-02',
-      comments: 'Please provide medical certificate.',
-    },
-  ];
+  const handleTabChange = (value: string) => {
+    setActiveTab(value);
+    router.push(`/user/leave-status?tab=${value}`);
+  };
+
+  useEffect(() => {
+    if (userDetails?.employee_id) {
+      getEmployeeCompleteProfile(Number(userDetails.employee_id));
+      getEmployeeLeaveApplications(Number(userDetails.employee_id));
+    }
+  }, [
+    userDetails?.employee_id,
+    getEmployeeCompleteProfile,
+    getEmployeeLeaveApplications,
+  ]);
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam) {
+      const tabMap: Record<string, string> = {
+        status: 'status',
+        'leave-status': 'status',
+        entitlement: 'entitlement',
+        'leave-entitlement': 'entitlement',
+        balance: 'balance',
+        'leave-balance': 'balance',
+      };
+      const mappedTab = tabMap[tabParam];
+      if (mappedTab) {
+        setActiveTab(mappedTab);
+      }
+    }
+  }, [searchParams]);
 
   const filteredRequests = useMemo(() => {
-    if (statusFilter === 'all') return leaveRequests;
-    return leaveRequests.filter((request) => request.status === statusFilter);
-  }, [statusFilter]);
+    return leaveApplications.filter((request) => {
+      if (
+        statusFilter !== 'all' &&
+        request.status_name.toLowerCase() !== statusFilter.toLowerCase()
+      ) {
+        return false;
+      }
 
-  const totalPages = Math.ceil(filteredRequests.length / itemsPerPage);
+      if (submittedDate) {
+        const requestSubmittedDate = new Date(request.applied_at);
+        requestSubmittedDate.setHours(0, 0, 0, 0);
+
+        const filterDate = new Date(submittedDate);
+        filterDate.setHours(0, 0, 0, 0);
+
+        if (requestSubmittedDate.getTime() !== filterDate.getTime()) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [statusFilter, submittedDate, leaveApplications]);
+
+  const sortedRequests = useMemo(() => {
+    return [...filteredRequests].sort((a, b) => {
+      const dateA = new Date(a.start_date).getTime();
+      const dateB = new Date(b.start_date).getTime();
+      return sortOrder === 'asc' ? dateA - dateB : dateB - dateA;
+    });
+  }, [filteredRequests, sortOrder]);
+
+  const totalPages = Math.ceil(sortedRequests.length / rowsPerPage);
   const paginatedRequests = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredRequests.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredRequests, currentPage]);
+    const startIndex = (currentPage - 1) * rowsPerPage;
+    return sortedRequests.slice(startIndex, startIndex + rowsPerPage);
+  }, [sortedRequests, currentPage, rowsPerPage]);
 
   const handleStatusFilterChange = (value: string) => {
     setStatusFilter(value);
@@ -184,31 +176,37 @@ export default function LeaveStatusPage() {
   };
 
   const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'Approved':
-        return (
-          <Badge className="bg-green-100 text-green-800 hover:bg-green-100 flex items-center gap-1 w-fit">
-            <CheckCircle2 className="h-3 w-3" />
-            Approved
-          </Badge>
-        );
-      case 'Pending':
-        return (
-          <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100 flex items-center gap-1 w-fit">
-            <Clock className="h-3 w-3" />
-            Pending
-          </Badge>
-        );
-      case 'Rejected':
-        return (
-          <Badge className="bg-red-100 text-red-800 hover:bg-red-100 flex items-center gap-1 w-fit">
-            <XCircle className="h-3 w-3" />
-            Rejected
-          </Badge>
-        );
-      default:
-        return <Badge>{status}</Badge>;
+    const statusLower = status.toLowerCase();
+
+    if (statusLower === 'approved') {
+      return (
+        <Badge className="bg-green-100 text-green-800 hover:bg-green-100 flex items-center gap-1 w-fit">
+          <CheckCircle2 className="h-3 w-3" />
+          Approved
+        </Badge>
+      );
     }
+
+    if (statusLower === 'pending' || statusLower === 'pending approval') {
+      return (
+        <Badge className="bg-gray-100 text-gray-700 hover:bg-gray-100 flex items-center gap-1 w-fit">
+          <Clock className="h-3 w-3" />
+          Pending Approval
+        </Badge>
+      );
+    }
+
+    if (statusLower === 'rejected') {
+      return (
+        <Badge className="bg-red-100 text-red-800 hover:bg-red-100 flex items-center gap-1 w-fit">
+          <XCircle className="h-3 w-3" />
+          Rejected
+        </Badge>
+      );
+    }
+
+    // Default badge for any other status
+    return <Badge className="bg-gray-100 text-gray-700">{status}</Badge>;
   };
 
   return (
@@ -229,10 +227,35 @@ export default function LeaveStatusPage() {
 
       {/* Main Content */}
       <div className="px-4 py-8 sm:px-6 lg:px-8 mx-auto">
-        <Card>
-          <div className="p-6">
-            {/* Filter Section */}
-            <div className="flex items-center justify-between mb-6">
+        <Tabs
+          value={activeTab}
+          onValueChange={handleTabChange}
+          className="w-full"
+        >
+          <TabsList className="grid w-full grid-cols-3 mb-6">
+            <TabsTrigger
+              value="status"
+              className="data-[state=active]:text-blue-600"
+            >
+              Leave Status
+            </TabsTrigger>
+            <TabsTrigger
+              value="entitlement"
+              className="data-[state=active]:text-blue-600"
+            >
+              Leave Entitlement
+            </TabsTrigger>
+            <TabsTrigger
+              value="balance"
+              className="data-[state=active]:text-blue-600"
+            >
+              Leave Balance
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="status">
+            <div className="space-y-4">
+              {/* Filter Section */}
               <div className="flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">
                   Filter by status:
@@ -246,136 +269,343 @@ export default function LeaveStatusPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Status</SelectItem>
-                    <SelectItem value="Approved">Approved</SelectItem>
-                    <SelectItem value="Pending">Pending</SelectItem>
-                    <SelectItem value="Rejected">Rejected</SelectItem>
+                    <SelectItem value="approved">Approved</SelectItem>
+                    <SelectItem value="pending">Pending</SelectItem>
+                    <SelectItem value="rejected">Rejected</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-            </div>
 
-            <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Leave Type</TableHead>
-                    <TableHead>Start Date</TableHead>
-                    <TableHead>End Date</TableHead>
-                    <TableHead>Days</TableHead>
-                    <TableHead>Reason</TableHead>
-                    <TableHead>Approver</TableHead>
-                    <TableHead>Submitted</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paginatedRequests.length === 0 ? (
+              {/* Date Filter */}
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">
+                    Submitted on:
+                  </span>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className={cn(
+                          'w-[180px] justify-start text-left font-normal',
+                          !submittedDate && 'text-muted-foreground'
+                        )}
+                      >
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {submittedDate
+                          ? format(submittedDate, 'dd MMM yyyy')
+                          : 'Select date'}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      className="w-auto p-0"
+                      align="start"
+                      side="top"
+                      sideOffset={4}
+                    >
+                      <CalendarComponent
+                        mode="single"
+                        selected={submittedDate}
+                        onSelect={setSubmittedDate}
+                        initialFocus
+                        className="w-[320px]"
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+
+                {submittedDate && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSubmittedDate(undefined)}
+                  >
+                    Clear date
+                  </Button>
+                )}
+              </div>
+
+              {/* Table */}
+              <div className="border rounded-lg overflow-hidden">
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={9} className="text-center py-12">
-                        <FileText className="h-12 w-12 mx-auto mb-4 opacity-50 text-muted-foreground" />
-                        <p className="text-muted-foreground">
-                          No leave requests found
-                        </p>
-                      </TableCell>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Leave Type</TableHead>
+                      <TableHead>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 px-2 hover:bg-transparent"
+                          onClick={() =>
+                            setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')
+                          }
+                        >
+                          Start Date
+                          <ArrowUpDown className="ml-2 h-4 w-4" />
+                        </Button>
+                      </TableHead>
+                      <TableHead>End Date</TableHead>
+                      <TableHead>Submitted</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
-                  ) : (
-                    paginatedRequests.map((request) => (
-                      <TableRow key={request.id}>
-                        <TableCell>{getStatusBadge(request.status)}</TableCell>
-                        <TableCell className="font-medium">
-                          {request.type}
-                        </TableCell>
-                        <TableCell>{formatDate(request.startDate)}</TableCell>
-                        <TableCell>{formatDate(request.endDate)}</TableCell>
-                        <TableCell>{request.days}</TableCell>
-                        <TableCell className="max-w-xs truncate">
-                          {request.reason}
-                        </TableCell>
-                        <TableCell>{request.approver}</TableCell>
-                        <TableCell>
-                          {formatDate(request.submittedDate)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleViewDetails(request)}
-                            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                          >
-                            <Eye className="h-4 w-4 mr-1" />
-                            More
-                          </Button>
+                  </TableHeader>
+                  <TableBody>
+                    {paginatedRequests.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-center py-12">
+                          <FileText className="h-12 w-12 mx-auto mb-4 opacity-50 text-muted-foreground" />
+                          <p className="text-muted-foreground">
+                            No leave requests found
+                          </p>
                         </TableCell>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
+                    ) : (
+                      paginatedRequests.map((request) => (
+                        <TableRow key={request.id}>
+                          <TableCell>
+                            {getStatusBadge(request.status_name)}
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            {request.leave_type_name}
+                          </TableCell>
+                          <TableCell>
+                            {formatDate(request.start_date)}
+                          </TableCell>
+                          <TableCell>{formatDate(request.end_date)}</TableCell>
+                          <TableCell>
+                            {formatDate(request.applied_at)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleViewDetails(request)}
+                              className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                            >
+                              <Eye className="h-4 w-4 mr-1" />
+                              More
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
 
-            {/* Pagination Controls */}
-            {filteredRequests.length > 0 && (
-              <div className="flex items-center justify-between mt-4">
-                <p className="text-sm text-muted-foreground">
-                  Showing {(currentPage - 1) * itemsPerPage + 1} to{' '}
-                  {Math.min(
-                    currentPage * itemsPerPage,
-                    filteredRequests.length
-                  )}{' '}
-                  of {filteredRequests.length} results
-                </p>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      setCurrentPage((prev) => Math.max(1, prev - 1))
-                    }
-                    disabled={currentPage === 1}
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                    Previous
-                  </Button>
-                  <div className="flex items-center gap-1">
-                    {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-                      (page) => (
-                        <Button
-                          key={page}
-                          variant={currentPage === page ? 'default' : 'outline'}
-                          size="sm"
-                          onClick={() => setCurrentPage(page)}
-                          className="w-8 h-8 p-0"
-                        >
-                          {page}
-                        </Button>
+              {/* Pagination Controls */}
+              {sortedRequests.length > 0 && (
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">
+                      Rows per page:
+                    </span>
+                    <Select
+                      value={rowsPerPage.toString()}
+                      onValueChange={(value) => {
+                        setRowsPerPage(Number(value));
+                        setCurrentPage(1);
+                      }}
+                    >
+                      <SelectTrigger className="w-[100px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="10">10</SelectItem>
+                        <SelectItem value="30">30</SelectItem>
+                        <SelectItem value="50">50</SelectItem>
+                        <SelectItem value="100">100</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="flex items-center gap-4">
+                    <p className="text-sm text-muted-foreground">
+                      Showing {(currentPage - 1) * rowsPerPage + 1} to{' '}
+                      {Math.min(
+                        currentPage * rowsPerPage,
+                        sortedRequests.length
+                      )}{' '}
+                      of {sortedRequests.length} results
+                    </p>
+                    <div className="flex items-center gap-1">
+                      {Array.from(
+                        { length: Math.min(totalPages, 5) },
+                        (_, i) => {
+                          let pageNum;
+                          if (totalPages <= 5) {
+                            pageNum = i + 1;
+                          } else if (currentPage <= 3) {
+                            pageNum = i + 1;
+                          } else if (currentPage >= totalPages - 2) {
+                            pageNum = totalPages - 4 + i;
+                          } else {
+                            pageNum = currentPage - 2 + i;
+                          }
+                          return (
+                            <Button
+                              key={pageNum}
+                              variant={
+                                pageNum === currentPage ? 'default' : 'outline'
+                              }
+                              size="sm"
+                              onClick={() => setCurrentPage(pageNum)}
+                              className={
+                                pageNum === currentPage
+                                  ? 'bg-black text-white hover:bg-black/90 min-w-[36px]'
+                                  : 'min-w-[36px]'
+                              }
+                            >
+                              {pageNum}
+                            </Button>
+                          );
+                        }
+                      )}
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        setCurrentPage((prev) => Math.min(totalPages, prev + 1))
+                      }
+                      disabled={currentPage === totalPages}
+                    >
+                      Next
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="entitlement">
+            <Card>
+              <CardHeader>
+                <CardTitle>Leave Entitlement</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {completeProfile?.leaveEntitlements &&
+                completeProfile.leaveEntitlements.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {Object.entries(
+                      completeProfile.leaveEntitlements[0].entitlements
+                    ).map(([code, entitlement]) => (
+                      <Card key={code}>
+                        <CardContent className="pt-6 space-y-3">
+                          <div className="flex items-start justify-between">
+                            <h4 className="font-semibold text-lg">
+                              {entitlement.leave_type_name}
+                            </h4>
+                            {entitlement.is_paid && (
+                              <Badge variant="secondary" className="text-xs">
+                                Paid
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="space-y-2">
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-muted-foreground">
+                                Total Entitlement:
+                              </span>
+                              <span className="font-semibold text-lg">
+                                {entitlement.entitled_days} days
+                              </span>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-12">
+                    <FileText className="h-12 w-12 mx-auto mb-4 opacity-50 text-muted-foreground" />
+                    <p className="text-muted-foreground">
+                      No leave entitlement data available
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="balance">
+            <Card>
+              <CardHeader>
+                <CardTitle>Leave Balance</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {completeProfile?.leaveBalances &&
+                completeProfile.leaveBalances.length > 0 &&
+                completeProfile.leaveBalances[0]?.balances_array ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {completeProfile.leaveBalances[0].balances_array.map(
+                      (balance) => (
+                        <Card key={balance.leave_type_id}>
+                          <CardContent className="pt-6 space-y-4">
+                            <div className="flex items-start justify-between">
+                              <h4 className="font-semibold text-lg">
+                                {balance.leave_type_name}
+                              </h4>
+                              {balance.is_paid && (
+                                <Badge variant="secondary" className="text-xs">
+                                  Paid
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="space-y-3">
+                              <div className="flex justify-between items-center">
+                                <span className="text-sm text-muted-foreground">
+                                  Entitled:
+                                </span>
+                                <span className="font-semibold">
+                                  {balance.entitled_days} days
+                                </span>
+                              </div>
+                              <div className="flex justify-between items-center">
+                                <span className="text-sm text-muted-foreground">
+                                  Used:
+                                </span>
+                                <span className="font-semibold text-orange-600">
+                                  {balance.used_days} days
+                                </span>
+                              </div>
+                              <div className="flex justify-between items-center pt-2 border-t">
+                                <span className="text-sm font-medium">
+                                  Remaining:
+                                </span>
+                                <span className="font-bold text-green-600 text-lg">
+                                  {balance.balance_days} days
+                                </span>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
                       )
                     )}
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      setCurrentPage((prev) => Math.min(totalPages, prev + 1))
-                    }
-                    disabled={currentPage === totalPages}
-                  >
-                    Next
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        </Card>
+                ) : (
+                  <div className="text-center py-12">
+                    <FileText className="h-12 w-12 mx-auto mb-4 opacity-50 text-muted-foreground" />
+                    <p className="text-muted-foreground">
+                      No leave balance data available
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
 
+      {/* Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               Leave Request Details
-              {selectedRequest && getStatusBadge(selectedRequest.status)}
+              {selectedRequest && getStatusBadge(selectedRequest.status_name)}
             </DialogTitle>
             <DialogDescription>
               Complete information about this leave request
@@ -391,7 +621,7 @@ export default function LeaveStatusPage() {
                     Leave Type
                   </label>
                   <p className="text-base font-semibold mt-1">
-                    {selectedRequest.type}
+                    {selectedRequest.leave_type_name}
                   </p>
                 </div>
                 <div>
@@ -399,8 +629,8 @@ export default function LeaveStatusPage() {
                     Duration
                   </label>
                   <p className="text-base font-semibold mt-1">
-                    {selectedRequest.days}{' '}
-                    {selectedRequest.days === 1 ? 'day' : 'days'}
+                    {selectedRequest.total_days}{' '}
+                    {selectedRequest.total_days === 1 ? 'day' : 'days'}
                   </p>
                 </div>
               </div>
@@ -413,7 +643,7 @@ export default function LeaveStatusPage() {
                     Start Date
                   </label>
                   <p className="text-base mt-1">
-                    {formatDateLong(selectedRequest.startDate)}
+                    {formatDateLong(selectedRequest.start_date)}
                   </p>
                 </div>
                 <div>
@@ -422,7 +652,7 @@ export default function LeaveStatusPage() {
                     End Date
                   </label>
                   <p className="text-base mt-1">
-                    {formatDateLong(selectedRequest.endDate)}
+                    {formatDateLong(selectedRequest.end_date)}
                   </p>
                 </div>
               </div>
@@ -433,9 +663,21 @@ export default function LeaveStatusPage() {
                   Reason
                 </label>
                 <p className="text-base mt-1 bg-gray-50 p-3 rounded-md border">
-                  {selectedRequest.reason}
+                  {selectedRequest.leave_reason}
                 </p>
               </div>
+
+              {/* Leave Address */}
+              {selectedRequest.leave_address && (
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">
+                    Leave Address
+                  </label>
+                  <p className="text-base mt-1 bg-gray-50 p-3 rounded-md border">
+                    {selectedRequest.leave_address}
+                  </p>
+                </div>
+              )}
 
               {/* Approver Information */}
               <div>
@@ -443,8 +685,23 @@ export default function LeaveStatusPage() {
                   <User className="h-4 w-4" />
                   Approver
                 </label>
-                <p className="text-base mt-1">{selectedRequest.approver}</p>
+                <p className="text-base mt-1">
+                  {selectedRequest.approved_by_name || 'Pending approval'}
+                </p>
               </div>
+
+              {/* Backup Person */}
+              {selectedRequest.backup_person_name && (
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+                    <User className="h-4 w-4" />
+                    Backup Person
+                  </label>
+                  <p className="text-base mt-1">
+                    {selectedRequest.backup_person_name}
+                  </p>
+                </div>
+              )}
 
               {/* Timeline */}
               <div className="border-t pt-4">
@@ -457,36 +714,34 @@ export default function LeaveStatusPage() {
                     <div>
                       <p className="text-sm font-medium">Request Submitted</p>
                       <p className="text-sm text-muted-foreground">
-                        {formatDateLong(selectedRequest.submittedDate)}
+                        {formatDateLong(selectedRequest.applied_at)}
                       </p>
                     </div>
                   </div>
 
-                  {selectedRequest.approvedDate && (
+                  {selectedRequest.status_name.toLowerCase() !== 'pending' && (
                     <div className="flex items-start gap-3">
                       <div
                         className={`p-2 rounded-full ${
-                          selectedRequest.status === 'Approved'
+                          selectedRequest.status_name.toLowerCase() ===
+                          'approved'
                             ? 'bg-green-100'
-                            : selectedRequest.status === 'Rejected'
-                            ? 'bg-red-100'
-                            : 'bg-yellow-100'
+                            : 'bg-red-100'
                         }`}
                       >
-                        {selectedRequest.status === 'Approved' ? (
+                        {selectedRequest.status_name.toLowerCase() ===
+                        'approved' ? (
                           <CheckCircle2 className="h-4 w-4 text-green-600" />
-                        ) : selectedRequest.status === 'Rejected' ? (
-                          <XCircle className="h-4 w-4 text-red-600" />
                         ) : (
-                          <Clock className="h-4 w-4 text-yellow-600" />
+                          <XCircle className="h-4 w-4 text-red-600" />
                         )}
                       </div>
                       <div>
                         <p className="text-sm font-medium">
-                          Request {selectedRequest.status}
+                          Request {selectedRequest.status_name}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                          {formatDateLong(selectedRequest.approvedDate)}
+                          {selectedRequest.approved_by_name || 'System'}
                         </p>
                       </div>
                     </div>
@@ -494,22 +749,42 @@ export default function LeaveStatusPage() {
                 </div>
               </div>
 
-              {/* Comments */}
-              {selectedRequest.comments && (
+              {/* Rejection Reason */}
+              {selectedRequest.rejection_reason && (
                 <div className="border-t pt-4">
                   <label className="text-sm font-medium text-muted-foreground">
-                    Approver Comments
+                    Rejection Reason
                   </label>
-                  <div
-                    className={`mt-2 p-4 rounded-md border-l-4 ${
-                      selectedRequest.status === 'Approved'
-                        ? 'bg-green-50 border-green-500'
-                        : selectedRequest.status === 'Rejected'
-                        ? 'bg-red-50 border-red-500'
-                        : 'bg-yellow-50 border-yellow-500'
-                    }`}
-                  >
-                    <p className="text-sm">{selectedRequest.comments}</p>
+                  <div className="mt-2 p-4 rounded-md border-l-4 bg-red-50 border-red-500">
+                    <p className="text-sm">
+                      {selectedRequest.rejection_reason}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Leave Days Breakdown */}
+              {selectedRequest.days && selectedRequest.days.length > 0 && (
+                <div className="border-t pt-4">
+                  <label className="text-sm font-medium text-muted-foreground mb-2 block">
+                    Leave Days Breakdown
+                  </label>
+                  <div className="space-y-2">
+                    {selectedRequest.days.map((day: any, index: number) => (
+                      <div
+                        key={`${day.id}-${index}`}
+                        className="flex items-center justify-between text-sm p-2 bg-gray-50 rounded"
+                      >
+                        <span>{formatDate(day.leave_date)}</span>
+                        <Badge variant="outline" className="text-xs">
+                          {day.day_type === 'full_day'
+                            ? 'Full Day'
+                            : day.day_type === 'half_day_am'
+                            ? 'Half Day A.M.'
+                            : 'Half Day P.M.'}
+                        </Badge>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
