@@ -27,7 +27,7 @@ import { useEffect, useState } from 'react';
 const menuItems = [
   {
     title: 'Home',
-    href: '/user',
+    href: '/',
     icon: LayoutDashboard,
   },
   {
@@ -90,7 +90,7 @@ const menuItems = [
       },
       {
         title: 'Employee',
-        href: '/',
+        href: '/employee',
         icon: Users,
       },
       {
@@ -177,22 +177,47 @@ const Menu = () => {
     const prefix = pathName.split('/')[1];
     setUrlPrefix(`/${prefix}`);
 
-    const path = pathName.replace(`/${prefix}`, '') || '/';
+    const pathWithoutPrefix = pathName.replace(`/${prefix}`, '') || '/';
+    const path = pathWithoutPrefix.split('?')[0].split('#')[0];
     setActiveMenu(path);
 
     menuItems.forEach((item) => {
       if (item.children) {
         const hasActiveChild = item.children.some((child) => {
           if (child.children) {
-            return child.children.some(
-              (grandchild) => grandchild.href === path
-            );
+            return child.children.some((grandchild) => {
+              const grandchildFullUrl = `${item.href}${child.href || ''}${
+                grandchild.href
+              }`;
+              return pathName === grandchildFullUrl;
+            });
           }
-          return child.href === path;
+          const childFullUrl = `${item.href}${child.href || ''}`;
+          return pathName === childFullUrl;
         });
         if (hasActiveChild && !expandedMenus.includes(item.href)) {
           setExpandedMenus((prev) => [...prev, item.href]);
         }
+
+        // Also expand child menus if they have active grandchildren
+        item.children.forEach((child) => {
+          if (child.children) {
+            const hasActiveGrandchild = child.children.some(
+              (grandchild: any) => {
+                const grandchildFullUrl = `${item.href}${child.href || ''}${
+                  grandchild.href
+                }`;
+                return pathName === grandchildFullUrl;
+              }
+            );
+            if (
+              hasActiveGrandchild &&
+              !expandedMenus.includes(child.href || '')
+            ) {
+              setExpandedMenus((prev) => [...prev, child.href || '']);
+            }
+          }
+        });
       }
     });
   }, [pathName]);
@@ -209,11 +234,15 @@ const Menu = () => {
     if (item.children) {
       return item.children.some((child: any) => {
         if (child.children) {
-          return child.children.some(
-            (grandchild: any) => grandchild.href === activeMenu
-          );
+          return child.children.some((grandchild: any) => {
+            const grandchildFullUrl = `${item.href}${child.href || ''}${
+              grandchild.href
+            }`;
+            return pathName === grandchildFullUrl;
+          });
         }
-        return child.href === activeMenu;
+        const childFullUrl = `${item.href}${child.href || ''}`;
+        return pathName === childFullUrl;
       });
     }
     return false;
@@ -314,12 +343,13 @@ const Menu = () => {
                     {item.children.map((child, childIndex) => {
                       const childHref = child.href || '';
                       const childFullUrl = `${item.href}${childHref}`;
-                      const isChildActive = activeMenu === childHref;
+                      const isChildActive = pathName === childFullUrl;
                       const isChildExpanded = expandedMenus.includes(childHref);
                       const hasActiveGrandchild = child.children
-                        ? child.children.some(
-                            (grandchild: any) => grandchild.href === activeMenu
-                          )
+                        ? child.children.some((grandchild: any) => {
+                            const grandchildFullUrl = `${item.href}${childHref}${grandchild.href}`;
+                            return pathName === grandchildFullUrl;
+                          })
                         : false;
 
                       return (
@@ -393,7 +423,7 @@ const Menu = () => {
                                 (grandchild: any, grandchildIndex: number) => {
                                   const grandchildFullUrl = `${item.href}${childHref}${grandchild.href}`;
                                   const isGrandchildActive =
-                                    activeMenu === grandchild.href;
+                                    pathName === grandchildFullUrl;
 
                                   return (
                                     <Link

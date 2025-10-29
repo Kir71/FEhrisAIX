@@ -1,5 +1,7 @@
 'use client';
 import Menu from '@/components/Sidebar/Menu';
+import type React from 'react';
+
 import Navbar from '@/components/Header/Navbar';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -10,7 +12,6 @@ export default function DashboardLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // // console.log('test', menuSidebarActive);
   const menuSidebarActive = useMenuStore((state) => state.menuSidebarActive);
   return (
     <div className="flex bg-[#F1F1F5]">
@@ -20,7 +21,7 @@ export default function DashboardLayout({
           menuSidebarActive ? '!w-[0%]' : 'w-[14%]'
         }`}
       >
-        <div className="w-[14%] fixed z-0">
+        <div className="w-[14%] fixed z-0 h-screen overflow-y-auto">
           <div className="pb-0 py-9 px-5">
             <div className="flex justify-between relative">
               <Link
