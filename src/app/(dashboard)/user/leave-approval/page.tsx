@@ -1,6 +1,6 @@
 'use client';
 import { useState, useMemo, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -74,6 +74,7 @@ const formatDateLong = (dateString: string) => {
 
 export default function LeaveApprovalPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [selectedRequest, setSelectedRequest] = useState<any>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isApproveDialogOpen, setIsApproveDialogOpen] = useState(false);
@@ -104,6 +105,7 @@ export default function LeaveApprovalPage() {
   const handleViewDetails = (request: any) => {
     setSelectedRequest(request);
     setIsDialogOpen(true);
+    router.push(`/user/leave-approval?id=${request.id}`, { scroll: false });
   };
 
   const handleApproveClick = (request: any) => {
@@ -180,6 +182,21 @@ export default function LeaveApprovalPage() {
       getSubordinateLeaveApplications(Number(userDetails.employee_id));
     }
   }, [userDetails?.employee_id, getSubordinateLeaveApplications]);
+
+  useEffect(() => {
+    const idParam = searchParams.get('id');
+    if (idParam && leaveApplications.length > 0) {
+      const applicationId = Number(idParam);
+      const application = leaveApplications.find(
+        (app) => app.id === applicationId
+      );
+
+      if (application) {
+        setSelectedRequest(application);
+        setIsDialogOpen(true);
+      }
+    }
+  }, [searchParams, leaveApplications]);
 
   const filteredRequests = useMemo(() => {
     return leaveApplications.filter((request) => {
@@ -420,9 +437,9 @@ export default function LeaveApprovalPage() {
                             <Eye className="h-4 w-4 mr-1" />
                             View
                           </Button>
-                          {request.status_name.toLowerCase() === 'pending' ||
-                          request.status_name.toLowerCase() ===
-                            'pending approval' ? (
+                          {(request.status_name.toLowerCase() === 'pending' ||
+                            request.status_name.toLowerCase() ===
+                              'pending approval') && (
                             <>
                               <Button
                                 variant="ghost"
@@ -443,7 +460,7 @@ export default function LeaveApprovalPage() {
                                 Reject
                               </Button>
                             </>
-                          ) : null}
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -534,7 +551,15 @@ export default function LeaveApprovalPage() {
       </div>
 
       {/* View Details Dialog */}
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      <Dialog
+        open={isDialogOpen}
+        onOpenChange={(open) => {
+          setIsDialogOpen(open);
+          if (!open) {
+            router.push('/user/leave-approval', { scroll: false });
+          }
+        }}
+      >
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -733,7 +758,9 @@ export default function LeaveApprovalPage() {
               )}
 
               {/* Action Buttons */}
-              {selectedRequest.status_name.toLowerCase() === 'pending' && (
+              {(selectedRequest.status_name.toLowerCase() === 'pending' ||
+                selectedRequest.status_name.toLowerCase() ===
+                  'pending approval') && (
                 <div className="flex items-center justify-end gap-2 border-t pt-4">
                   <Button
                     variant="outline"

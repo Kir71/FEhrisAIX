@@ -314,7 +314,9 @@ const Navbar = () => {
                             className="p-4 hover:bg-accent cursor-pointer transition-colors"
                             onClick={() => {
                               setNotificationOpen(false);
-                              router.push('/user/leave-approval');
+                              router.push(
+                                `/user/leave-approval?id=${application.id}`
+                              );
                             }}
                           >
                             <div className="flex items-start gap-3">
