@@ -27,8 +27,9 @@ import { useEffect, useState } from 'react';
 const menuItems = [
   {
     title: 'Home',
-    href: '/',
+    href: '/user',
     icon: LayoutDashboard,
+    absolutePath: true, // Always redirect to /user
   },
   {
     title: 'User',
@@ -90,8 +91,9 @@ const menuItems = [
       },
       {
         title: 'Employee',
-        href: '/employee',
+        href: '/admin',
         icon: Users,
+        absolutePath: true, // Always redirect to /admin
       },
       {
         title: 'HR Configuration',
@@ -192,6 +194,7 @@ const Menu = () => {
               return pathName === grandchildFullUrl;
             });
           }
+          if (!child.href) return false;
           const childFullUrl = `${item.href}${child.href || ''}`;
           return pathName === childFullUrl;
         });
@@ -199,7 +202,6 @@ const Menu = () => {
           setExpandedMenus((prev) => [...prev, item.href]);
         }
 
-        // Also expand child menus if they have active grandchildren
         item.children.forEach((child) => {
           if (child.children) {
             const hasActiveGrandchild = child.children.some(
@@ -241,6 +243,7 @@ const Menu = () => {
             return pathName === grandchildFullUrl;
           });
         }
+        if (!child.href) return false;
         const childFullUrl = `${item.href}${child.href || ''}`;
         return pathName === childFullUrl;
       });
@@ -282,14 +285,19 @@ const Menu = () => {
         </span>
         <div className="space-y-1">
           {allowedMenuItems.map((item, index) => {
-            const fullUrl = item.href === '/' ? urlPrefix : item.href;
-            const isActive = activeMenu === item.href;
+            const fullUrl = item.absolutePath
+              ? item.href
+              : item.href === '/'
+              ? urlPrefix
+              : item.href;
+            const isActive = item.absolutePath
+              ? pathName === item.href
+              : activeMenu === item.href;
             const isExpanded = expandedMenus.includes(item.href);
             const hasActiveChild = isParentActive(item);
 
             return (
               <div key={index}>
-                {/* Parent Menu Item */}
                 {item.children ? (
                   <div
                     onClick={() => toggleMenu(item.href)}
@@ -337,13 +345,17 @@ const Menu = () => {
                   </Link>
                 )}
 
-                {/* Child Menu Items */}
                 {item.children && isExpanded && (
                   <div className="ml-6 mt-1 space-y-1">
                     {item.children.map((child, childIndex) => {
                       const childHref = child.href || '';
-                      const childFullUrl = `${item.href}${childHref}`;
-                      const isChildActive = pathName === childFullUrl;
+                      const childFullUrl =
+                        (child as any).absolutePath && child.href
+                          ? child.href
+                          : `${item.href}${childHref}`;
+                      const isChildActive = child.href
+                        ? pathName === childFullUrl
+                        : false;
                       const isChildExpanded = expandedMenus.includes(childHref);
                       const hasActiveGrandchild = child.children
                         ? child.children.some((grandchild: any) => {
@@ -354,7 +366,6 @@ const Menu = () => {
 
                       return (
                         <div key={childIndex}>
-                          {/* Child Menu Item */}
                           {child.children ? (
                             <div
                               onClick={() => toggleMenu(childHref)}
@@ -416,7 +427,6 @@ const Menu = () => {
                             </Link>
                           )}
 
-                          {/* Grandchild Menu Items (HR Configuration modules) */}
                           {child.children && isChildExpanded && (
                             <div className="ml-6 mt-1 space-y-1">
                               {child.children.map(
