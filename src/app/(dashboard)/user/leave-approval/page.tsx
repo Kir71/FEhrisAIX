@@ -52,6 +52,7 @@ import { Label } from '@/components/ui/label';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { useSubordinateLeaveApplicationsStore } from '@/lib/stores/leave-approval/subordinate-leave-applications-store';
 import useAuthStore from '@/lib/stores/global/user';
 
 const formatDate = (dateString: string) => {
@@ -78,6 +79,7 @@ export default function LeaveApprovalPage() {
   const [isApproveDialogOpen, setIsApproveDialogOpen] = useState(false);
   const [isRejectDialogOpen, setIsRejectDialogOpen] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
+  const [approvalComments, setApprovalComments] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<string>('pending');
   const [rowsPerPage, setRowsPerPage] = useState(30);
@@ -85,11 +87,15 @@ export default function LeaveApprovalPage() {
     undefined
   );
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
-  const [loading, setLoading] = useState(false);
 
   const { userDetails } = useAuthStore();
-
-  const [pendingApprovals, setPendingApprovals] = useState<any[]>([]);
+  const {
+    leaveApplications,
+    loading,
+    getSubordinateLeaveApplications,
+    approveLeaveApplication: approveLeave,
+    rejectLeaveApplication: rejectLeave,
+  } = useSubordinateLeaveApplicationsStore();
 
   const handleBack = () => {
     router.back();
@@ -114,20 +120,29 @@ export default function LeaveApprovalPage() {
   const handleApprove = async () => {
     if (!selectedRequest) return;
 
-    setLoading(true);
     try {
-      // await approveLeaveApplication(selectedRequest.id)
+      const response = await approveLeave(
+        selectedRequest.id,
+        approvalComments || 'Approved. Enjoy your leave.'
+      );
 
-      toast.success('Leave application approved successfully');
-      setIsApproveDialogOpen(false);
-      setSelectedRequest(null);
+      if (response.ok) {
+        toast.success('Leave application approved successfully');
+        setIsApproveDialogOpen(false);
+        setSelectedRequest(null);
+        setApprovalComments('');
 
-      // Refresh the list
-      // await fetchPendingApprovals()
+        setTimeout(() => {
+          setStatusFilter('all');
+        }, 500);
+      } else {
+        toast.error(
+          response.data?.message || 'Failed to approve leave application'
+        );
+      }
     } catch (error) {
+      console.error('Error approving leave:', error);
       toast.error('Failed to approve leave application');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -137,39 +152,44 @@ export default function LeaveApprovalPage() {
       return;
     }
 
-    setLoading(true);
     try {
-      // await rejectLeaveApplication(selectedRequest.id, rejectionReason)
+      const response = await rejectLeave(selectedRequest.id, rejectionReason);
 
-      toast.success('Leave application rejected');
-      setIsRejectDialogOpen(false);
-      setSelectedRequest(null);
-      setRejectionReason('');
+      if (response.ok) {
+        toast.success('Leave application rejected');
+        setIsRejectDialogOpen(false);
+        setSelectedRequest(null);
+        setRejectionReason('');
 
-      // Refresh the list
-      // await fetchPendingApprovals()
+        setTimeout(() => {
+          setStatusFilter('all');
+        }, 500);
+      } else {
+        toast.error(
+          response.data?.message || 'Failed to reject leave application'
+        );
+      }
     } catch (error) {
+      console.error('Error rejecting leave:', error);
       toast.error('Failed to reject leave application');
-    } finally {
-      setLoading(false);
     }
   };
 
   useEffect(() => {
-    // This should fetch leave applications where the current user is the approver
-    // and the status is pending
     if (userDetails?.employee_id) {
-      // fetchPendingApprovals()
+      getSubordinateLeaveApplications(Number(userDetails.employee_id));
     }
-  }, [userDetails?.employee_id]);
+  }, [userDetails?.employee_id, getSubordinateLeaveApplications]);
 
   const filteredRequests = useMemo(() => {
-    return pendingApprovals.filter((request) => {
-      if (
-        statusFilter !== 'all' &&
-        request.status_name.toLowerCase() !== statusFilter.toLowerCase()
-      ) {
-        return false;
+    return leaveApplications.filter((request) => {
+      if (statusFilter !== 'all') {
+        const requestStatus = request.status_name.toLowerCase();
+        const filterValue = statusFilter.toLowerCase();
+
+        if (!requestStatus.includes(filterValue)) {
+          return false;
+        }
       }
 
       if (submittedDate) {
@@ -186,7 +206,7 @@ export default function LeaveApprovalPage() {
 
       return true;
     });
-  }, [statusFilter, submittedDate, pendingApprovals]);
+  }, [statusFilter, submittedDate, leaveApplications]);
 
   const sortedRequests = useMemo(() => {
     return [...filteredRequests].sort((a, b) => {
@@ -355,7 +375,15 @@ export default function LeaveApprovalPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {paginatedRequests.length === 0 ? (
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="text-center py-12">
+                      <p className="text-muted-foreground">
+                        Loading leave applications...
+                      </p>
+                    </TableCell>
+                  </TableRow>
+                ) : paginatedRequests.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={8} className="text-center py-12">
                       <FileText className="h-12 w-12 mx-auto mb-4 opacity-50 text-muted-foreground" />
@@ -392,7 +420,9 @@ export default function LeaveApprovalPage() {
                             <Eye className="h-4 w-4 mr-1" />
                             View
                           </Button>
-                          {request.status_name.toLowerCase() === 'pending' && (
+                          {request.status_name.toLowerCase() === 'pending' ||
+                          request.status_name.toLowerCase() ===
+                            'pending approval' ? (
                             <>
                               <Button
                                 variant="ghost"
@@ -413,7 +443,7 @@ export default function LeaveApprovalPage() {
                                 Reject
                               </Button>
                             </>
-                          )}
+                          ) : null}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -777,6 +807,17 @@ export default function LeaveApprovalPage() {
                 </div>
               </CardContent>
             </Card>
+            <div className="space-y-2">
+              <Label htmlFor="approval-comments">Comments (Optional)</Label>
+              <Textarea
+                id="approval-comments"
+                placeholder="Add any comments for the approval..."
+                value={approvalComments}
+                onChange={(e) => setApprovalComments(e.target.value)}
+                rows={3}
+                className="resize-none"
+              />
+            </div>
           </div>
           <div className="flex items-center justify-end gap-2">
             <Button

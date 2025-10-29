@@ -1,0 +1,93 @@
+import storage from '@/components/utils/storageUtils';
+import useAuthStore from '@/lib/stores/global/user';
+import { create } from 'apisauce';
+
+const api = create({
+  baseURL: process.env.NEXT_PUBLIC_APP_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Logout user when receive 401 / error
+api.addResponseTransform((response) => {
+  if (response.status === 401) {
+    window.location.href = 'https://sso.jurunilai.com/';
+    useAuthStore.getState().logout();
+  }
+});
+
+export interface ReviewLeavePayload {
+  action: 'APPROVED' | 'REJECTED';
+  comments: string;
+}
+
+export interface CancelLeavePayload {
+  reason: string;
+}
+
+export const getSubordinateLeaveApplications = async (employeeId: number) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.get(
+    `/hr/leave-applications/subordinate/${employeeId}`
+  );
+  return response;
+};
+
+export const approveLeaveApplication = async (
+  leaveId: number,
+  comments: string
+) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const payload: ReviewLeavePayload = {
+    action: 'APPROVED',
+    comments,
+  };
+  const response = await api.put(
+    `/hr/leave-applications/${leaveId}/review`,
+    payload
+  );
+  return response;
+};
+
+export const rejectLeaveApplication = async (
+  leaveId: number,
+  comments: string
+) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const payload: ReviewLeavePayload = {
+    action: 'REJECTED',
+    comments,
+  };
+  const response = await api.put(
+    `/hr/leave-applications/${leaveId}/review`,
+    payload
+  );
+  return response;
+};
+
+export const withdrawLeaveApplication = async (leaveId: number) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.put(`/hr/leave-applications/${leaveId}/withdraw`);
+  return response;
+};
+
+export const cancelLeaveApplication = async (
+  leaveId: number,
+  reason: string
+) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const payload: CancelLeavePayload = {
+    reason,
+  };
+  const response = await api.put(
+    `/hr/leave-applications/${leaveId}/cancel`,
+    payload
+  );
+  return response;
+};

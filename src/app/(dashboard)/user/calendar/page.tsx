@@ -1,8 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -19,7 +18,7 @@ import {
   CalendarIcon,
   ArrowLeft,
 } from 'lucide-react';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { useCalendarMaintenanceStore } from '@/lib/stores/hr/calendar-maintenance';
 
 type EventType = 'leave' | 'holiday';
 
@@ -29,170 +28,34 @@ interface CalendarEvent {
   date: string;
   time: string;
   type: EventType;
-  staffName?: string;
-  department?: string;
-  leaveType?: string;
+  holidayType?: string;
   description?: string;
 }
 
-const events: CalendarEvent[] = [
-  {
-    id: 1,
-    title: 'Sarah Johnson - Annual Leave',
-    date: '2025-10-02',
-    time: 'All Day',
-    type: 'leave',
-    staffName: 'Sarah Johnson',
-    department: 'Engineering',
-    leaveType: 'Annual Leave',
-    description: 'Family vacation',
-  },
-  {
-    id: 2,
-    title: 'Michael Chen - Sick Leave',
-    date: '2025-10-03',
-    time: 'All Day',
-    type: 'leave',
-    staffName: 'Michael Chen',
-    department: 'Marketing',
-    leaveType: 'Sick Leave',
-    description: 'Medical appointment',
-  },
-  {
-    id: 3,
-    title: 'Emily Davis - Annual Leave',
-    date: '2025-10-07',
-    time: 'All Day',
-    type: 'leave',
-    staffName: 'Emily Davis',
-    department: 'Sales',
-    leaveType: 'Annual Leave',
-    description: 'Personal time off',
-  },
-  {
-    id: 4,
-    title: 'James Wilson - Emergency Leave',
-    date: '2025-10-08',
-    time: 'All Day',
-    type: 'leave',
-    staffName: 'James Wilson',
-    department: 'Operations',
-    leaveType: 'Emergency Leave',
-    description: 'Family emergency',
-  },
-  {
-    id: 5,
-    title: 'National Holiday',
-    date: '2025-10-10',
-    time: 'All Day',
-    type: 'holiday',
-    description: 'Office closed for national holiday',
-  },
-  {
-    id: 6,
-    title: 'Lisa Anderson - Maternity Leave',
-    date: '2025-10-13',
-    time: 'All Day',
-    type: 'leave',
-    staffName: 'Lisa Anderson',
-    department: 'HR',
-    leaveType: 'Maternity Leave',
-    description: 'Maternity leave period',
-  },
-  {
-    id: 7,
-    title: 'David Brown - Annual Leave',
-    date: '2025-10-14',
-    time: 'All Day',
-    type: 'leave',
-    staffName: 'David Brown',
-    department: 'Finance',
-    leaveType: 'Annual Leave',
-    description: 'Extended weekend trip',
-  },
-  {
-    id: 8,
-    title: 'Sophie Martinez - Sick Leave',
-    date: '2025-10-15',
-    time: 'All Day',
-    type: 'leave',
-    staffName: 'Sophie Martinez',
-    department: 'Engineering',
-    leaveType: 'Sick Leave',
-    description: 'Recovery period',
-  },
-  {
-    id: 9,
-    title: 'Robert Taylor - Annual Leave',
-    date: '2025-10-16',
-    time: 'All Day',
-    type: 'leave',
-    staffName: 'Robert Taylor',
-    department: 'Customer Success',
-    leaveType: 'Annual Leave',
-    description: 'Vacation',
-  },
-  {
-    id: 10,
-    title: 'Jennifer Lee - Annual Leave',
-    date: '2025-10-18',
-    time: 'All Day',
-    type: 'leave',
-    staffName: 'Jennifer Lee',
-    department: 'Marketing',
-    leaveType: 'Annual Leave',
-    description: 'Personal time',
-  },
-  {
-    id: 11,
-    title: 'Public Holiday',
-    date: '2025-10-20',
-    time: 'All Day',
-    type: 'holiday',
-    description: 'Office closed for public holiday',
-  },
-  {
-    id: 12,
-    title: 'Thomas White - Sick Leave',
-    date: '2025-10-22',
-    time: 'All Day',
-    type: 'leave',
-    staffName: 'Thomas White',
-    department: 'Operations',
-    leaveType: 'Sick Leave',
-    description: 'Medical treatment',
-  },
-  {
-    id: 13,
-    title: 'Amanda Garcia - Annual Leave',
-    date: '2025-10-23',
-    time: 'All Day',
-    type: 'leave',
-    staffName: 'Amanda Garcia',
-    department: 'Sales',
-    leaveType: 'Annual Leave',
-    description: 'Family time',
-  },
-  {
-    id: 14,
-    title: 'Christopher Moore - Annual Leave',
-    date: '2025-10-25',
-    time: 'All Day',
-    type: 'leave',
-    staffName: 'Christopher Moore',
-    department: 'Engineering',
-    leaveType: 'Annual Leave',
-    description: 'Long weekend',
-  },
-];
-
 export default function CalendarPage() {
   const router = useRouter();
-  const [currentDate, setCurrentDate] = useState(new Date(2025, 9, 21)); // October 21, 2025
+  const [currentDate, setCurrentDate] = useState(new Date()); // Use actual current date instead of hardcoded date
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(
     null
   );
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+  const { holidays, selectedHoliday, getAllHolidays, getHolidayById, loading } =
+    useCalendarMaintenanceStore();
+
+  useEffect(() => {
+    getAllHolidays();
+  }, [getAllHolidays]);
+
+  const events: CalendarEvent[] = holidays.map((holiday) => ({
+    id: holiday.id,
+    title: holiday.holiday_name,
+    date: holiday.holiday_date,
+    time: 'All Day',
+    type: 'holiday' as EventType,
+    holidayType: holiday.holiday_type,
+    description: holiday.description || undefined,
+  }));
 
   const monthNames = [
     'January',
@@ -223,7 +86,6 @@ export default function CalendarPage() {
     const days = [];
     const prevMonthDays = new Date(year, month, 0).getDate();
 
-    // Previous month days
     for (let i = startingDayOfWeek - 1; i >= 0; i--) {
       days.push({
         day: prevMonthDays - i,
@@ -232,7 +94,6 @@ export default function CalendarPage() {
       });
     }
 
-    // Current month days
     for (let i = 1; i <= daysInMonth; i++) {
       days.push({
         day: i,
@@ -241,7 +102,6 @@ export default function CalendarPage() {
       });
     }
 
-    // Next month days
     const remainingDays = 42 - days.length;
     for (let i = 1; i <= remainingDays; i++) {
       days.push({
@@ -255,7 +115,11 @@ export default function CalendarPage() {
   };
 
   const getEventsForDate = (date: Date) => {
-    const dateString = date.toISOString().split('T')[0];
+    // Format the date as YYYY-MM-DD in local timezone instead of using toISOString
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const dateString = `${year}-${month}-${day}`;
     return events.filter((event) => event.date === dateString);
   };
 
@@ -271,9 +135,12 @@ export default function CalendarPage() {
     );
   };
 
-  const handleEventClick = (event: CalendarEvent) => {
+  const handleEventClick = async (event: CalendarEvent) => {
     setSelectedEvent(event);
     setIsDialogOpen(true);
+    if (event.type === 'holiday') {
+      await getHolidayById(event.id);
+    }
   };
 
   const handleBack = () => {
@@ -281,7 +148,7 @@ export default function CalendarPage() {
   };
 
   const days = getDaysInMonth(currentDate);
-  const totalEvents = events.length;
+  const today = new Date(); // Store actual today's date for comparison
 
   return (
     <div className="min-h-screen bg-background">
@@ -300,7 +167,6 @@ export default function CalendarPage() {
 
       <div className="p-4 sm:p-6 lg:p-8">
         <div className="mx-auto">
-          {/* Header */}
           <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h1 className="text-2xl font-bold">
@@ -334,7 +200,6 @@ export default function CalendarPage() {
             </div>
           </div>
 
-          {/* Calendar Grid */}
           <Card className="overflow-hidden">
             <div className="grid grid-cols-7 border-b bg-muted/50">
               {daysOfWeek.map((day) => (
@@ -351,9 +216,8 @@ export default function CalendarPage() {
               {days.map((dayInfo, index) => {
                 const dayEvents = getEventsForDate(dayInfo.date);
                 const isToday =
-                  dayInfo.date.toDateString() ===
-                    new Date(2025, 9, 21).toDateString() &&
-                  dayInfo.isCurrentMonth;
+                  dayInfo.date.toDateString() === today.toDateString() &&
+                  dayInfo.isCurrentMonth; // Compare with actual today's date instead of hardcoded date
 
                 return (
                   <div
@@ -364,17 +228,22 @@ export default function CalendarPage() {
                   >
                     <div
                       className={`mb-1 flex h-6 w-6 items-center justify-center rounded-full text-sm ${
-                        isToday
-                          ? 'bg-primary text-primary-foreground font-semibold'
-                          : ''
+                        isToday ? 'bg-blue-500 text-white font-semibold' : '' // Changed today indicator to blue color
                       } ${
                         !dayInfo.isCurrentMonth ? 'text-muted-foreground' : ''
                       }`}
                     >
                       {dayInfo.day}
                     </div>
-                    <div className="space-y-1">
-                      {dayEvents.slice(0, 3).map((event) => (
+                    <div
+                      className={`space-y-1 ${
+                        dayEvents.length > 3
+                          ? 'max-h-[80px] overflow-y-auto pr-1'
+                          : ''
+                      }`}
+                    >
+                      {' '}
+                      {dayEvents.map((event) => (
                         <button
                           key={event.id}
                           onClick={() => handleEventClick(event)}
@@ -386,11 +255,6 @@ export default function CalendarPage() {
                           </div>
                         </button>
                       ))}
-                      {dayEvents.length > 3 && (
-                        <div className="px-2 text-xs text-muted-foreground">
-                          +{dayEvents.length - 3} more
-                        </div>
-                      )}
                     </div>
                   </div>
                 );
@@ -400,12 +264,11 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      {/* Event Details Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
             <DialogTitle className="text-xl">
-              {selectedEvent?.title}
+              {selectedHoliday?.holiday_name || selectedEvent?.title}
             </DialogTitle>
             <DialogDescription>
               {selectedEvent?.date &&
@@ -431,49 +294,52 @@ export default function CalendarPage() {
               </div>
             </div>
 
-            {selectedEvent?.type === 'leave' && (
-              <>
-                <div className="flex items-center gap-3">
-                  <Avatar className="h-10 w-10">
-                    <AvatarFallback className="bg-primary text-primary-foreground">
-                      {selectedEvent.staffName
-                        ?.split(' ')
-                        .map((n) => n[0])
-                        .join('')}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <p className="text-sm font-medium">
-                      {selectedEvent.staffName}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {selectedEvent.department}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="rounded-lg border bg-muted/50 p-3">
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-sm font-medium">Leave Type</span>
-                    <Badge variant="secondary">{selectedEvent.leaveType}</Badge>
-                  </div>
-                  {selectedEvent.description && (
-                    <p className="text-sm text-muted-foreground">
-                      {selectedEvent.description}
-                    </p>
-                  )}
-                </div>
-              </>
-            )}
-
             {selectedEvent?.type === 'holiday' && (
               <div className="rounded-lg border bg-muted/50 p-4">
-                <div className="mb-2 flex items-center gap-2">
-                  <Badge variant="secondary">Public Holiday</Badge>
+                <div className="mb-3 flex items-center gap-2">
+                  <Badge variant="secondary">
+                    {selectedHoliday?.holiday_type || selectedEvent.holidayType}
+                  </Badge>
+                  {selectedHoliday?.is_recurring && (
+                    <Badge variant="outline">Recurring</Badge>
+                  )}
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  {selectedEvent.description}
-                </p>
+
+                {(selectedHoliday?.description ||
+                  selectedEvent.description) && (
+                  <p className="text-sm text-muted-foreground mb-3">
+                    {selectedHoliday?.description || selectedEvent.description}
+                  </p>
+                )}
+
+                {selectedHoliday && (
+                  <div className="space-y-2 border-t pt-3">
+                    {selectedHoliday.state_name && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">State:</span>
+                        <span className="font-medium">
+                          {selectedHoliday.state_name}
+                        </span>
+                      </div>
+                    )}
+                    {selectedHoliday.branch_name && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Branch:</span>
+                        <span className="font-medium">
+                          {selectedHoliday.branch_name}
+                        </span>
+                      </div>
+                    )}
+                    {selectedHoliday.scope && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Scope:</span>
+                        <span className="font-medium capitalize">
+                          {selectedHoliday.scope}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>

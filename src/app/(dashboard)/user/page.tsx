@@ -22,109 +22,76 @@ import {
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
+import useAuthStore from '@/lib/stores/global/user';
+import { useLeaveApplicationStore } from '@/lib/stores/hr/leave-applications';
+import { useCalendarMaintenanceStore } from '@/lib/stores/hr/calendar-maintenance';
 import { useEffect } from 'react';
 import Link from 'next/link';
-import useAuthStore from '@/lib/stores/global/user';
 
 export default function HRISHomepage() {
   const router = useRouter();
   const { completeProfile, getEmployeeCompleteProfile } = useEmployeeStore();
   const { userDetails } = useAuthStore();
+  const { leaveApplications, getEmployeeLeaveApplications } =
+    useLeaveApplicationStore();
+  const { holidays, getAllHolidays } = useCalendarMaintenanceStore();
 
   useEffect(() => {
     if (userDetails?.employee_id) {
       getEmployeeCompleteProfile(Number(userDetails.employee_id));
+      getEmployeeLeaveApplications(Number(userDetails.employee_id));
     }
-  }, [userDetails?.employee_id, getEmployeeCompleteProfile]);
+    getAllHolidays();
+  }, [
+    userDetails?.employee_id,
+    getEmployeeCompleteProfile,
+    getEmployeeLeaveApplications,
+    getAllHolidays,
+  ]);
 
-  const leaveRequests = [
-    {
-      id: 1,
-      type: 'Annual Leave',
-      startDate: '2025-01-15',
-      endDate: '2025-01-17',
-      days: 3,
-      status: 'Approved',
-      submittedDate: '2025-01-05',
-    },
-    {
-      id: 2,
-      type: 'Sick Leave',
-      startDate: '2025-01-10',
-      endDate: '2025-01-11',
-      days: 2,
-      status: 'Pending',
-      submittedDate: '2025-01-08',
-    },
-    {
-      id: 3,
-      type: 'Emergency',
-      startDate: '2024-12-20',
-      endDate: '2024-12-20',
-      days: 1,
-      status: 'Rejected',
-      submittedDate: '2024-12-19',
-    },
-  ];
+  useEffect(() => {}, [leaveApplications]);
 
-  const upcomingEvents = [
-    {
-      id: 1,
-      title: 'Sarah Johnson - Annual Leave',
-      date: '2025-10-14',
-      type: 'leave',
-    },
-    {
-      id: 3,
-      title: 'National Holiday',
-      date: '2025-10-20',
-      type: 'holiday',
-    },
-  ];
+  const upcomingEvents = holidays
+    .filter((holiday) => {
+      const holidayDate = new Date(holiday.holiday_date);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      return holidayDate >= today;
+    })
+    .sort(
+      (a, b) =>
+        new Date(a.holiday_date).getTime() - new Date(b.holiday_date).getTime()
+    )
+    .slice(0, 3);
 
-  const staffOnLeave = [
-    {
-      id: 1,
-      name: 'Sarah Johnson',
-      position: 'Senior Developer',
-      leaveType: 'Annual Leave',
-      endDate: '2025-10-18',
-      status: 'On Leave',
-    },
-    {
-      id: 2,
-      name: 'Michael Chen',
-      position: 'Frontend Developer',
-      leaveType: 'Sick Leave',
-      endDate: '2025-10-16',
-      status: 'On Leave',
-    },
-  ];
+  const teamMembersOnLeave = completeProfile?.teamMembersOnLeave?.data || [];
 
   const getStatusIcon = (status: string) => {
-    switch (status) {
-      case 'Approved':
-        return <CheckCircle2 className="h-4 w-4 text-green-600" />;
-      case 'Pending':
-        return <Clock className="h-4 w-4 text-yellow-600" />;
-      case 'Rejected':
-        return <XCircle className="h-4 w-4 text-red-600" />;
-      default:
-        return null;
+    const lowerStatus = status.toLowerCase();
+    if (lowerStatus.includes('approved')) {
+      return <CheckCircle2 className="h-4 w-4 text-green-600" />;
     }
+    if (lowerStatus.includes('pending')) {
+      return <Clock className="h-4 w-4 text-yellow-600" />;
+    }
+    if (lowerStatus.includes('rejected')) {
+      return <XCircle className="h-4 w-4 text-red-600" />;
+    }
+    return null;
   };
 
   const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'Approved':
-        return 'bg-green-100 text-green-800';
-      case 'Pending':
-        return 'bg-yellow-100 text-yellow-800';
-      case 'Rejected':
-        return 'bg-red-100 text-red-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
+    const lowerStatus = status.toLowerCase();
+    if (lowerStatus.includes('approved')) {
+      return 'bg-green-100 text-green-800';
     }
+    if (lowerStatus.includes('pending')) {
+      return 'bg-gray-100 text-gray-700';
+    }
+    if (lowerStatus.includes('rejected')) {
+      return 'bg-red-100 text-red-800';
+    }
+    return 'bg-gray-100 text-gray-800';
   };
 
   const formatDate = (dateString: string) => {
@@ -160,6 +127,13 @@ export default function HRISHomepage() {
   const leaveBalances =
     completeProfile?.leaveBalances?.[0]?.balances_array?.slice(0, 3) || [];
 
+  const recentLeaveApplications = (leaveApplications || [])
+    .sort(
+      (a, b) =>
+        new Date(b.applied_at).getTime() - new Date(a.applied_at).getTime()
+    )
+    .slice(0, 3);
+
   const getLeaveIcon = (leaveTypeName: string) => {
     const lowerName = leaveTypeName.toLowerCase();
     if (lowerName.includes('annual')) return Calendar;
@@ -182,7 +156,7 @@ export default function HRISHomepage() {
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-2xl font-bold text-balance">
-            Hello, Alex Johnson{' '}
+            Hello, {userDetails?.first_name} {userDetails?.last_name}{' '}
             <span className="inline-block animate-wave origin-[70%_70%]">
               👋
             </span>
@@ -290,7 +264,7 @@ export default function HRISHomepage() {
                     const progress =
                       balance.entitled_days > 0
                         ? Math.round(
-                            (balance.used_days / balance.entitled_days) * 100
+                            (balance.balance_days / balance.entitled_days) * 100
                           )
                         : 0;
 
@@ -306,7 +280,7 @@ export default function HRISHomepage() {
                           <div className="space-y-2">
                             <div className="flex items-end justify-between">
                               <span className="text-3xl font-bold">
-                                {balance.used_days}
+                                {balance.balance_days}
                               </span>
                               <span className="text-sm text-muted-foreground">
                                 of {balance.entitled_days} days
@@ -319,7 +293,6 @@ export default function HRISHomepage() {
                     );
                   })
                 ) : (
-                  // Fallback to show loading or empty state
                   <>
                     <Card className="border-chart-1/30 bg-gradient-to-br from-chart-1/10 to-chart-1/5">
                       <CardHeader className="pb-3">
@@ -392,47 +365,57 @@ export default function HRISHomepage() {
                     <Calendar className="h-5 w-5" />
                     Leave Status
                   </span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => router.push('/user/leave-status')}
-                  >
-                    View All
-                  </Button>
+                  <Link href="/user/leave-status?tab=status">
+                    <Button variant="ghost" size="sm">
+                      View All
+                    </Button>
+                  </Link>
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {leaveRequests.map((request) => (
-                  <div
-                    key={request.id}
-                    className="flex items-center justify-between rounded-lg border bg-muted/30 p-4"
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="mt-1">
-                        {getStatusIcon(request.status)}
-                      </div>
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-medium">{request.type}</p>
-                          <Badge
-                            variant="secondary"
-                            className={getStatusColor(request.status)}
-                          >
-                            {request.status}
-                          </Badge>
+                {recentLeaveApplications.length > 0 ? (
+                  recentLeaveApplications.map((request) => (
+                    <div
+                      key={request.id}
+                      className="flex items-center justify-between rounded-lg border bg-muted/30 p-4"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="mt-1">
+                          {getStatusIcon(request.status_name)}
                         </div>
-                        <p className="text-xs text-muted-foreground">
-                          {formatDate(request.startDate)} -{' '}
-                          {formatDate(request.endDate)} ({request.days}{' '}
-                          {request.days === 1 ? 'day' : 'days'})
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          Submitted: {formatDate(request.submittedDate)}
-                        </p>
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-medium">
+                              {request.leave_type_name}
+                            </p>
+                            <Badge
+                              variant="secondary"
+                              className={getStatusColor(request.status_name)}
+                            >
+                              {request.status_name}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {formatDate(request.start_date)} -{' '}
+                            {formatDate(request.end_date)} (
+                            {Number(request.total_days)}{' '}
+                            {Number(request.total_days) === 1 ? 'day' : 'days'})
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Submitted: {formatDate(request.applied_at)}
+                          </p>
+                        </div>
                       </div>
                     </div>
+                  ))
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-8 text-center">
+                    <Calendar className="mb-2 h-12 w-12 text-muted-foreground/50" />
+                    <p className="text-sm text-muted-foreground">
+                      No leave applications yet
+                    </p>
                   </div>
-                ))}
+                )}
               </CardContent>
             </Card>
 
@@ -453,25 +436,36 @@ export default function HRISHomepage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {upcomingEvents.map((event) => (
-                  <div
-                    key={event.id}
-                    className={`flex items-center justify-between rounded-lg border p-4`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <Calendar className="h-5 w-5" />
-                      <div>
-                        <p className="text-sm font-medium">{event.title}</p>
-                        <p className="text-xs opacity-80">
-                          {formatDate(event.date)}
-                        </p>
+                {upcomingEvents.length > 0 ? (
+                  upcomingEvents.map((event) => (
+                    <div
+                      key={event.id}
+                      className={`flex items-center justify-between rounded-lg border p-4`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <Calendar className="h-5 w-5" />
+                        <div>
+                          <p className="text-sm font-medium">
+                            {event.holiday_name}
+                          </p>
+                          <p className="text-xs opacity-80">
+                            {formatDate(event.holiday_date)}
+                          </p>
+                        </div>
                       </div>
+                      <Badge variant="secondary" className="capitalize">
+                        {event.holiday_type}
+                      </Badge>
                     </div>
-                    <Badge variant="secondary" className="capitalize">
-                      {event.type}
-                    </Badge>
+                  ))
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-8 text-center">
+                    <Calendar className="mb-2 h-12 w-12 text-muted-foreground/50" />
+                    <p className="text-sm text-muted-foreground">
+                      No upcoming events
+                    </p>
                   </div>
-                ))}
+                )}
               </CardContent>
             </Card>
 
@@ -492,40 +486,46 @@ export default function HRISHomepage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {staffOnLeave.map((staff) => (
-                  <div
-                    key={staff.id}
-                    className="flex items-center justify-between rounded-lg border bg-muted/30 p-4"
-                  >
-                    <div className="flex items-center gap-3">
-                      <Avatar className="h-10 w-10">
-                        <AvatarFallback className="bg-primary text-primary-foreground">
-                          {staff.name
-                            .split(' ')
-                            .map((n) => n[0])
-                            .join('')}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <p className="text-sm font-medium">{staff.name}</p>
+                {teamMembersOnLeave.length > 0 ? (
+                  teamMembersOnLeave.map((member) => (
+                    <div
+                      key={member.id}
+                      className="flex items-center justify-between rounded-lg border bg-muted/30 p-4"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-10 w-10">
+                          <AvatarFallback className="bg-primary text-primary-foreground">
+                            {`${member.first_name[0]}${member.last_name[0]}`.toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <p className="text-sm font-medium">{`${member.first_name} ${member.last_name}`}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {member.job_title || 'Employee'}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <Badge
+                          variant="secondary"
+                          className="mb-1 bg-red-100 text-red-800"
+                        >
+                          On Leave
+                        </Badge>
                         <p className="text-xs text-muted-foreground">
-                          {staff.position}
+                          Until {formatDate(member.end_date)}
                         </p>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <Badge
-                        variant="secondary"
-                        className="mb-1 bg-red-100 text-red-800"
-                      >
-                        {staff.status}
-                      </Badge>
-                      <p className="text-xs text-muted-foreground">
-                        Until {formatDate(staff.endDate)}
-                      </p>
-                    </div>
+                  ))
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-8 text-center">
+                    <Users className="mb-2 h-12 w-12 text-muted-foreground/50" />
+                    <p className="text-sm text-muted-foreground">
+                      No team members on leave
+                    </p>
                   </div>
-                ))}
+                )}
               </CardContent>
             </Card>
 
@@ -570,16 +570,13 @@ export default function HRISHomepage() {
                     <TrendingUp className="h-5 w-5" />
                     Announcements
                   </span>
-                  <Button variant="ghost" size="sm">
-                    View All
-                  </Button>
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 {announcements.length > 0 ? (
                   announcements.slice(0, 3).map((announcement) => {
                     const isNew = announcement.seconds_since_release
-                      ? Number.parseInt(announcement.seconds_since_release) <
+                      ? Number(announcement.seconds_since_release) <
                         7 * 24 * 60 * 60
                       : false;
 
@@ -625,9 +622,6 @@ export default function HRISHomepage() {
                     <PartyPopper className="h-5 w-5" />
                     Celebrations
                   </span>
-                  <Button variant="ghost" size="sm">
-                    See All
-                  </Button>
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">

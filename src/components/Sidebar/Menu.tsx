@@ -18,6 +18,7 @@ import {
   UserCog2,
   CalendarIcon as CalendarCog,
   CheckSquare,
+  Megaphone,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -146,6 +147,11 @@ const menuItems = [
             title: 'Calendar Maintenance',
             href: '/calendar-maintenance',
             icon: CalendarCog,
+          },
+          {
+            title: 'Announcement',
+            href: '/announcement',
+            icon: Megaphone,
           },
         ],
       },
