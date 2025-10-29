@@ -2,7 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Bell, ChevronDown, LogOut, PanelLeft, LayoutGrid } from 'lucide-react';
+import {
+  Bell,
+  ChevronDown,
+  LogOut,
+  PanelLeft,
+  LayoutGrid,
+  Calendar,
+  Clock,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -12,13 +20,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
+import { Badge } from '@/components/ui/badge';
 import { usePathname, useRouter } from 'next/navigation';
 import { useMenuStore } from '@/lib/stores/menu';
 import storage from '../utils/storageUtils';
 import useAuthStore from '@/lib/stores/global/user';
 import { toast } from 'sonner';
+import { useSubordinateLeaveApplicationsStore } from '@/lib/stores/leave-approval/subordinate-leave-applications-store';
+import { format } from 'date-fns';
 
 const domain = process.env.NEXT_PUBLIC_APP_URL;
 const prodURLAuth = domain + 'auth/';
@@ -168,8 +184,22 @@ const Navbar = () => {
   const [urlPath, setUrlPath] = useState('');
   const { logout } = useAuthStore();
   const getUserProfileInfo = useAuthStore((state) => state.userProfile?.[0]);
+  const userDetails = useAuthStore((state) => state.userDetails);
   const [urlPrefix, setUrlPrefix] = useState('');
   const [pageTitle, setPageTitle] = useState('Dashboard');
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const { leaveApplications, getSubordinateLeaveApplications } =
+    useSubordinateLeaveApplicationsStore();
+
+  const pendingLeaveApplications = leaveApplications.filter((app) =>
+    app.status_name.toLowerCase().includes('pending')
+  );
+
+  useEffect(() => {
+    if (userDetails?.employee_id) {
+      getSubordinateLeaveApplications(Number(userDetails.employee_id));
+    }
+  }, [userDetails?.employee_id, getSubordinateLeaveApplications]);
 
   const handleSSOHomepageClick = async () => {
     const SSOToken = storage.getItem('sso_token') as string;
@@ -245,9 +275,109 @@ const Navbar = () => {
         {/* Notification Icon, Quick Link and User */}
         <div className="flex items-center gap-6 justify-end w-full">
           <div className="bg-white rounded-full w-7 h-7 flex items-center justify-center cursor-pointer">
-            <Button variant="outline">
-              <Bell size={20} />
-            </Button>
+            <Popover open={notificationOpen} onOpenChange={setNotificationOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className="relative bg-transparent">
+                  <Bell size={20} />
+                  {pendingLeaveApplications.length > 0 && (
+                    <Badge
+                      variant="destructive"
+                      className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center p-0 text-xs"
+                    >
+                      {pendingLeaveApplications.length}
+                    </Badge>
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-96 p-0" align="end">
+                <div className="flex items-center justify-between p-4 border-b">
+                  <h3 className="font-semibold text-lg">Notifications</h3>
+                  {pendingLeaveApplications.length > 0 && (
+                    <Badge variant="secondary">
+                      {pendingLeaveApplications.length} pending
+                    </Badge>
+                  )}
+                </div>
+                <div className="max-h-[400px] overflow-y-auto">
+                  {pendingLeaveApplications.length === 0 ? (
+                    <div className="p-8 text-center text-muted-foreground">
+                      <Bell className="mx-auto h-12 w-12 mb-2 opacity-20" />
+                      <p>No pending leave approvals</p>
+                    </div>
+                  ) : (
+                    <div className="divide-y">
+                      {pendingLeaveApplications
+                        .slice(0, 4)
+                        .map((application) => (
+                          <div
+                            key={application.id}
+                            className="p-4 hover:bg-accent cursor-pointer transition-colors"
+                            onClick={() => {
+                              setNotificationOpen(false);
+                              router.push('/user/leave-approval');
+                            }}
+                          >
+                            <div className="flex items-start gap-3">
+                              <Avatar className="h-10 w-10">
+                                <AvatarFallback>
+                                  {application.employee_name
+                                    .split(' ')
+                                    .map((n) => n[0])
+                                    .join('')
+                                    .slice(0, 2)
+                                    .toUpperCase()}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="flex-1 space-y-1">
+                                <p className="text-sm font-medium leading-none">
+                                  {application.employee_name}
+                                </p>
+                                <p className="text-sm text-muted-foreground">
+                                  Requested {application.leave_type_name}
+                                </p>
+                                <div className="flex items-center gap-4 text-xs text-muted-foreground mt-2">
+                                  <div className="flex items-center gap-1">
+                                    <Calendar className="h-3 w-3" />
+                                    <span>
+                                      {format(
+                                        new Date(application.start_date),
+                                        'MMM dd'
+                                      )}{' '}
+                                      -{' '}
+                                      {format(
+                                        new Date(application.end_date),
+                                        'MMM dd'
+                                      )}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-1">
+                                    <Clock className="h-3 w-3" />
+                                    <span>{application.total_days} days</span>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
+                {pendingLeaveApplications.length > 0 && (
+                  <div className="p-2 border-t">
+                    <Button
+                      variant="ghost"
+                      className="w-full"
+                      onClick={() => {
+                        setNotificationOpen(false);
+                        router.push('/user/leave-approval');
+                      }}
+                    >
+                      View all approvals
+                    </Button>
+                  </div>
+                )}
+              </PopoverContent>
+            </Popover>
           </div>
 
           <DropdownMenu>
