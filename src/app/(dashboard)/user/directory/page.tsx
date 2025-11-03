@@ -44,6 +44,7 @@ type Employee = {
   email: string;
   job_title: string | null;
   department_name: string | null;
+  division_name: string | null;
   branch_name: string | null;
   img_url: string | null;
   joined_date: string;
@@ -246,7 +247,7 @@ export default function DirectoryPage() {
                               alt={employee.name}
                             />
                             <AvatarFallback className="flex h-full w-full items-center justify-center rounded-full bg-green-100 text-green-700 text-xs font-medium">
-                              {employee.initials}
+                              {employee.employeeId}
                             </AvatarFallback>
                           </Avatar>
                           <div>
@@ -304,7 +305,7 @@ export default function DirectoryPage() {
                           <TableHead>Position</TableHead>
                           <TableHead>Department</TableHead>
                           <TableHead>Email</TableHead>
-                          <TableHead>Location</TableHead>
+                          <TableHead>Branch</TableHead>
                           <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                       </TableHeader>
@@ -443,8 +444,7 @@ export default function DirectoryPage() {
                     alt={`${selectedEmployeeData.first_name} ${selectedEmployeeData.last_name}`}
                   />
                   <AvatarFallback className="flex h-full w-full items-center justify-center rounded-full bg-green-100 text-green-700 text-lg font-medium">
-                    {selectedEmployeeData.first_name.charAt(0)}
-                    {selectedEmployeeData.last_name.charAt(0)}
+                    {selectedEmployeeData.employee_no}
                   </AvatarFallback>
                 </Avatar>
                 <div>
@@ -479,9 +479,9 @@ export default function DirectoryPage() {
                       </a>
                     </div>
                   </div>
-                  <div className="col-span-2">
+                  <div>
                     <label className="text-sm font-medium text-muted-foreground">
-                      Location
+                      Branch
                     </label>
                     <div className="flex items-center gap-2 mt-1">
                       <MapPin className="h-4 w-4 text-muted-foreground" />
@@ -502,10 +502,10 @@ export default function DirectoryPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="text-sm font-medium text-muted-foreground">
-                      Employee ID
+                      Division
                     </label>
                     <p className="text-sm mt-1">
-                      {selectedEmployeeData.employee_no}
+                      {selectedEmployeeData.division_name || 'N/A'}
                     </p>
                   </div>
                   <div>
@@ -518,30 +518,6 @@ export default function DirectoryPage() {
                         {selectedEmployeeData.department_name || 'N/A'}
                       </span>
                     </div>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-muted-foreground">
-                      Join Date
-                    </label>
-                    <p className="text-sm mt-1">
-                      {new Date(
-                        selectedEmployeeData.joined_date
-                      ).toLocaleDateString('en-US', {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric',
-                      })}
-                    </p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-muted-foreground">
-                      Status
-                    </label>
-                    <p className="text-sm mt-1">
-                      {selectedEmployeeData.employee_status
-                        ? 'Active'
-                        : 'Inactive'}
-                    </p>
                   </div>
                   <div className="col-span-2">
                     <label className="text-sm font-medium text-muted-foreground">

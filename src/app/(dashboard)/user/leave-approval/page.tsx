@@ -17,6 +17,7 @@ import {
   CalendarIcon,
   Check,
   X,
+  Download,
 } from 'lucide-react';
 import {
   Table,
@@ -645,6 +646,44 @@ export default function LeaveApprovalPage() {
                   {selectedRequest.leave_reason}
                 </p>
               </div>
+
+              {/* Attachment */}
+              {selectedRequest.attachment_url && (
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground flex items-center gap-1 mb-2">
+                    <FileText className="h-4 w-4" />
+                    Attachment
+                  </label>
+                  <div className="bg-blue-50 border border-blue-200 rounded-md p-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="bg-blue-100 p-2 rounded">
+                          <FileText className="h-5 w-5 text-blue-600" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-blue-900">
+                            Medical Certificate
+                          </p>
+                          <p className="text-xs text-blue-700">
+                            Click to view or download
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          window.open(selectedRequest.attachment_url, '_blank')
+                        }
+                        className="bg-white hover:bg-blue-50 border-blue-200"
+                      >
+                        <Download className="h-4 w-4 mr-2" />
+                        View/Download
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Leave Address */}
               {selectedRequest.leave_address && (

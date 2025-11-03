@@ -3,7 +3,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   Calendar,
@@ -178,9 +177,9 @@ export default function HRISHomepage() {
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-4">
               <button
                 onClick={() => router.push('/user/profile')}
-                className="group flex flex-col items-center gap-2 rounded-xl border-2 border-chart-3/30 bg-gradient-to-br from-chart-3/10 to-chart-3/5 p-6 transition-all hover:scale-105 hover:border-chart-3/50 hover:shadow-lg"
+                className="group flex flex-col items-center gap-2 rounded-xl border-2 border-chart-3/30 bg-gradient-to-br from-chart-3/10 to-chart-3/5 p-6 transition-all duration-300 hover:-translate-y-1 hover:scale-105 hover:border-chart-3/50 hover:shadow-xl shadow-md"
               >
-                <div className="rounded-full bg-chart-3/20 p-3 transition-colors group-hover:bg-chart-3/30">
+                <div className="rounded-full bg-chart-3/20 p-3 transition-all duration-300 group-hover:bg-chart-3/30 group-hover:scale-110">
                   <Image
                     src="/icon/profile-user.png"
                     alt="profile"
@@ -194,9 +193,9 @@ export default function HRISHomepage() {
               </button>
               <button
                 onClick={() => router.push('/user/request-leave')}
-                className="group flex flex-col items-center gap-2 rounded-xl border-2 border-chart-1/30 bg-gradient-to-br from-chart-1/10 to-chart-1/5 p-6 transition-all hover:scale-105 hover:border-chart-1/50 hover:shadow-lg"
+                className="group flex flex-col items-center gap-2 rounded-xl border-2 border-chart-1/30 bg-gradient-to-br from-chart-1/10 to-chart-1/5 p-6 transition-all duration-300 hover:-translate-y-1 hover:scale-105 hover:border-chart-1/50 hover:shadow-xl shadow-md"
               >
-                <div className="rounded-full bg-chart-1/20 p-3 transition-colors group-hover:bg-chart-1/30">
+                <div className="rounded-full bg-chart-1/20 p-3 transition-all duration-300 group-hover:bg-chart-1/30 group-hover:scale-110">
                   <Image
                     src="/icon/leave.png"
                     alt="Leave"
@@ -209,8 +208,8 @@ export default function HRISHomepage() {
                 </span>
               </button>
 
-              <button className="group flex flex-col items-center gap-2 rounded-xl border-2 border-chart-2/30 bg-gradient-to-br from-chart-2/10 to-chart-2/5 p-6 transition-all hover:scale-105 hover:border-chart-2/50 hover:shadow-lg">
-                <div className="rounded-full bg-chart-2/20 p-3 transition-colors group-hover:bg-chart-2/30">
+              <button className="group flex flex-col items-center gap-2 rounded-xl border-2 border-chart-2/30 bg-gradient-to-br from-chart-2/10 to-chart-2/5 p-6 transition-all duration-300 hover:-translate-y-1 hover:scale-105 hover:border-chart-2/50 hover:shadow-xl shadow-md">
+                <div className="rounded-full bg-chart-2/20 p-3 transition-all duration-300 group-hover:bg-chart-2/30 group-hover:scale-110">
                   <Image
                     src="/icon/paycheck.png"
                     alt="paycheck"
@@ -225,9 +224,9 @@ export default function HRISHomepage() {
 
               <button
                 onClick={() => router.push('/user/directory')}
-                className="group flex flex-col items-center gap-2 rounded-xl border-2 border-chart-4/30 bg-gradient-to-br from-chart-4/10 to-chart-4/5 p-6 transition-all hover:scale-105 hover:border-chart-4/50 hover:shadow-lg"
+                className="group flex flex-col items-center gap-2 rounded-xl border-2 border-chart-4/30 bg-gradient-to-br from-chart-4/10 to-chart-4/5 p-6 transition-all duration-300 hover:-translate-y-1 hover:scale-105 hover:border-chart-4/50 hover:shadow-xl shadow-md"
               >
-                <div className="rounded-full bg-chart-4/20 p-3 transition-colors group-hover:bg-chart-4/30">
+                <div className="rounded-full bg-chart-4/20 p-3 transition-all duration-300 group-hover:bg-chart-4/30 group-hover:scale-110">
                   <Image
                     src="/icon/directory.png"
                     alt="paycheck"
@@ -261,32 +260,69 @@ export default function HRISHomepage() {
                 {leaveBalances.length > 0 ? (
                   leaveBalances.map((balance, index) => {
                     const Icon = getLeaveIcon(balance.leave_type_name);
-                    const progress =
-                      balance.entitled_days > 0
-                        ? Math.round(
-                            (balance.balance_days / balance.entitled_days) * 100
-                          )
-                        : 0;
+
+                    const colorThemes = [
+                      {
+                        bg: 'from-blue-50 to-white',
+                        circle: 'from-blue-500/10',
+                        badge: 'bg-blue-100',
+                        icon: 'text-blue-600',
+                        text: 'text-blue-900',
+                        subtext: 'text-blue-700',
+                      },
+                      {
+                        bg: 'from-purple-50 to-white',
+                        circle: 'from-purple-500/10',
+                        badge: 'bg-purple-100',
+                        icon: 'text-purple-600',
+                        text: 'text-purple-900',
+                        subtext: 'text-purple-700',
+                      },
+                      {
+                        bg: 'from-amber-50 to-white',
+                        circle: 'from-amber-500/10',
+                        badge: 'bg-amber-100',
+                        icon: 'text-amber-600',
+                        text: 'text-amber-900',
+                        subtext: 'text-amber-700',
+                      },
+                    ];
+                    const theme = colorThemes[index] || colorThemes[0];
 
                     return (
-                      <Card key={balance.id} className={getCardColor(index)}>
+                      <Card
+                        key={balance.id}
+                        className={`relative overflow-hidden border-none shadow-md hover:shadow-lg transition-shadow bg-gradient-to-br ${theme.bg}`}
+                      >
+                        {/* Decorative gradient circle */}
+                        <div
+                          className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${theme.circle} to-transparent rounded-full -mr-16 -mt-16`}
+                        />
+
                         <CardHeader className="pb-3">
-                          <CardTitle className="flex items-center gap-2 text-sm font-medium">
-                            <Icon className="h-4 w-4" />
-                            {balance.leave_type_name}
-                          </CardTitle>
+                          <div className="flex items-center justify-between">
+                            <CardTitle
+                              className={`text-sm font-medium ${theme.text}`}
+                            >
+                              {balance.leave_type_name}
+                            </CardTitle>
+                            <div
+                              className={`h-10 w-10 rounded-full ${theme.badge} flex items-center justify-center`}
+                            >
+                              <Icon className={`h-5 w-5 ${theme.icon}`} />
+                            </div>
+                          </div>
                         </CardHeader>
                         <CardContent>
-                          <div className="space-y-2">
-                            <div className="flex items-end justify-between">
-                              <span className="text-3xl font-bold">
-                                {balance.balance_days}
-                              </span>
-                              <span className="text-sm text-muted-foreground">
-                                of {balance.entitled_days} days
-                              </span>
+                          <div className="space-y-1">
+                            <div
+                              className={`text-4xl font-bold tracking-tight ${theme.text}`}
+                            >
+                              {balance.balance_days}
                             </div>
-                            <Progress value={progress} className="h-2" />
+                            <p className={`text-xs ${theme.subtext}`}>
+                              of {balance.entitled_days} days available
+                            </p>
                           </div>
                         </CardContent>
                       </Card>
@@ -294,62 +330,74 @@ export default function HRISHomepage() {
                   })
                 ) : (
                   <>
-                    <Card className="border-chart-1/30 bg-gradient-to-br from-chart-1/10 to-chart-1/5">
+                    <Card className="relative overflow-hidden border-none shadow-md hover:shadow-lg transition-shadow bg-gradient-to-br from-blue-50 to-white">
+                      <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-blue-500/10 to-transparent rounded-full -mr-16 -mt-16" />
                       <CardHeader className="pb-3">
-                        <CardTitle className="flex items-center gap-2 text-sm font-medium">
-                          <Calendar className="h-4 w-4" />
-                          Annual Leave
-                        </CardTitle>
+                        <div className="flex items-center justify-between">
+                          <CardTitle className="text-sm font-medium text-blue-900">
+                            Annual Leave
+                          </CardTitle>
+                          <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center">
+                            <Calendar className="h-5 w-5 text-blue-600" />
+                          </div>
+                        </div>
                       </CardHeader>
                       <CardContent>
-                        <div className="space-y-2">
-                          <div className="flex items-end justify-between">
-                            <span className="text-3xl font-bold">-</span>
-                            <span className="text-sm text-muted-foreground">
-                              of - days
-                            </span>
+                        <div className="space-y-1">
+                          <div className="text-4xl font-bold tracking-tight text-blue-900">
+                            -
                           </div>
-                          <Progress value={0} className="h-2" />
+                          <p className="text-xs text-blue-700">
+                            of - days available
+                          </p>
                         </div>
                       </CardContent>
                     </Card>
 
-                    <Card className="border-chart-2/30 bg-gradient-to-br from-chart-2/10 to-chart-2/5">
+                    <Card className="relative overflow-hidden border-none shadow-md hover:shadow-lg transition-shadow bg-gradient-to-br from-purple-50 to-white">
+                      <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-purple-500/10 to-transparent rounded-full -mr-16 -mt-16" />
                       <CardHeader className="pb-3">
-                        <CardTitle className="flex items-center gap-2 text-sm font-medium">
-                          <Smile className="h-4 w-4" />
-                          Sick Leave
-                        </CardTitle>
+                        <div className="flex items-center justify-between">
+                          <CardTitle className="text-sm font-medium text-purple-900">
+                            Sick Leave
+                          </CardTitle>
+                          <div className="h-10 w-10 rounded-full bg-purple-100 flex items-center justify-center">
+                            <Smile className="h-5 w-5 text-purple-600" />
+                          </div>
+                        </div>
                       </CardHeader>
                       <CardContent>
-                        <div className="space-y-2">
-                          <div className="flex items-end justify-between">
-                            <span className="text-3xl font-bold">-</span>
-                            <span className="text-sm text-muted-foreground">
-                              of - days
-                            </span>
+                        <div className="space-y-1">
+                          <div className="text-4xl font-bold tracking-tight text-purple-900">
+                            -
                           </div>
-                          <Progress value={0} className="h-2" />
+                          <p className="text-xs text-purple-700">
+                            of - days available
+                          </p>
                         </div>
                       </CardContent>
                     </Card>
 
-                    <Card className="border-chart-4/30 bg-gradient-to-br from-chart-4/10 to-chart-4/5">
+                    <Card className="relative overflow-hidden border-none shadow-md hover:shadow-lg transition-shadow bg-gradient-to-br from-amber-50 to-white">
+                      <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-amber-500/10 to-transparent rounded-full -mr-16 -mt-16" />
                       <CardHeader className="pb-3">
-                        <CardTitle className="flex items-center gap-2 text-sm font-medium">
-                          <AlertCircle className="h-4 w-4" />
-                          Emergency
-                        </CardTitle>
+                        <div className="flex items-center justify-between">
+                          <CardTitle className="text-sm font-medium text-amber-900">
+                            Emergency
+                          </CardTitle>
+                          <div className="h-10 w-10 rounded-full bg-amber-100 flex items-center justify-center">
+                            <AlertCircle className="h-5 w-5 text-amber-600" />
+                          </div>
+                        </div>
                       </CardHeader>
                       <CardContent>
-                        <div className="space-y-2">
-                          <div className="flex items-end justify-between">
-                            <span className="text-3xl font-bold">-</span>
-                            <span className="text-sm text-muted-foreground">
-                              of - days
-                            </span>
+                        <div className="space-y-1">
+                          <div className="text-4xl font-bold tracking-tight text-amber-900">
+                            -
                           </div>
-                          <Progress value={0} className="h-2" />
+                          <p className="text-xs text-amber-700">
+                            of - days available
+                          </p>
                         </div>
                       </CardContent>
                     </Card>
@@ -495,7 +543,7 @@ export default function HRISHomepage() {
                       <div className="flex items-center gap-3">
                         <Avatar className="h-10 w-10">
                           <AvatarFallback className="bg-primary text-primary-foreground">
-                            {`${member.first_name[0]}${member.last_name[0]}`.toUpperCase()}
+                            {`${member.employee_no}`.toUpperCase()}
                           </AvatarFallback>
                         </Avatar>
                         <div>
@@ -640,7 +688,7 @@ export default function HRISHomepage() {
                           <div className="flex items-center gap-3">
                             <Avatar className="h-10 w-10">
                               <AvatarFallback className="bg-chart-1 text-white">
-                                {`${birthday.first_name[0]}${birthday.last_name[0]}`.toUpperCase()}
+                                {`${birthday.employee_no}`.toUpperCase()}
                               </AvatarFallback>
                             </Avatar>
                             <div>
@@ -677,7 +725,7 @@ export default function HRISHomepage() {
                           <div className="flex items-center gap-3">
                             <Avatar className="h-10 w-10">
                               <AvatarFallback className="bg-chart-3 text-white">
-                                {`${anniversary.first_name[0]}${anniversary.last_name[0]}`.toUpperCase()}
+                                {`${anniversary.employee_no}`.toUpperCase()}
                               </AvatarFallback>
                             </Avatar>
                             <div>

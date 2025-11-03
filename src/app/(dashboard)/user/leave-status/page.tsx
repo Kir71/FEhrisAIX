@@ -16,6 +16,8 @@ import {
   ChevronRight,
   ArrowUpDown,
   CalendarIcon,
+  Download,
+  Trash2,
 } from 'lucide-react';
 import {
   Table,
@@ -34,6 +36,16 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -46,10 +58,12 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
+import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import { useLeaveApplicationStore } from '@/lib/stores/hr/leave-applications';
+import { useSubordinateLeaveApplicationsStore } from '@/lib/stores/leave-approval/subordinate-leave-applications-store';
 import useAuthStore from '@/lib/stores/global/user';
 
 const formatDate = (dateString: string) => {
@@ -74,6 +88,8 @@ export default function LeaveStatusPage() {
   const searchParams = useSearchParams();
   const [selectedRequest, setSelectedRequest] = useState<any>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isCancelDialogOpen, setIsCancelDialogOpen] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [rowsPerPage, setRowsPerPage] = useState(30);
@@ -87,6 +103,7 @@ export default function LeaveStatusPage() {
   const { userDetails } = useAuthStore();
   const { leaveApplications, getEmployeeLeaveApplications } =
     useLeaveApplicationStore();
+  const { withdrawLeaveApplication } = useSubordinateLeaveApplicationsStore();
 
   const handleBack = () => {
     router.back();
@@ -207,6 +224,44 @@ export default function LeaveStatusPage() {
 
     // Default badge for any other status
     return <Badge className="bg-gray-100 text-gray-700">{status}</Badge>;
+  };
+
+  const handleCancelLeave = async () => {
+    if (!selectedRequest) {
+      return;
+    }
+
+    setIsCancelling(true);
+    try {
+      const response = await withdrawLeaveApplication(selectedRequest.id);
+
+      if (response.ok) {
+        toast.success('Success', {
+          description: 'Leave application withdrawn successfully',
+        });
+        // Refresh the leave applications
+        if (userDetails?.employee_id) {
+          await getEmployeeLeaveApplications(Number(userDetails.employee_id));
+        }
+        setIsCancelDialogOpen(false);
+        setIsDialogOpen(false);
+      } else {
+        toast.error('Error', {
+          description:
+            response.data?.message || 'Failed to withdraw leave application',
+        });
+      }
+    } catch (error) {
+      toast.error('Error', {
+        description: 'An unexpected error occurred',
+      });
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
+  const handleOpenCancelDialog = () => {
+    setIsCancelDialogOpen(true);
   };
 
   return (
@@ -679,16 +734,67 @@ export default function LeaveStatusPage() {
                 </div>
               )}
 
+              {/* Attachment */}
+              {selectedRequest.attachment_url && (
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground mb-2 block">
+                    Attachment
+                  </label>
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="bg-blue-100 p-2 rounded-lg">
+                          <FileText className="h-5 w-5 text-blue-600" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-blue-900">
+                            Medical Certificate
+                          </p>
+                          <p className="text-xs text-blue-700">
+                            Click to view or download
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          window.open(selectedRequest.attachment_url, '_blank')
+                        }
+                        className="bg-white hover:bg-blue-50 border-blue-200"
+                      >
+                        <Download className="h-4 w-4 mr-2" />
+                        View/Download
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Approver Information */}
               <div>
                 <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
                   <User className="h-4 w-4" />
-                  Approver
+                  Designated Approver
                 </label>
                 <p className="text-base mt-1">
-                  {selectedRequest.approved_by_name || 'Pending approval'}
+                  {selectedRequest.approver_name || 'Not assigned'}
                 </p>
               </div>
+
+              {/* Approved By section for non-pending requests */}
+              {selectedRequest.status_name.toLowerCase() !== 'pending' &&
+                selectedRequest.approved_by_name && (
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+                      <User className="h-4 w-4" />
+                      Approved/Rejected By
+                    </label>
+                    <p className="text-base mt-1">
+                      {selectedRequest.approved_by_name}
+                    </p>
+                  </div>
+                )}
 
               {/* Backup Person */}
               {selectedRequest.backup_person_name && (
@@ -788,10 +894,85 @@ export default function LeaveStatusPage() {
                   </div>
                 </div>
               )}
+
+              {/* Cancel button for pending status */}
+              {selectedRequest.status_code === 'PENDING' && (
+                <div className="border-t pt-4">
+                  <Button
+                    variant="destructive"
+                    onClick={handleOpenCancelDialog}
+                    className="w-full"
+                    disabled={isCancelling}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Withdraw Leave Application
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Cancel Confirmation Dialog */}
+      <AlertDialog
+        open={isCancelDialogOpen}
+        onOpenChange={setIsCancelDialogOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Withdraw Leave Application</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to withdraw this leave application? This
+              action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {selectedRequest && (
+            <div className="space-y-4 py-4">
+              <div className="bg-gray-50 p-4 rounded-lg space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">
+                    Leave Type:
+                  </span>
+                  <span className="text-sm font-medium">
+                    {selectedRequest.leave_type_name}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">
+                    Duration:
+                  </span>
+                  <span className="text-sm font-medium">
+                    {selectedRequest.total_days}{' '}
+                    {selectedRequest.total_days === 1 ? 'day' : 'days'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">Period:</span>
+                  <span className="text-sm font-medium">
+                    {formatDate(selectedRequest.start_date)} -{' '}
+                    {formatDate(selectedRequest.end_date)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isCancelling}>
+              Keep Leave
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleCancelLeave}
+              disabled={isCancelling}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {isCancelling ? 'Withdrawing...' : 'Withdraw Leave'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
