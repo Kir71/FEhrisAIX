@@ -1,6 +1,7 @@
 import storage from '@/components/utils/storageUtils';
 import useAuthStore from '@/lib/stores/global/user';
 import { create } from 'apisauce';
+import type { ApiResponse } from 'apisauce';
 
 const api = create({
   baseURL: process.env.NEXT_PUBLIC_APP_URL,
@@ -58,7 +59,7 @@ export const getDocumentDownloadUrl = async (
 export const uploadEmployeeDocument = async (
   employeeId: number,
   formData: FormData
-) => {
+): Promise<ApiResponse<any>> => {
   const authToken = storage.getItem('sso_token');
 
   try {
@@ -76,20 +77,35 @@ export const uploadEmployeeDocument = async (
 
     const data = await response.json();
 
-    return {
-      ok: response.ok,
-      status: response.status,
-      data: data,
-    };
+    if (response.ok) {
+      return {
+        ok: true as const,
+        status: response.status,
+        data: data,
+        problem: null,
+        originalError: null,
+      };
+    } else {
+      return {
+        ok: false as const,
+        status: response.status,
+        data: undefined,
+        problem: 'SERVER_ERROR' as const,
+        originalError: new Error(
+          data?.message || `Server error: ${response.status}`
+        ) as any,
+      };
+    }
   } catch (error) {
     console.error('Upload error:', error);
     return {
-      ok: false,
+      ok: false as const,
       status: 500,
-      data: {
-        status: 'error',
-        message: 'Failed to upload document',
-      },
+      data: undefined,
+      problem: 'NETWORK_ERROR' as const,
+      originalError: (error instanceof Error
+        ? error
+        : new Error('Failed to upload document')) as any,
     };
   }
 };
