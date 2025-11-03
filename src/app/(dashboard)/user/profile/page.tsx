@@ -177,14 +177,13 @@ export default function ProfilePage() {
                 <div className="flex flex-col items-center text-center">
                   {/* Profile Photo with Badge */}
                   <div className="relative mb-4">
-                    <Avatar className="h-32 w-32 border-4 border-background shadow-lg">
+                    <Avatar className="h-32 w-32">
                       <AvatarImage
                         src={personalInfo?.img_url || '/placeholder.svg'}
                         alt={fullName}
                       />
-                      <AvatarFallback className="bg-primary text-3xl text-primary-foreground">
-                        {basicInfo.first_name[0]}
-                        {basicInfo.last_name[0]}
+                      <AvatarFallback className="bg-muted text-muted-foreground">
+                        <User className="h-16 w-16" />
                       </AvatarFallback>
                     </Avatar>
                     <Badge className="absolute bottom-0 right-0 bg-blue-600 hover:bg-blue-700">
@@ -332,24 +331,24 @@ export default function ProfilePage() {
                     </CardHeader>
                     <CardContent className="space-y-4">
                       <InfoRow
+                        icon={<MapPin />}
+                        label="Branch"
+                        value={employmentInfo?.branch_name || 'N/A'}
+                      />
+                      <InfoRow
                         icon={<Building2 />}
                         label="Division"
                         value={employmentInfo?.division_name || 'N/A'}
                       />
                       <InfoRow
-                        icon={<Briefcase />}
-                        label="Employment Type"
-                        value={employmentInfo?.employment_type || 'N/A'}
+                        icon={<Building2 />}
+                        label="Department"
+                        value={employmentInfo?.department_name || 'N/A'}
                       />
                       <InfoRow
                         icon={<GraduationCap />}
                         label="Qualification"
                         value={employmentInfo?.qualification || 'N/A'}
-                      />
-                      <InfoRow
-                        icon={<MapPin />}
-                        label="Region"
-                        value={employmentInfo?.region_name || 'N/A'}
                       />
                       <InfoRow
                         icon={<Users />}
@@ -529,11 +528,6 @@ export default function ProfilePage() {
                             value={employmentInfo?.job_title || 'N/A'}
                           />
                           <InfoRow
-                            icon={<Building2 />}
-                            label="Employment Type"
-                            value={employmentInfo?.employment_type || 'N/A'}
-                          />
-                          <InfoRow
                             icon={<GraduationCap />}
                             label="Qualification"
                             value={employmentInfo?.qualification || 'N/A'}
@@ -552,6 +546,11 @@ export default function ProfilePage() {
                             value={`${basicInfo.company_name} (${basicInfo.company_code})`}
                           />
                           <InfoRow
+                            icon={<MapPin />}
+                            label="Branch"
+                            value={employmentInfo?.branch_name || 'N/A'}
+                          />
+                          <InfoRow
                             icon={<Building2 />}
                             label="Division"
                             value={employmentInfo?.division_name || 'N/A'}
@@ -560,11 +559,6 @@ export default function ProfilePage() {
                             icon={<Building2 />}
                             label="Department"
                             value={employmentInfo?.department_name || 'N/A'}
-                          />
-                          <InfoRow
-                            icon={<MapPin />}
-                            label="Branch"
-                            value={employmentInfo?.branch_name || 'N/A'}
                           />
                         </div>
                       </div>

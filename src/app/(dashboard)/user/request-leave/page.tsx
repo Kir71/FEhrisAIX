@@ -14,6 +14,7 @@ import {
   Upload,
   Check,
   ChevronsUpDown,
+  Loader2,
 } from 'lucide-react';
 import {
   Command,
@@ -31,8 +32,18 @@ import {
 import { cn } from '@/lib/utils';
 import { useLeaveApplicationStore } from '@/lib/stores/leave-applications/leave-applications-store';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
+import { useCalendarMaintenanceStore } from '@/lib/stores/hr/calendar-maintenance';
 import useAuthStore from '@/lib/stores/global/user';
 import { toast } from 'sonner';
+import { useDocumentStore } from '@/lib/stores/hr/document';
+
+// Utility function to generate document_no from dates
+const generateDocumentNo = (startDate: string, endDate: string): string => {
+  // Format: YYYYMMDDYYYYMMDD (start date + end date)
+  const start = startDate.replace(/-/g, '');
+  const end = endDate.replace(/-/g, '');
+  return `${start}${end}`;
+};
 
 export default function LeaveRequestPage() {
   const router = useRouter();
@@ -43,6 +54,14 @@ export default function LeaveRequestPage() {
     getAllEmployees,
     getEmployeeCompleteProfile,
   } = useEmployeeStore();
+  const { calculateWorkingDays } = useCalendarMaintenanceStore();
+  const {
+    uploadEmployeeDocument,
+    getDocumentDownloadUrl,
+    getDocumentTypes,
+    documentTypes,
+    loading: uploadLoading,
+  } = useDocumentStore();
   const { userDetails } = useAuthStore();
 
   const [selectedLeaveType, setSelectedLeaveType] = useState<string>('');
@@ -60,13 +79,23 @@ export default function LeaveRequestPage() {
   const [backupPersonId, setBackupPersonId] = useState<number>(0);
   const [backupPersonName, setBackupPersonName] = useState('');
   const [dayTypes, setDayTypes] = useState<string[]>([]);
+  const [workingDays, setWorkingDays] = useState<number>(0);
+  const [uploadedDocumentUrl, setUploadedDocumentUrl] = useState<string>('');
+  const [isUploading, setIsUploading] = useState(false);
+  const [generatedDocumentNo, setGeneratedDocumentNo] = useState<string>('');
 
   useEffect(() => {
     if (userDetails?.employee_id) {
       getAllEmployees();
       getEmployeeCompleteProfile(Number(userDetails.employee_id));
+      getDocumentTypes();
     }
-  }, [userDetails?.employee_id, getAllEmployees, getEmployeeCompleteProfile]);
+  }, [
+    userDetails?.employee_id,
+    getAllEmployees,
+    getEmployeeCompleteProfile,
+    getDocumentTypes,
+  ]);
 
   useEffect(() => {
     if (startDate && endDate) {
@@ -75,14 +104,16 @@ export default function LeaveRequestPage() {
       const diffTime = Math.abs(end.getTime() - start.getTime());
       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
 
-      // Create array of day types based on duration selection
       const types: string[] = [];
       for (let i = 0; i < diffDays; i++) {
         types.push(leaveDuration);
       }
       setDayTypes(types);
+
+      calculateDays();
     } else {
       setDayTypes([]);
+      setWorkingDays(0);
     }
   }, [startDate, endDate, leaveDuration]);
 
@@ -100,6 +131,108 @@ export default function LeaveRequestPage() {
       return;
     }
 
+    let documentUrl = uploadedDocumentUrl;
+
+    if (file && !uploadedDocumentUrl) {
+      setIsUploading(true);
+
+      try {
+        const medicalCertType = documentTypes.find(
+          (dt) => dt.code === 'MEDICAL_CERT'
+        );
+
+        if (!medicalCertType) {
+          toast.error('Error', {
+            description:
+              'Medical certificate document type not found. Please contact administrator.',
+          });
+          setIsUploading(false);
+          return;
+        }
+
+        const documentNo = generateDocumentNo(startDate, endDate);
+
+        const uploadPayload = {
+          document: file,
+          document_type: medicalCertType.code,
+          document_no: documentNo,
+          issue_date: startDate,
+          expiry_date: endDate,
+          notes: `Medical certificate for leave from ${startDate} to ${endDate}`,
+          tags: ['leave', 'medical'],
+        };
+
+        const uploadResponse = await uploadEmployeeDocument(
+          Number(userDetails.employee_id),
+          uploadPayload
+        );
+
+        if (!uploadResponse.ok) {
+          toast.error('Error', {
+            description:
+              uploadResponse.data?.message || 'Failed to upload document',
+          });
+          setIsUploading(false);
+          return;
+        }
+
+        const documentId = uploadResponse.data?.data?.document?.id;
+
+        if (!documentId) {
+          toast.error('Error', {
+            description: 'Document uploaded but ID not found',
+          });
+          setIsUploading(false);
+          return;
+        }
+
+        const downloadResponse = await getDocumentDownloadUrl(
+          Number(userDetails.employee_id),
+          documentId
+        );
+
+        if (!downloadResponse.ok) {
+          toast.error('Error', {
+            description:
+              downloadResponse.data?.message || 'Failed to get document URL',
+          });
+          setIsUploading(false);
+          return;
+        }
+
+        documentUrl = downloadResponse.data?.data?.downloadUrl;
+
+        if (!documentUrl) {
+          toast.error('Error', {
+            description: 'Download URL not found',
+          });
+          setIsUploading(false);
+          return;
+        }
+
+        setUploadedDocumentUrl(documentUrl);
+        toast.success('Success', {
+          description: 'Document uploaded successfully',
+        });
+      } catch (error) {
+        console.error('Error uploading document:', error);
+        toast.error('Error', {
+          description: 'An unexpected error occurred while uploading document',
+        });
+        setIsUploading(false);
+        return;
+      } finally {
+        setIsUploading(false);
+      }
+    }
+
+    if (selectedLeaveTypeId === 2 && !documentUrl) {
+      toast.error('Error', {
+        description: 'Medical certificate is required for sick leave.',
+      });
+      return;
+    }
+
     const payload = {
       employee_id: Number(userDetails.employee_id),
       leave_type_id: selectedLeaveTypeId,
@@ -109,7 +242,7 @@ export default function LeaveRequestPage() {
       leave_reason: reason,
       leave_address: leaveAddress,
       ...(backupPersonId && { backup_person_id: backupPersonId }),
-      ...(file && { attachment_url: 'https://example.com/attachment.pdf' }), // TODO: Implement file upload
+      ...(documentUrl && { attachment_url: documentUrl }),
     };
 
     const response = await applyLeave(payload);
@@ -118,7 +251,6 @@ export default function LeaveRequestPage() {
       toast.success('Success', {
         description: 'Leave application submitted successfully',
       });
-      // Reset form
       setSelectedLeaveType('');
       setSelectedLeaveTypeId(0);
       setStartDate('');
@@ -129,8 +261,8 @@ export default function LeaveRequestPage() {
       setBackupPersonName('');
       setFile(null);
       setLeaveDuration('full_day');
-
-      // Redirect to leave status page
+      setUploadedDocumentUrl('');
+      setGeneratedDocumentNo('');
       router.push('/user/leave-status');
     } else {
       toast.error('Error', {
@@ -140,19 +272,59 @@ export default function LeaveRequestPage() {
     }
   };
 
-  const calculateDays = () => {
+  const calculateDays = async () => {
     if (startDate && endDate) {
-      const start = new Date(startDate);
-      const end = new Date(endDate);
-      const diffTime = Math.abs(end.getTime() - start.getTime());
-      let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+      try {
+        const payload = {
+          startDate,
+          endDate,
+          state_id: completeProfile?.employmentInfo?.state_id || null,
+          branch_id: completeProfile?.employmentInfo?.branch_id || null,
+        };
 
-      if (leaveDuration === 'half_day_am' || leaveDuration === 'half_day_pm') {
-        diffDays = diffDays * 0.5;
+        const response = await calculateWorkingDays(payload);
+
+        if (response.ok && response.data?.data?.workingDays !== undefined) {
+          let days = response.data.data.workingDays;
+
+          if (
+            leaveDuration === 'half_day_am' ||
+            leaveDuration === 'half_day_pm'
+          ) {
+            days = days * 0.5;
+          }
+
+          setWorkingDays(days);
+        } else {
+          const start = new Date(startDate);
+          const end = new Date(endDate);
+          const diffTime = Math.abs(end.getTime() - start.getTime());
+          let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+
+          if (
+            leaveDuration === 'half_day_am' ||
+            leaveDuration === 'half_day_pm'
+          ) {
+            diffDays = diffDays * 0.5;
+          }
+          setWorkingDays(diffDays);
+        }
+      } catch (error) {
+        console.error('Error calculating working days:', error);
+        const start = new Date(startDate);
+        const end = new Date(endDate);
+        const diffTime = Math.abs(end.getTime() - start.getTime());
+        let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+
+        if (
+          leaveDuration === 'half_day_am' ||
+          leaveDuration === 'half_day_pm'
+        ) {
+          diffDays = diffDays * 0.5;
+        }
+        setWorkingDays(diffDays);
       }
-      return diffDays;
     }
-    return 0;
   };
 
   const leaveBalances =
@@ -173,9 +345,26 @@ export default function LeaveRequestPage() {
   const approverName =
     completeProfile?.employmentInfo?.manager_name || 'Not assigned';
 
+  const handleFileUpload = async (selectedFile: File) => {
+    if (!startDate || !endDate) {
+      toast.error('Error', {
+        description:
+          'Please select start and end dates before selecting a file.',
+      });
+      return;
+    }
+
+    setFile(selectedFile);
+    const documentNo = generateDocumentNo(startDate, endDate);
+    setGeneratedDocumentNo(documentNo);
+
+    toast.success('File Selected', {
+      description: 'File will be uploaded when you submit the form',
+    });
+  };
+
   return (
     <div className="min-h-screen bg-white">
-      {/* Header with Back Button */}
       <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10">
         <div className="px-6 py-4">
           <div className="flex items-center justify-between">
@@ -189,7 +378,6 @@ export default function LeaveRequestPage() {
         </div>
       </div>
 
-      {/* Main Content */}
       <div className="px-4 py-8 sm:px-6 lg:px-8">
         <div className="mx-auto">
           <Card className="p-4 sm:p-8">
@@ -268,7 +456,6 @@ export default function LeaveRequestPage() {
                 </div>
               )}
 
-              {/* Date Range */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="startDate">Start Date *</Label>
@@ -356,21 +543,19 @@ export default function LeaveRequestPage() {
                 )}
               </div>
 
-              {/* Total Leave Apply */}
               {startDate && endDate && (
                 <div className="space-y-2">
                   <Label htmlFor="totalLeave">Total Leave Apply</Label>
                   <Input
                     id="totalLeave"
                     type="text"
-                    value={calculateDays()}
+                    value={workingDays}
                     readOnly
                     className="bg-gray-50"
                   />
                 </div>
               )}
 
-              {/* Reason */}
               <div className="space-y-2">
                 <Label htmlFor="reason">Reason for Leave *</Label>
                 <Textarea
@@ -462,53 +647,83 @@ export default function LeaveRequestPage() {
                 />
               </div>
 
-              {/* File Upload */}
               <div className="space-y-2">
                 <Label htmlFor="attachment">
                   Attachment{' '}
-                  <span className="text-muted-foreground text-xs">
-                    (Optional - Medical certificate for sick leave)
-                  </span>
+                  {selectedLeaveTypeId === 2 && (
+                    <span className="text-red-500">*</span>
+                  )}
                 </Label>
+                {selectedLeaveTypeId === 2 && (
+                  <p className="text-sm text-muted-foreground">
+                    Medical certificate is required for sick leave
+                  </p>
+                )}
                 <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 hover:border-gray-400 transition-colors">
                   <div className="flex flex-col items-center justify-center space-y-2">
-                    <Upload className="h-8 w-8 text-muted-foreground" />
-                    <div className="text-center">
-                      <label
-                        htmlFor="file-upload"
-                        className="cursor-pointer text-sm font-medium text-blue-600 hover:text-blue-500"
-                      >
-                        Click to upload
-                      </label>
-                      <span className="text-sm text-muted-foreground">
-                        {' '}
-                        or drag and drop
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      PDF, PNG, JPG up to 10MB
-                    </p>
-                    <input
-                      id="file-upload"
-                      type="file"
-                      className="hidden"
-                      accept=".pdf,.png,.jpg,.jpeg"
-                      onChange={(e) => {
-                        if (e.target.files && e.target.files[0]) {
-                          setFile(e.target.files[0]);
-                        }
-                      }}
-                    />
-                    {file && (
-                      <div className="mt-2 text-sm text-green-600 font-medium">
-                        ✓ {file.name}
-                      </div>
+                    {isUploading ? (
+                      <>
+                        <Loader2 className="h-8 w-8 text-blue-600 animate-spin" />
+                        <p className="text-sm text-muted-foreground">
+                          Uploading document...
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="h-8 w-8 text-muted-foreground" />
+                        <div className="text-center">
+                          <label
+                            htmlFor="file-upload"
+                            className="cursor-pointer text-sm font-medium text-blue-600 hover:text-blue-500"
+                          >
+                            Click to upload
+                          </label>
+                          <span className="text-sm text-muted-foreground">
+                            {' '}
+                            or drag and drop
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          PDF, PNG, JPG up to 10MB
+                        </p>
+                        <input
+                          id="file-upload"
+                          type="file"
+                          className="hidden"
+                          accept=".pdf,.png,.jpg,.jpeg"
+                          onChange={(e) => {
+                            if (e.target.files && e.target.files[0]) {
+                              handleFileUpload(e.target.files[0]);
+                            }
+                          }}
+                          disabled={isUploading || !startDate || !endDate}
+                        />
+                        {file && (
+                          <div className="mt-2 space-y-1">
+                            <div className="text-sm text-blue-600 font-medium">
+                              📎 {file.name}
+                            </div>
+                            {generatedDocumentNo && (
+                              <div className="text-xs text-muted-foreground">
+                                Document No: {generatedDocumentNo}
+                              </div>
+                            )}
+                            <div className="text-xs text-muted-foreground">
+                              Ready to upload on submit
+                            </div>
+                          </div>
+                        )}
+                        {(!startDate || !endDate) && (
+                          <p className="text-xs text-amber-600">
+                            Please select start and end dates first
+                          </p>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
               </div>
 
-              {/* Submit Button */}
               <div className="flex gap-3 pt-4">
                 <Button
                   type="button"
@@ -527,7 +742,9 @@ export default function LeaveRequestPage() {
                     !endDate ||
                     !reason ||
                     !leaveAddress ||
-                    loading
+                    loading ||
+                    isUploading ||
+                    (selectedLeaveTypeId === 2 && !file)
                   }
                 >
                   {loading ? 'Submitting...' : 'Submit Request'}
