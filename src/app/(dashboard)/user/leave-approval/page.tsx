@@ -748,7 +748,7 @@ export default function LeaveApprovalPage() {
                           Request {selectedRequest.status_name}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                          {selectedRequest.approved_by_name || 'System'}
+                          {selectedRequest.approver_name || 'System'}
                         </p>
                       </div>
                     </div>
