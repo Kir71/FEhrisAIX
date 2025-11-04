@@ -22,12 +22,29 @@ import {
   Clock,
   ArrowLeft,
   CheckCircle2,
+  Download,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import useAuthStore from '@/lib/stores/global/user';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { toast } from 'sonner';
+import { useDocumentStore } from '@/lib/stores/hr/document';
 
 // Helper Components
 function InfoRow({
@@ -84,10 +101,17 @@ export default function ProfilePage() {
   const pathName = usePathname();
   const [urlPath, setUrlPath] = useState('');
   const [urlPrefix, setUrlPrefix] = useState('');
+  const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
 
   const { completeProfile, loading, error, getEmployeeCompleteProfile } =
     useEmployeeStore();
   const { userDetails } = useAuthStore();
+  const {
+    employeeDocuments,
+    loading: documentsLoading,
+    getEmployeeDocuments,
+    getDocumentDownloadUrl,
+  } = useDocumentStore();
 
   const handleBack = () => {
     router.push(`/${urlPrefix}`);
@@ -104,8 +128,45 @@ export default function ProfilePage() {
     if (userDetails?.employee_id) {
       const employeeId = Number(userDetails.employee_id);
       getEmployeeCompleteProfile(employeeId);
+      getEmployeeDocuments(employeeId);
     }
-  }, [userDetails, getEmployeeCompleteProfile]);
+  }, [userDetails, getEmployeeCompleteProfile, getEmployeeDocuments]);
+
+  const handleDownloadDocument = async (documentId: number) => {
+    if (!userDetails?.employee_id) {
+      toast.error('Error', {
+        description: 'Employee ID not found',
+      });
+      return;
+    }
+
+    setDownloadingDocId(documentId);
+    try {
+      const response = await getDocumentDownloadUrl(
+        Number(userDetails.employee_id),
+        documentId
+      );
+
+      if (response.ok && response.data) {
+        const downloadData = response.data.data;
+        window.open(downloadData.downloadUrl, '_blank');
+        toast.success('Success', {
+          description: 'Document download started',
+        });
+      } else {
+        toast.error('Error', {
+          description: 'Failed to get download URL',
+        });
+      }
+    } catch (error) {
+      console.error('Download error:', error);
+      toast.error('Error', {
+        description: 'Failed to download document',
+      });
+    } finally {
+      setDownloadingDocId(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -152,6 +213,9 @@ export default function ProfilePage() {
     emergencyContacts,
   } = completeProfile;
   const fullName = `${basicInfo.first_name} ${basicInfo.last_name}`;
+  const employmentDocuments = employeeDocuments.filter(
+    (doc) => doc.document_category === 'EMPLOYMENT'
+  );
 
   return (
     <div className="min-h-screen bg-background">
@@ -504,7 +568,6 @@ export default function ProfilePage() {
                 </Card>
               </TabsContent>
 
-              {/* Employment Tab */}
               <TabsContent value="employment" className="space-y-6">
                 <Card className="shadow-sm">
                   <CardHeader>
@@ -622,7 +685,6 @@ export default function ProfilePage() {
                 </Card>
               </TabsContent>
 
-              {/* Career History Tab */}
               <TabsContent value="career" className="space-y-6">
                 <Card className="shadow-sm">
                   <CardHeader>
@@ -703,7 +765,6 @@ export default function ProfilePage() {
                 </Card>
               </TabsContent>
 
-              {/* Documents Tab */}
               <TabsContent value="documents" className="space-y-6">
                 <Card className="shadow-sm">
                   <CardHeader>
@@ -715,16 +776,123 @@ export default function ProfilePage() {
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <EmptyState
-                      icon={<FileText className="h-8 w-8" />}
-                      title="No Documents"
-                      description="Employee documents will appear here once uploaded."
-                    />
+                    {documentsLoading ? (
+                      <div className="flex items-center justify-center py-12">
+                        <div className="text-center">
+                          <div className="mb-4 h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent mx-auto" />
+                          <p className="text-sm text-muted-foreground">
+                            Loading documents...
+                          </p>
+                        </div>
+                      </div>
+                    ) : employmentDocuments.length > 0 ? (
+                      <TooltipProvider>
+                        <div className="rounded-lg border overflow-hidden">
+                          <Table>
+                            <TableHeader>
+                              <TableRow className="bg-muted/50">
+                                <TableHead className="font-semibold">
+                                  Type
+                                </TableHead>
+                                <TableHead className="font-semibold">
+                                  Document No
+                                </TableHead>
+                                <TableHead className="font-semibold">
+                                  File Name
+                                </TableHead>
+                                <TableHead className="font-semibold">
+                                  Uploaded
+                                </TableHead>
+                                <TableHead className="text-right font-semibold">
+                                  Actions
+                                </TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {employmentDocuments.map((doc, index) => (
+                                <TableRow
+                                  key={doc.id}
+                                  className="hover:bg-muted/30 transition-colors"
+                                >
+                                  <TableCell>
+                                    <Badge
+                                      variant="secondary"
+                                      className="font-medium"
+                                    >
+                                      {doc.document_type}
+                                    </Badge>
+                                  </TableCell>
+                                  <TableCell className="font-mono text-sm">
+                                    {doc.document_no || (
+                                      <span className="text-muted-foreground">
+                                        N/A
+                                      </span>
+                                    )}
+                                  </TableCell>
+                                  <TableCell className="max-w-[250px]">
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <div className="truncate cursor-help text-sm">
+                                          {doc.file_name}
+                                        </div>
+                                      </TooltipTrigger>
+                                      <TooltipContent
+                                        side="top"
+                                        className="max-w-md"
+                                      >
+                                        <p className="break-all">
+                                          {doc.file_name}
+                                        </p>
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  </TableCell>
+                                  <TableCell className="text-sm text-muted-foreground">
+                                    {formatDate(doc.uploaded_at)}
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="hover:bg-primary/10 hover:text-primary"
+                                      onClick={() =>
+                                        handleDownloadDocument(doc.id)
+                                      }
+                                      disabled={downloadingDocId === doc.id}
+                                    >
+                                      {downloadingDocId === doc.id ? (
+                                        <>
+                                          <div className="h-4 w-4 mr-1 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                                          <span className="text-xs">
+                                            Downloading...
+                                          </span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Download className="h-4 w-4 mr-1" />
+                                          <span className="text-xs">
+                                            Download
+                                          </span>
+                                        </>
+                                      )}
+                                    </Button>
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      </TooltipProvider>
+                    ) : (
+                      <EmptyState
+                        icon={<FileText className="h-8 w-8" />}
+                        title="No Documents"
+                        description="Employee documents will appear here once uploaded."
+                      />
+                    )}
                   </CardContent>
                 </Card>
               </TabsContent>
 
-              {/* Emergency Contacts Tab */}
               <TabsContent value="emergency" className="space-y-6">
                 <Card className="shadow-sm">
                   <CardHeader>

@@ -13,7 +13,7 @@ const api = create({
 // Logout user when receive 401 / error
 api.addResponseTransform((response) => {
   if (response.status === 401) {
-    window.location.href = 'https://sso.jurunilai.com/';
+    window.location.href = 'https://test.com/';
     useAuthStore.getState().logout();
   }
 });
@@ -56,20 +56,28 @@ export const getDocumentDownloadUrl = async (
   return response;
 };
 
+export const getEmployeeDocuments = async (employeeId: number) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.get(`/hr/employee/${employeeId}/documents`);
+  return response;
+};
+
 export const uploadEmployeeDocument = async (
   employeeId: number,
   formData: FormData
 ): Promise<ApiResponse<any>> => {
   const authToken = storage.getItem('sso_token');
+  const baseURL = process.env.NEXT_PUBLIC_APP_URL || '';
 
   try {
     const response = await fetch(
-      `${process.env.NEXT_PUBLIC_APP_URL}/hr/employee/${employeeId}/documents/upload`,
+      `${baseURL}/hr/employee/${employeeId}/documents/upload`,
       {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${authToken}`,
-          // Don't set Content-Type - let browser set it with boundary
+          // Don't set Content-Type - let browser set it with boundary for FormData
         },
         body: formData,
       }
@@ -92,20 +100,17 @@ export const uploadEmployeeDocument = async (
         data: undefined,
         problem: 'SERVER_ERROR' as const,
         originalError: new Error(
-          data?.message || `Server error: ${response.status}`
+          data?.message || 'Server error occurred'
         ) as any,
       };
     }
   } catch (error) {
-    console.error('Upload error:', error);
     return {
       ok: false as const,
       status: 500,
       data: undefined,
       problem: 'NETWORK_ERROR' as const,
-      originalError: (error instanceof Error
-        ? error
-        : new Error('Failed to upload document')) as any,
+      originalError: error as any,
     };
   }
 };

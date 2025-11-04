@@ -60,6 +60,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowUpDown,
+  FileText,
+  Download,
 } from 'lucide-react';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import { useEmployeeImageStore } from '@/lib/stores/employee/employee-image-store';
@@ -85,6 +87,16 @@ import { Calendar } from '@/components/ui/calendar';
 import { CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { toast } from 'sonner';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useDocumentStore } from '@/lib/stores/hr/document';
 
 interface LeaveHistoryItem {
   id: number;
@@ -116,8 +128,12 @@ export default function EmployeeDetailPage() {
     useEmployeeStore();
   const [error, setError] = useState<string | null>(null);
 
-  const { isUploading, isDeleting, uploadEmployeeImage, deleteEmployeeImage } =
-    useEmployeeImageStore();
+  const {
+    isUploading: isImageUploading,
+    isDeleting: isImageDeleting,
+    uploadEmployeeImage,
+    deleteEmployeeImage,
+  } = useEmployeeImageStore();
   const { educationHistory, getEmployeeEducationHistory } = useEducationStore();
   const { careerHistory, getEmployeeCareerHistory } = useCareerStore();
   const { deleteFamilyMember } = useFamilyMemberStore();
@@ -129,7 +145,19 @@ export default function EmployeeDetailPage() {
     getEmployeeLeaveApplications: fetchLeaveApplications,
   } = useLeaveApplicationStore();
 
+  // Document store and upload state
+  const {
+    employeeDocuments,
+    documentTypes,
+    loading: documentsLoading,
+    getEmployeeDocuments,
+    getDocumentTypes,
+    getDocumentDownloadUrl,
+    uploadEmployeeDocument,
+  } = useDocumentStore();
+
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+  const [uploadImageDialogOpen, setUploadImageDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteEducationDialogOpen, setDeleteEducationDialogOpen] =
     useState(false);
@@ -160,12 +188,42 @@ export default function EmployeeDetailPage() {
   // State for active tab and setter function
   const [activeTab, setActiveTab] = useState('personal');
 
+  // Document upload state
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedDocumentType, setSelectedDocumentType] = useState('');
+  const [documentNo, setDocumentNo] = useState('');
+  const [issueDate, setIssueDate] = useState('');
+  const [expiryDate, setExpiryDate] = useState('');
+  const [documentNotes, setDocumentNotes] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
+  const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
+
+  const [documentSearchQuery, setDocumentSearchQuery] = useState('');
+
   useEffect(() => {
     const tabParam = searchParams.get('tab');
     if (tabParam) {
       setActiveTab(tabParam);
     }
   }, [searchParams]);
+
+  // Mock leave balance data - replace with actual API call later
+  const mockLeaveBalance: LeaveBalance[] = [
+    {
+      leaveType: 'Annual Leave',
+      totalEntitlement: 14,
+      used: 20,
+      remaining: -6,
+    },
+    { leaveType: 'Sick Leave', totalEntitlement: 14, used: 8, remaining: 6 },
+    {
+      leaveType: 'Medical Leave',
+      totalEntitlement: 60,
+      used: 5,
+      remaining: 55,
+    },
+    { leaveType: 'Emergency', totalEntitlement: 5, used: 3, remaining: 2 },
+  ];
 
   const handleViewLeaveDetails = (leave: any) => {
     setSelectedLeave(leave);
@@ -244,6 +302,7 @@ export default function EmployeeDetailPage() {
       getEmployeeEducationHistory(Number(params.id));
       getEmployeeCareerHistory(Number(params.id));
       fetchLeaveApplications(Number(params.id));
+      getEmployeeDocuments(Number(params.id));
     }
   }, [
     params.id,
@@ -251,7 +310,14 @@ export default function EmployeeDetailPage() {
     getEmployeeEducationHistory,
     getEmployeeCareerHistory,
     fetchLeaveApplications,
+    getEmployeeDocuments,
   ]);
+
+  useEffect(() => {
+    if (uploadDialogOpen) {
+      getDocumentTypes();
+    }
+  }, [uploadDialogOpen, getDocumentTypes]);
 
   const handleImageUpload = async (croppedImage: File) => {
     if (!completeProfile?.basicInfo?.id) return;
@@ -262,7 +328,7 @@ export default function EmployeeDetailPage() {
     );
     if (response.ok) {
       await getEmployeeCompleteProfile(Number(params.id));
-      setUploadDialogOpen(false);
+      setUploadImageDialogOpen(false);
     }
   };
 
@@ -325,6 +391,87 @@ export default function EmployeeDetailPage() {
     }
   };
 
+  const handleDownloadDocument = async (documentId: number) => {
+    if (!params.id) return;
+
+    setDownloadingDocId(documentId);
+    try {
+      const response = await getDocumentDownloadUrl(
+        Number(params.id),
+        documentId
+      );
+
+      if (response.ok && response.data) {
+        const downloadData = response.data.data;
+        window.open(downloadData.downloadUrl, '_blank');
+        toast.success('Success', {
+          description: 'Document download started',
+        });
+      } else {
+        toast.error('Error', {
+          description: 'Failed to get download URL',
+        });
+      }
+    } catch (error) {
+      console.error('Download error:', error);
+      toast.error('Error', {
+        description: 'Failed to download document',
+      });
+    } finally {
+      setDownloadingDocId(null);
+    }
+  };
+
+  const handleUploadDocument = async () => {
+    if (!selectedFile || !selectedDocumentType || !params.id) {
+      toast.error('Error', {
+        description: 'Please select a file and document type',
+      });
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      const payload = {
+        document: selectedFile,
+        document_type: selectedDocumentType,
+        document_no: documentNo || undefined,
+        issue_date: issueDate || undefined,
+        expiry_date: expiryDate || undefined,
+        notes: documentNotes || undefined,
+      };
+
+      const response = await uploadEmployeeDocument(Number(params.id), payload);
+
+      if (response.ok) {
+        toast.success('Success', {
+          description: 'Document uploaded successfully',
+        });
+        setUploadDialogOpen(false);
+        // Reset form
+        setSelectedFile(null);
+        setSelectedDocumentType('');
+        setDocumentNo('');
+        setIssueDate('');
+        setExpiryDate('');
+        setDocumentNotes('');
+        // Refresh documents list
+        getEmployeeDocuments(Number(params.id));
+      } else {
+        toast.error('Error', {
+          description: 'Failed to upload document',
+        });
+      }
+    } catch (error) {
+      console.error('Upload error:', error);
+      toast.error('Error', {
+        description: 'Failed to upload document',
+      });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -364,6 +511,23 @@ export default function EmployeeDetailPage() {
   };
 
   const hasImage = personalInfo?.img_url;
+
+  const employmentDocuments = employeeDocuments.filter(
+    (doc) => doc.document_category === 'EMPLOYMENT'
+  );
+  const employmentDocumentTypes = documentTypes.filter(
+    (type) => type.category === 'EMPLOYMENT'
+  );
+
+  const filteredEmploymentDocuments = employmentDocuments.filter((doc) => {
+    if (!documentSearchQuery) return true;
+
+    const searchLower = documentSearchQuery.toLowerCase();
+    const typeMatch = doc.document_type.toLowerCase().includes(searchLower);
+    const fileNameMatch = doc.file_name.toLowerCase().includes(searchLower);
+
+    return typeMatch || fileNameMatch;
+  });
 
   return (
     <div className="min-h-screen bg-background">
@@ -491,9 +655,9 @@ export default function EmployeeDetailPage() {
                                   size="icon"
                                   variant="secondary"
                                   className="absolute bottom-0 right-0 rounded-full shadow-lg h-8 w-8"
-                                  disabled={isUploading || isDeleting}
+                                  disabled={isImageUploading || isImageDeleting}
                                 >
-                                  {isUploading || isDeleting ? (
+                                  {isImageUploading || isImageDeleting ? (
                                     <Loader2 className="w-4 h-4 animate-spin" />
                                   ) : (
                                     <Edit className="w-4 h-4" />
@@ -502,7 +666,7 @@ export default function EmployeeDetailPage() {
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
                                 <DropdownMenuItem
-                                  onClick={() => setUploadDialogOpen(true)}
+                                  onClick={() => setUploadImageDialogOpen(true)}
                                 >
                                   <Edit className="w-4 h-4 mr-2" />
                                   Edit Image
@@ -526,10 +690,10 @@ export default function EmployeeDetailPage() {
                               size="icon"
                               variant="secondary"
                               className="absolute bottom-0 right-0 rounded-full shadow-lg h-8 w-8"
-                              onClick={() => setUploadDialogOpen(true)}
-                              disabled={isUploading}
+                              onClick={() => setUploadImageDialogOpen(true)}
+                              disabled={isImageUploading}
                             >
-                              {isUploading ? (
+                              {isImageUploading ? (
                                 <Loader2 className="w-4 h-4 animate-spin" />
                               ) : (
                                 <Upload className="w-4 h-4" />
@@ -1770,13 +1934,150 @@ export default function EmployeeDetailPage() {
 
           <TabsContent value="documents" className="space-y-6 mt-6">
             <Card>
-              <CardHeader>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
                 <CardTitle>Documents</CardTitle>
+                <div className="flex items-center gap-2">
+                  <div className="relative">
+                    <Input
+                      placeholder="Search by type or file name..."
+                      value={documentSearchQuery}
+                      onChange={(e) => setDocumentSearchQuery(e.target.value)}
+                      className="w-[300px]"
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    className="bg-blue-600 hover:bg-blue-700"
+                    onClick={() => setUploadDialogOpen(true)}
+                  >
+                    <Upload className="h-4 w-4 mr-2" />
+                    Upload Document
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground">
-                  Document information will be displayed here.
-                </p>
+                {documentsLoading ? (
+                  <div className="flex items-center justify-center py-12">
+                    <div className="text-center">
+                      <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2" />
+                      <p className="text-sm text-muted-foreground">
+                        Loading documents...
+                      </p>
+                    </div>
+                  </div>
+                ) : filteredEmploymentDocuments.length > 0 ? (
+                  <TooltipProvider>
+                    <div className="rounded-lg border overflow-hidden">
+                      <Table>
+                        <TableHeader>
+                          <TableRow className="bg-muted/50">
+                            <TableHead className="font-semibold">
+                              Type
+                            </TableHead>
+                            <TableHead className="font-semibold">
+                              Document No
+                            </TableHead>
+                            <TableHead className="font-semibold">
+                              File Name
+                            </TableHead>
+                            <TableHead className="font-semibold">
+                              Uploaded
+                            </TableHead>
+                            <TableHead className="text-right font-semibold">
+                              Actions
+                            </TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {filteredEmploymentDocuments.map((doc) => (
+                            <TableRow
+                              key={doc.id}
+                              className="hover:bg-muted/30 transition-colors"
+                            >
+                              <TableCell>
+                                <Badge
+                                  variant="secondary"
+                                  className="font-medium"
+                                >
+                                  {doc.document_type}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="font-mono text-sm">
+                                {doc.document_no || (
+                                  <span className="text-muted-foreground">
+                                    N/A
+                                  </span>
+                                )}
+                              </TableCell>
+                              <TableCell className="max-w-[250px]">
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <div className="truncate cursor-help text-sm">
+                                      {doc.file_name}
+                                    </div>
+                                  </TooltipTrigger>
+                                  <TooltipContent
+                                    side="top"
+                                    className="max-w-md"
+                                  >
+                                    <p className="break-all">{doc.file_name}</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TableCell>
+                              <TableCell className="text-sm text-muted-foreground">
+                                {formatDate(doc.uploaded_at)}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="hover:bg-primary/10 hover:text-primary"
+                                  onClick={() => handleDownloadDocument(doc.id)}
+                                  disabled={downloadingDocId === doc.id}
+                                >
+                                  {downloadingDocId === doc.id ? (
+                                    <>
+                                      <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                                      <span className="text-xs">
+                                        Downloading...
+                                      </span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Download className="h-4 w-4 mr-1" />
+                                      <span className="text-xs">Download</span>
+                                    </>
+                                  )}
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </TooltipProvider>
+                ) : (
+                  <div className="text-center py-12">
+                    <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
+                    {documentSearchQuery ? (
+                      <>
+                        <p className="text-muted-foreground">
+                          No documents found
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          Try adjusting your search query
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-muted-foreground">No Documents</p>
+                        <p className="text-sm text-muted-foreground">
+                          Employee documents will appear here once uploaded.
+                        </p>
+                      </>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -1784,10 +2085,10 @@ export default function EmployeeDetailPage() {
       </div>
 
       <ImageUploadDialog
-        open={uploadDialogOpen}
-        onOpenChange={setUploadDialogOpen}
+        open={uploadImageDialogOpen}
+        onOpenChange={setUploadImageDialogOpen}
         onImageCropped={handleImageUpload}
-        isUploading={isUploading}
+        isUploading={isImageUploading}
       />
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
@@ -1803,10 +2104,10 @@ export default function EmployeeDetailPage() {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleImageDelete}
-              disabled={isDeleting}
+              disabled={isImageDeleting}
               className="bg-destructive hover:bg-destructive/90"
             >
-              {isDeleting ? (
+              {isImageDeleting ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                   Deleting...
@@ -2032,6 +2333,124 @@ export default function EmployeeDetailPage() {
               )}
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Upload dialog */}
+      <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Upload Document</DialogTitle>
+            <DialogDescription>
+              Upload a new employment document for this employee
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="document-type">Document Type *</Label>
+              <Select
+                value={selectedDocumentType}
+                onValueChange={setSelectedDocumentType}
+              >
+                <SelectTrigger id="document-type">
+                  <SelectValue placeholder="Select document type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {employmentDocumentTypes.map((type) => (
+                    <SelectItem key={type.id} value={type.code}>
+                      {type.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="document-file">Document File *</Label>
+              <Input
+                id="document-file"
+                type="file"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    setSelectedFile(file);
+                  }
+                }}
+              />
+              {selectedFile && (
+                <p className="text-sm text-muted-foreground">
+                  {selectedFile.name}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="document-no">Document Number</Label>
+              <Input
+                id="document-no"
+                placeholder="Enter document number"
+                value={documentNo}
+                onChange={(e) => setDocumentNo(e.target.value)}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="issue-date">Issue Date</Label>
+                <Input
+                  id="issue-date"
+                  type="date"
+                  value={issueDate}
+                  onChange={(e) => setIssueDate(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="expiry-date">Expiry Date</Label>
+                <Input
+                  id="expiry-date"
+                  type="date"
+                  value={expiryDate}
+                  onChange={(e) => setExpiryDate(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="notes">Notes</Label>
+              <Input
+                id="notes"
+                placeholder="Add any notes"
+                value={documentNotes}
+                onChange={(e) => setDocumentNotes(e.target.value)}
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-4">
+              <Button
+                variant="outline"
+                onClick={() => setUploadDialogOpen(false)}
+                disabled={isUploading}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleUploadDocument}
+                disabled={isUploading || !selectedFile || !selectedDocumentType}
+              >
+                {isUploading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Uploading...
+                  </>
+                ) : (
+                  <>
+                    <Upload className="w-4 h-4 mr-2" />
+                    Upload
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

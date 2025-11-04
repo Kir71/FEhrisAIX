@@ -5,6 +5,7 @@ import {
   getDocumentDownloadUrl,
   uploadEmployeeDocument,
   deleteEmployeeDocument,
+  getEmployeeDocuments,
 } from '@/services/api/documents';
 import type { ApiResponse } from 'apisauce';
 import { create } from 'zustand';
@@ -78,6 +79,14 @@ interface EmployeeDocumentDetailObject {
   };
 }
 
+interface EmployeeDocumentsListObject {
+  status: string;
+  results: number;
+  data: {
+    documents: EmployeeDocument[];
+  };
+}
+
 interface UploadDocumentPayload {
   document: File;
   document_type: string;
@@ -92,12 +101,14 @@ interface DocumentState {
   documentTypes: DocumentType[];
   selectedDocumentType: DocumentType | null;
   selectedDocument: EmployeeDocument | null;
+  employeeDocuments: EmployeeDocument[];
   loading: boolean;
   error: string | null;
 
   // Actions
   getDocumentTypes: () => Promise<void>;
   getDocumentTypeByCode: (code: string) => Promise<ApiResponse<any>>;
+  getEmployeeDocuments: (employeeId: number) => Promise<void>;
   getEmployeeDocumentById: (
     employeeId: number,
     documentId: number
@@ -123,6 +134,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
   documentTypes: [],
   selectedDocumentType: null,
   selectedDocument: null,
+  employeeDocuments: [],
   loading: false,
   error: null,
 
@@ -177,13 +189,36 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
       });
       return {
         ok: false,
-        status: 500,
-        data: {
-          status: 'error',
-          message:
-            'An unexpected error occurred while fetching document type details.',
-        },
+        problem: 'NETWORK_ERROR',
+        originalError:
+          error instanceof Error ? error : new Error('Unknown error'),
+        data: undefined,
       } as ApiResponse<any>;
+    }
+  },
+
+  getEmployeeDocuments: async (employeeId: number) => {
+    set({ loading: true, error: null });
+    try {
+      const response = await getEmployeeDocuments(employeeId);
+      if (response.ok) {
+        const fullResponse = response.data as EmployeeDocumentsListObject;
+        set({
+          employeeDocuments: fullResponse.data.documents,
+          loading: false,
+        });
+      } else {
+        set({
+          error: 'Failed to fetch employee documents',
+          loading: false,
+        });
+      }
+    } catch (error) {
+      set({
+        error:
+          error instanceof Error ? error.message : 'Unknown error occurred',
+        loading: false,
+      });
     }
   },
 
@@ -216,12 +251,10 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
       });
       return {
         ok: false,
-        status: 500,
-        data: {
-          status: 'error',
-          message:
-            'An unexpected error occurred while fetching document details.',
-        },
+        problem: 'NETWORK_ERROR',
+        originalError:
+          error instanceof Error ? error : new Error('Unknown error'),
+        data: undefined,
       } as ApiResponse<any>;
     }
   },
@@ -243,11 +276,10 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
       });
       return {
         ok: false,
-        status: 500,
-        data: {
-          status: 'error',
-          message: 'An unexpected error occurred while fetching download URL.',
-        },
+        problem: 'NETWORK_ERROR',
+        originalError:
+          error instanceof Error ? error : new Error('Unknown error'),
+        data: undefined,
       } as ApiResponse<any>;
     }
   },
@@ -280,6 +312,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
       }
 
       const response = await uploadEmployeeDocument(employeeId, formData);
+
       set({ loading: false });
       return response;
     } catch (error) {
@@ -290,11 +323,10 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
       });
       return {
         ok: false,
-        status: 500,
-        data: {
-          status: 'error',
-          message: 'An unexpected error occurred while uploading document.',
-        },
+        problem: 'NETWORK_ERROR',
+        originalError:
+          error instanceof Error ? error : new Error('Unknown error'),
+        data: undefined,
       } as ApiResponse<any>;
     }
   },
@@ -322,11 +354,10 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
       });
       return {
         ok: false,
-        status: 500,
-        data: {
-          status: 'error',
-          message: 'An unexpected error occurred while deleting document.',
-        },
+        problem: 'NETWORK_ERROR',
+        originalError:
+          error instanceof Error ? error : new Error('Unknown error'),
+        data: undefined,
       } as ApiResponse<any>;
     }
   },
