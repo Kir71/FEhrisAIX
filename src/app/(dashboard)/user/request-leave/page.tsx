@@ -151,19 +151,16 @@ export default function LeaveRequestPage() {
         }
 
         const documentNo = generateDocumentNo(startDate, endDate);
-        const endOfYear = `${new Date().getFullYear()}-12-31`;
 
         const uploadPayload = {
           document: file,
           document_type: medicalCertType.code,
           document_no: documentNo,
           issue_date: startDate,
-          expiry_date: endOfYear,
+          expiry_date: endDate,
           notes: `Medical certificate for leave from ${startDate} to ${endDate}`,
           tags: ['leave', 'medical'],
         };
-
-        console.log('[v0] Uploading document before submission...');
 
         const uploadResponse = await uploadEmployeeDocument(
           Number(userDetails.employee_id),
