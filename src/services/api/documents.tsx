@@ -72,7 +72,7 @@ export const uploadEmployeeDocument = async (
 
   try {
     const response = await fetch(
-      `${baseURL}/hr/employee/${employeeId}/documents/upload`,
+      `${baseURL}hr/employee/${employeeId}/documents/upload`,
       {
         method: 'POST',
         headers: {
