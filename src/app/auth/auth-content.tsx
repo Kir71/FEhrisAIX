@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import storage from '../../components/utils/storageUtils';
 import useAuthStore from '@/lib/stores/global/user';
+import { useEmployeeRole } from '@/hooks/useRole';
 
 export default function AuthContent() {
   const router = useRouter();
@@ -18,16 +19,18 @@ export default function AuthContent() {
   const userProfile = useAuthStore((state) => state.userProfile);
   const userDetails = useAuthStore((state) => state.userDetails);
 
-  // Helper function to handle routing based on role
-  const routeBasedOnRole = (role: string) => {
+  const { employeeRole, isLoading: isLoadingRole } = useEmployeeRole();
+
+  const routeBasedOnRole = () => {
     if (hasRouted) return;
 
-    if (role === 'ADMIN' || role === 'SA') {
+    // Check if employee has a valid role_id
+    if (employeeRole && employeeRole.role_id) {
       setHasRouted(true);
       router.push('/user');
     } else {
       setHasRouted(true);
-      router.push('/login');
+      router.push('/not-found');
     }
   };
 
@@ -57,18 +60,11 @@ export default function AuthContent() {
 
           await getFnUserDetails(usernameLowerCases);
 
-          const currentUserDetails = useAuthStore.getState().userDetails;
-
-          if (currentUserDetails?.role) {
-            routeBasedOnRole(currentUserDetails.role);
-          } else {
-            setError('Unable to determine user role');
-          }
+          setIsLoading(false);
         } else {
           setError('Unable to extract user information from token');
+          setIsLoading(false);
         }
-
-        setIsLoading(false);
       } catch (err) {
         console.error('Authentication error:', err);
         setError('Authentication failed');
@@ -78,13 +74,13 @@ export default function AuthContent() {
     };
 
     handleAuth();
-  }, [searchParams, router, getJWTProfile, getFnUserDetails, clearUserData]);
+  }, [searchParams, getJWTProfile, getFnUserDetails, clearUserData]);
 
   useEffect(() => {
-    if (userDetails?.role && !isLoading && !hasRouted) {
-      routeBasedOnRole(userDetails.role);
+    if (!isLoading && !isLoadingRole && userDetails && !hasRouted) {
+      routeBasedOnRole();
     }
-  }, [userDetails, router, isLoading, hasRouted]);
+  }, [userDetails, isLoading, isLoadingRole, employeeRole, hasRouted]);
 
   if (error) {
     return (
@@ -110,7 +106,11 @@ export default function AuthContent() {
     <div className="flex flex-col justify-center items-center h-64 gap-4">
       <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-gray-900"></div>
       <div>
-        {userProfile ? 'Fetching user details...' : 'Authenticating...'}
+        {isLoadingRole
+          ? 'Checking user permissions...'
+          : userProfile
+          ? 'Fetching user details...'
+          : 'Authenticating...'}
       </div>
       {userDetails && (
         <div className="text-sm text-gray-600">
