@@ -28,7 +28,7 @@ import { hasRouteAccess, type RoleCode } from '@/config/route-permissions';
 
 interface MenuItem {
   title: string;
-  href?: string; // Made href optional since parent items with children don't need it
+  href?: string;
   icon?: any;
   absolutePath?: boolean;
   children?: MenuItem[];
@@ -39,7 +39,7 @@ const menuItems: MenuItem[] = [
     title: 'Home',
     href: '/user',
     icon: LayoutDashboard,
-    absolutePath: true, // Always redirect to /user
+    absolutePath: true,
   },
   {
     title: 'User',
@@ -103,7 +103,7 @@ const menuItems: MenuItem[] = [
         title: 'Employee',
         href: '/admin',
         icon: Users,
-        absolutePath: true, // Always redirect to /admin
+        absolutePath: true,
       },
       {
         title: 'HR Configuration',
@@ -181,74 +181,55 @@ const Menu = () => {
   const { employeeRole, isLoading: roleLoading } = useEmployeeRole();
   const userRoleCode = employeeRole?.role_code as RoleCode | undefined;
 
-  const filterMenuByRole = (items: MenuItem[]): MenuItem[] => {
+  const filterMenuByRole = (items: MenuItem[], parentPath = ''): MenuItem[] => {
     return items
       .map((item) => {
-        const fullUrl = item.absolutePath ? item.href : item.href;
+        // Build full URL for permission checking without modifying the item
+        const fullUrl = item.absolutePath
+          ? item.href
+          : `${parentPath}${item.href || ''}`;
 
-        if (!fullUrl) {
+        // If item has no href, it's a container - check if any children have access
+        if (!item.href) {
           if (item.children) {
             const filteredChildren = filterMenuByRole(
-              item.children.map((child) => ({
-                ...child,
-                href: child.absolutePath
-                  ? child.href
-                  : `${item.href || ''}${child.href || ''}`,
-              }))
+              item.children,
+              parentPath
             );
-
             if (filteredChildren.length === 0) {
               return null;
             }
-
             return {
               ...item,
-              children: filteredChildren.map((child) => {
-                const originalHref =
-                  child.href && item.href
-                    ? child.href.replace(item.href, '')
-                    : child.href || '';
-                return {
-                  ...child,
-                  href: originalHref || child.href,
-                };
-              }),
+              children: filteredChildren,
             };
           }
           return item;
         }
 
-        const hasAccess = hasRouteAccess(userRoleCode, fullUrl);
+        // Check if user has access to this route
+        const hasAccess = hasRouteAccess(userRoleCode, fullUrl as string);
 
+        // If item has children, filter them recursively
         if (item.children) {
+          const childParentPath = item.absolutePath ? '' : fullUrl;
           const filteredChildren = filterMenuByRole(
-            item.children.map((child) => ({
-              ...child,
-              href: child.absolutePath
-                ? child.href
-                : `${item.href || ''}${child.href || ''}`,
-            }))
+            item.children,
+            childParentPath
           );
 
+          // If no children have access, hide the parent too
           if (filteredChildren.length === 0) {
             return null;
           }
 
           return {
             ...item,
-            children: filteredChildren.map((child) => {
-              const originalHref =
-                child.href && item.href
-                  ? child.href.replace(item.href, '')
-                  : child.href || '';
-              return {
-                ...child,
-                href: originalHref || child.href,
-              };
-            }),
+            children: filteredChildren,
           };
         }
 
+        // Return item if user has access, null otherwise
         return hasAccess ? item : null;
       })
       .filter((item): item is MenuItem => item !== null);

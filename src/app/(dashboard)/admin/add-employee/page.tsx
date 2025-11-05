@@ -969,7 +969,10 @@ export default function AddEmployeePage() {
                               min="0"
                               placeholder="Days"
                               className="h-8 text-sm px-3"
-                              value={leaveEntitlements[leaveType.id] || ''}
+                              value={
+                                leaveEntitlements[leaveType.id] ||
+                                leaveType.max_consecutive_days.toString()
+                              }
                               onChange={(e) =>
                                 setLeaveEntitlements((prev) => ({
                                   ...prev,
