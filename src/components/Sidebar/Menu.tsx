@@ -19,6 +19,13 @@ import {
   CalendarIcon as CalendarCog,
   CheckSquare,
   Megaphone,
+  Settings,
+  BarChart3,
+  Shield,
+  Bell,
+  Plug,
+  TrendingUp,
+  Monitor,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -167,6 +174,75 @@ const menuItems: MenuItem[] = [
           },
         ],
       },
+      {
+        title: 'Settings',
+        href: '/settings',
+        icon: Settings,
+        children: [
+          {
+            title: 'Application',
+            href: '/application',
+            icon: LayoutDashboard,
+          },
+          {
+            title: 'Security & Access Control',
+            href: '/security-access-control',
+            icon: Shield,
+          },
+          {
+            title: 'Notifications & Communications',
+            href: '/notifications-communications',
+            icon: Bell,
+          },
+          {
+            title: 'Company Configuration',
+            href: '/company-configuration',
+            icon: Building2,
+          },
+          {
+            title: 'Data Management',
+            href: '/data-management',
+            icon: Database,
+          },
+          {
+            title: 'Integration Settings',
+            href: '/integration-settings',
+            icon: Plug,
+          },
+        ],
+      },
+      {
+        title: 'Reports and Analytics',
+        href: '/reports-analytics',
+        icon: BarChart3,
+        children: [
+          {
+            title: 'Dashboard (Quick Stats)',
+            href: '/dashboard-quick-stats',
+            icon: LayoutDashboard,
+          },
+          {
+            title: 'Employee Management',
+            href: '/employee-management',
+            icon: Users,
+          },
+          {
+            title: 'Workforce Analytics',
+            href: '/workforce-analytics',
+            icon: TrendingUp,
+          },
+          {
+            title: 'Time & Attendance',
+            href: '/time-attendance',
+            icon: Clock,
+          },
+          {
+            title: 'System Performance',
+            href: '/system-performance',
+            icon: Monitor,
+          },
+        ],
+      },
     ],
   },
 ];
@@ -177,6 +253,10 @@ const Menu = () => {
   const [activeMenu, setActiveMenu] = useState('');
   const [urlPrefix, setUrlPrefix] = useState('');
   const [expandedMenus, setExpandedMenus] = useState<string[]>([]);
+  const [collapsedChildren, setCollapsedChildren] = useState<string[]>([]);
+  const [lastClickTime, setLastClickTime] = useState<{ [key: string]: number }>(
+    {}
+  );
 
   const { employeeRole, isLoading: roleLoading } = useEmployeeRole();
   const userRoleCode = employeeRole?.role_code as RoleCode | undefined;
@@ -184,12 +264,10 @@ const Menu = () => {
   const filterMenuByRole = (items: MenuItem[], parentPath = ''): MenuItem[] => {
     return items
       .map((item) => {
-        // Build full URL for permission checking without modifying the item
         const fullUrl = item.absolutePath
           ? item.href
           : `${parentPath}${item.href || ''}`;
 
-        // If item has no href, it's a container - check if any children have access
         if (!item.href) {
           if (item.children) {
             const filteredChildren = filterMenuByRole(
@@ -207,10 +285,8 @@ const Menu = () => {
           return item;
         }
 
-        // Check if user has access to this route
         const hasAccess = hasRouteAccess(userRoleCode, fullUrl as string);
 
-        // If item has children, filter them recursively
         if (item.children) {
           const childParentPath = item.absolutePath ? '' : fullUrl;
           const filteredChildren = filterMenuByRole(
@@ -218,7 +294,6 @@ const Menu = () => {
             childParentPath
           );
 
-          // If no children have access, hide the parent too
           if (filteredChildren.length === 0) {
             return null;
           }
@@ -229,7 +304,6 @@ const Menu = () => {
           };
         }
 
-        // Return item if user has access, null otherwise
         return hasAccess ? item : null;
       })
       .filter((item): item is MenuItem => item !== null);
@@ -247,52 +321,186 @@ const Menu = () => {
     const path = pathWithoutPrefix.split('?')[0].split('#')[0];
     setActiveMenu(path);
 
-    menuItems.forEach((item) => {
-      if (item.children) {
-        const hasActiveChild = item.children.some((child) => {
-          if (child.children) {
-            return child.children.some((grandchild) => {
-              const grandchildFullUrl = `${item.href}${child.href || ''}${
-                grandchild.href
-              }`;
-              return pathName === grandchildFullUrl;
-            });
+    setExpandedMenus((prev) => {
+      const menusToOpen: string[] = [...prev];
+
+      menuItems.forEach((item) => {
+        if (item.children) {
+          const hasActiveChild = item.children.some((child) => {
+            if (child.children) {
+              return child.children.some((grandchild) => {
+                const grandchildFullUrl = `${item.href}${child.href || ''}${
+                  grandchild.href
+                }`;
+                return pathName === grandchildFullUrl;
+              });
+            }
+            if (!child.href) return false;
+            const childFullUrl = `${item.href}${child.href || ''}`;
+            return pathName === childFullUrl;
+          });
+
+          if (hasActiveChild && item.href && !menusToOpen.includes(item.href)) {
+            menusToOpen.push(item.href);
           }
-          if (!child.href) return false;
-          const childFullUrl = `${item.href}${child.href || ''}`;
-          return pathName === childFullUrl;
-        });
-        if (hasActiveChild && item.href && !expandedMenus.includes(item.href)) {
-          setExpandedMenus((prev) => [...prev, item.href as string]);
+
+          item.children.forEach((child) => {
+            if (child.children) {
+              const hasActiveGrandchild = child.children.some((grandchild) => {
+                const grandchildFullUrl = `${item.href}${child.href || ''}${
+                  grandchild.href
+                }`;
+                return pathName === grandchildFullUrl;
+              });
+
+              if (
+                hasActiveGrandchild &&
+                child.href &&
+                !menusToOpen.includes(child.href)
+              ) {
+                menusToOpen.push(child.href);
+              }
+            }
+          });
+        }
+      });
+
+      return menusToOpen;
+    });
+  }, [pathName]);
+
+  const toggleMenu = (href: string, parentHref?: string) => {
+    const now = Date.now();
+    const lastClick = lastClickTime[href] || 0;
+    const isDoubleClick = now - lastClick < 300;
+
+    setLastClickTime((prev) => ({ ...prev, [href]: now }));
+
+    if (isDoubleClick) {
+      setCollapsedChildren((prev) => {
+        if (prev.includes(href)) {
+          return prev.filter((item) => item !== href);
+        } else {
+          return [...prev, href];
+        }
+      });
+      return;
+    }
+
+    setExpandedMenus((prev) => {
+      const isCurrentlyExpanded = prev.includes(href);
+
+      if (isCurrentlyExpanded && parentHref) {
+        let newExpanded = [...prev];
+
+        if (!newExpanded.includes(parentHref)) {
+          newExpanded.push(parentHref);
         }
 
-        item.children.forEach((child) => {
-          if (child.children) {
-            const hasActiveGrandchild = child.children.some((grandchild) => {
-              const grandchildFullUrl = `${item.href}${child.href || ''}${
-                grandchild.href
-              }`;
-              return pathName === grandchildFullUrl;
-            });
+        const parentItem = menuItems.find((item) => item.href === parentHref);
+        if (parentItem?.children) {
+          parentItem.children.forEach((child) => {
             if (
-              hasActiveGrandchild &&
               child.href &&
-              !expandedMenus.includes(child.href)
+              child.href !== href &&
+              child.href !== parentHref
             ) {
-              setExpandedMenus((prev) => [...prev, child.href as string]);
+              newExpanded = newExpanded.filter((item) => item !== child.href);
+              if (child.children) {
+                child.children.forEach((grandchild) => {
+                  if (grandchild.href) {
+                    newExpanded = newExpanded.filter(
+                      (item) => item !== grandchild.href
+                    );
+                  }
+                });
+              }
+            }
+          });
+        }
+
+        if (!newExpanded.includes(href)) {
+          newExpanded.push(href);
+        }
+
+        return newExpanded;
+      }
+
+      if (isCurrentlyExpanded && !parentHref) {
+        return prev.filter((item) => item !== href);
+      }
+
+      let newExpanded = [...prev];
+
+      if (!parentHref) {
+        const level1Menus = menuItems
+          .filter((item) => item.href && item.children)
+          .map((item) => item.href)
+          .filter((h): h is string => h !== undefined);
+
+        level1Menus.forEach((level1Href) => {
+          if (level1Href !== href) {
+            newExpanded = newExpanded.filter((item) => item !== level1Href);
+
+            const level1Item = menuItems.find(
+              (item) => item.href === level1Href
+            );
+            if (level1Item?.children) {
+              level1Item.children.forEach((child) => {
+                if (child.href) {
+                  newExpanded = newExpanded.filter(
+                    (item) => item !== child.href
+                  );
+                  if (child.children) {
+                    child.children.forEach((grandchild) => {
+                      if (grandchild.href) {
+                        newExpanded = newExpanded.filter(
+                          (item) => item !== grandchild.href
+                        );
+                      }
+                    });
+                  }
+                }
+              });
             }
           }
         });
       }
-    });
-  }, [pathName]);
 
-  const toggleMenu = (href: string) => {
-    setExpandedMenus((prev) =>
-      prev.includes(href)
-        ? prev.filter((item) => item !== href)
-        : [...prev, href]
-    );
+      if (parentHref && !newExpanded.includes(parentHref)) {
+        newExpanded.push(parentHref);
+      }
+
+      if (parentHref) {
+        const parentItem = menuItems.find((item) => item.href === parentHref);
+        if (parentItem?.children) {
+          parentItem.children.forEach((child) => {
+            if (
+              child.href &&
+              child.href !== href &&
+              child.href !== parentHref
+            ) {
+              newExpanded = newExpanded.filter((item) => item !== child.href);
+              if (child.children) {
+                child.children.forEach((grandchild) => {
+                  if (grandchild.href) {
+                    newExpanded = newExpanded.filter(
+                      (item) => item !== grandchild.href
+                    );
+                  }
+                });
+              }
+            }
+          });
+        }
+      }
+
+      if (!newExpanded.includes(href)) {
+        newExpanded.push(href);
+      }
+
+      return newExpanded;
+    });
   };
 
   const isParentActive = (item: MenuItem) => {
@@ -341,7 +549,7 @@ const Menu = () => {
   }
 
   return (
-    <div className="mt-4 text-sm">
+    <div className="mt-4 text-sm pb-12">
       <div className="flex flex-col">
         <span className="text-gray-500 font-medium mb-3 px-4 text-xs">
           Main Menu
@@ -410,136 +618,142 @@ const Menu = () => {
                   </Link>
                 )}
 
-                {item.children && isExpanded && (
-                  <div className="ml-6 mt-1 space-y-1">
-                    {item.children.map(
-                      (child: MenuItem, childIndex: number) => {
-                        const childHref = child.href || '';
-                        const childFullUrl =
-                          child.absolutePath && child.href
-                            ? child.href
-                            : `${item.href}${childHref}`;
-                        const isChildActive = child.href
-                          ? pathName === childFullUrl
-                          : false;
-                        const isChildExpanded =
-                          expandedMenus.includes(childHref);
-                        const hasActiveGrandchild = child.children
-                          ? child.children.some((grandchild: MenuItem) => {
-                              const grandchildFullUrl = `${item.href}${childHref}${grandchild.href}`;
-                              return pathName === grandchildFullUrl;
-                            })
-                          : false;
+                {item.children &&
+                  isExpanded &&
+                  !collapsedChildren.includes(item.href || '') && (
+                    <div className="ml-6 mt-1 space-y-1">
+                      {item.children.map(
+                        (child: MenuItem, childIndex: number) => {
+                          const childHref = child.href || '';
+                          const childFullUrl =
+                            child.absolutePath && child.href
+                              ? child.href
+                              : `${item.href}${childHref}`;
+                          const isChildActive = child.href
+                            ? pathName === childFullUrl
+                            : false;
+                          const isChildExpanded =
+                            expandedMenus.includes(childHref);
+                          const hasActiveGrandchild = child.children
+                            ? child.children.some((grandchild: MenuItem) => {
+                                const grandchildFullUrl = `${item.href}${childHref}${grandchild.href}`;
+                                return pathName === grandchildFullUrl;
+                              })
+                            : false;
 
-                        return (
-                          <div key={childIndex}>
-                            {child.children ? (
-                              <div
-                                onClick={() => toggleMenu(childHref)}
-                                className={`flex items-center justify-between py-2 px-3 mx-2 cursor-pointer rounded-md transition-all duration-200 ${
-                                  isChildActive || hasActiveGrandchild
-                                    ? 'bg-blue-50 text-blue-700'
-                                    : 'text-gray-600 hover:bg-gray-50'
-                                }`}
-                              >
-                                <div className="flex items-center gap-3">
+                          return (
+                            <div key={childIndex}>
+                              {child.children ? (
+                                <div
+                                  onClick={() =>
+                                    toggleMenu(childHref, item.href)
+                                  }
+                                  className={`flex items-center justify-between py-2 px-3 mx-2 cursor-pointer rounded-md transition-all duration-200 ${
+                                    isChildActive || hasActiveGrandchild
+                                      ? 'bg-blue-50 text-blue-700'
+                                      : 'text-gray-600 hover:bg-gray-50'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2.5">
+                                    {child.icon && (
+                                      <child.icon
+                                        size={16}
+                                        className={
+                                          isChildActive || hasActiveGrandchild
+                                            ? 'text-blue-600'
+                                            : 'text-gray-400'
+                                        }
+                                      />
+                                    )}
+                                    <span className="font-medium text-sm leading-tight">
+                                      {child.title}
+                                    </span>
+                                  </div>
+                                  {isChildExpanded ? (
+                                    <ChevronDown
+                                      size={14}
+                                      className="text-gray-400 flex-shrink-0"
+                                    />
+                                  ) : (
+                                    <ChevronRight
+                                      size={14}
+                                      className="text-gray-400 flex-shrink-0"
+                                    />
+                                  )}
+                                </div>
+                              ) : (
+                                <Link
+                                  href={childFullUrl || ''}
+                                  className={`flex items-center gap-2.5 py-2 px-3 mx-2 rounded-md transition-all duration-200 ${
+                                    isChildActive
+                                      ? 'bg-blue-50 text-blue-700'
+                                      : 'text-gray-600 hover:bg-gray-50'
+                                  }`}
+                                >
                                   {child.icon && (
                                     <child.icon
                                       size={16}
                                       className={
-                                        isChildActive || hasActiveGrandchild
+                                        isChildActive
                                           ? 'text-blue-600'
                                           : 'text-gray-400'
                                       }
                                     />
                                   )}
-                                  <span className="font-medium text-sm">
+                                  <span className="font-medium text-sm leading-tight">
                                     {child.title}
                                   </span>
-                                </div>
-                                {isChildExpanded ? (
-                                  <ChevronDown
-                                    size={14}
-                                    className="text-gray-400"
-                                  />
-                                ) : (
-                                  <ChevronRight
-                                    size={14}
-                                    className="text-gray-400"
-                                  />
-                                )}
-                              </div>
-                            ) : (
-                              <Link
-                                href={childFullUrl || ''}
-                                className={`flex items-center gap-3 py-2 px-3 mx-2 rounded-md transition-all duration-200 ${
-                                  isChildActive
-                                    ? 'bg-blue-50 text-blue-700'
-                                    : 'text-gray-600 hover:bg-gray-50'
-                                }`}
-                              >
-                                {child.icon && (
-                                  <child.icon
-                                    size={16}
-                                    className={
-                                      isChildActive
-                                        ? 'text-blue-600'
-                                        : 'text-gray-400'
-                                    }
-                                  />
-                                )}
-                                <span className="font-medium text-sm">
-                                  {child.title}
-                                </span>
-                              </Link>
-                            )}
+                                </Link>
+                              )}
 
-                            {child.children && isChildExpanded && (
-                              <div className="ml-6 mt-1 space-y-1">
-                                {child.children.map(
-                                  (
-                                    grandchild: MenuItem,
-                                    grandchildIndex: number
-                                  ) => {
-                                    const grandchildFullUrl = `${item.href}${childHref}${grandchild.href}`;
-                                    const isGrandchildActive =
-                                      pathName === grandchildFullUrl;
+                              {child.children &&
+                                isChildExpanded &&
+                                !collapsedChildren.includes(childHref) && (
+                                  <div className="ml-6 mt-1 space-y-1">
+                                    {child.children.map(
+                                      (
+                                        grandchild: MenuItem,
+                                        grandchildIndex: number
+                                      ) => {
+                                        const grandchildFullUrl = `${item.href}${childHref}${grandchild.href}`;
+                                        const isGrandchildActive =
+                                          pathName === grandchildFullUrl;
 
-                                    return (
-                                      <Link
-                                        key={grandchildIndex}
-                                        href={grandchildFullUrl || ''}
-                                        className={`flex items-center gap-3 py-2 px-3 mx-2 rounded-md transition-all duration-200 ${
-                                          isGrandchildActive
-                                            ? 'bg-blue-100 text-blue-700'
-                                            : 'text-gray-600 hover:bg-gray-50'
-                                        }`}
-                                      >
-                                        {grandchild.icon && (
-                                          <grandchild.icon
-                                            size={14}
-                                            className={
+                                        return (
+                                          <Link
+                                            key={grandchildIndex}
+                                            href={grandchildFullUrl || ''}
+                                            className={`flex items-center gap-2.5 py-1.5 px-3 mx-2 rounded-md transition-all duration-200 ${
                                               isGrandchildActive
-                                                ? 'text-blue-600'
-                                                : 'text-gray-400'
-                                            }
-                                          />
-                                        )}
-                                        <span className="font-medium text-sm">
-                                          {grandchild.title}
-                                        </span>
-                                      </Link>
-                                    );
-                                  }
+                                                ? 'bg-blue-100 text-blue-700'
+                                                : 'text-gray-600 hover:bg-gray-50'
+                                            }`}
+                                          >
+                                            {grandchild.icon && (
+                                              <grandchild.icon
+                                                size={14}
+                                                className={
+                                                  isGrandchildActive
+                                                    ? 'text-blue-600'
+                                                    : 'text-gray-400'
+                                                }
+                                              />
+                                            )}
+                                            <span className="font-medium text-sm leading-tight">
+                                              {grandchild.title}
+                                            </span>
+                                          </Link>
+                                        );
+                                      }
+                                    )}
+                                  </div>
                                 )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      }
-                    )}
-                  </div>
-                )}
+                            </div>
+                          );
+                        }
+                      )}
+                    </div>
+                  )}
               </div>
             );
           })}
