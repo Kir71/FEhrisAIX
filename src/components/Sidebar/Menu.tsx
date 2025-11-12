@@ -218,7 +218,7 @@ const menuItems: MenuItem[] = [
         children: [
           {
             title: 'Dashboard (Quick Stats)',
-            href: '/dashboard-quick-stats',
+            href: '/dashboard',
             icon: LayoutDashboard,
           },
           {

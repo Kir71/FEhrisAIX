@@ -5,7 +5,13 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Table,
@@ -16,11 +22,21 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Plus } from 'lucide-react';
+import {
+  ArrowLeft,
+  Shield,
+  Users,
+  Key,
+  Lock,
+  Eye,
+  Activity,
+} from 'lucide-react';
 import { toast } from 'sonner';
+import { routePermissions, type RoleCode } from '@/config/route-permissions';
 
 export default function SecurityAccessControlPage() {
   const router = useRouter();
+
   const [passwordPolicies, setPasswordPolicies] = useState({
     minLength: '8',
     requireUppercase: true,
@@ -32,110 +48,200 @@ export default function SecurityAccessControlPage() {
     failedAttempts: '5',
   });
 
-  const roles = [
+  const roles: Array<{
+    code: RoleCode;
+    name: string;
+    description: string;
+    users: number;
+    color: string;
+  }> = [
     {
-      name: 'Super Admin',
+      code: 'ADMIN',
+      name: 'Admin',
+      description: 'Full system access',
       users: 3,
-      permissions: 'Full Access',
-      status: 'Active',
+      color: 'bg-red-100 text-red-700 border-red-200',
     },
     {
-      name: 'HR Manager',
+      code: 'HR',
+      name: 'HR',
+      description: 'HR management access',
       users: 12,
-      permissions: 'HR Module Access',
-      status: 'Active',
+      color: 'bg-blue-100 text-blue-700 border-blue-200',
     },
     {
+      code: 'MGR',
       name: 'Manager',
+      description: 'Team management access',
       users: 45,
-      permissions: 'Team Management',
-      status: 'Active',
+      color: 'bg-purple-100 text-purple-700 border-purple-200',
     },
     {
+      code: 'SUP',
+      name: 'Supervisor',
+      description: 'Supervisory access',
+      users: 28,
+      color: 'bg-orange-100 text-orange-700 border-orange-200',
+    },
+    {
+      code: 'IT',
+      name: 'IT',
+      description: 'Technical support access',
+      users: 8,
+      color: 'bg-cyan-100 text-cyan-700 border-cyan-200',
+    },
+    {
+      code: 'FIN',
+      name: 'Finance',
+      description: 'Financial access',
+      users: 15,
+      color: 'bg-green-100 text-green-700 border-green-200',
+    },
+    {
+      code: 'EMP',
       name: 'Employee',
-      users: 327,
-      permissions: 'Self Service Only',
-      status: 'Active',
+      description: 'Self-service only',
+      users: 276,
+      color: 'bg-gray-100 text-gray-700 border-gray-200',
     },
   ];
 
   const changeLogs = [
     {
-      date: 'Nov 5, 2025 10:30 AM',
+      date: 'Nov 12, 2025 10:30 AM',
       user: 'Admin User',
-      module: 'Security Settings',
+      module: 'Password Policies',
       action: 'Updated',
       details: 'Changed password expiration to 90 days',
     },
     {
-      date: 'Nov 4, 2025 3:15 PM',
-      user: 'HR Manager',
-      module: 'Role Permissions',
-      action: 'Created',
-      details: 'Created new role: Department Head',
+      date: 'Nov 10, 2025 3:15 PM',
+      user: 'Admin User',
+      module: 'Password Policies',
+      action: 'Updated',
+      details: 'Enabled special character requirement',
     },
     {
-      date: 'Nov 3, 2025 9:20 AM',
+      date: 'Nov 8, 2025 9:20 AM',
       user: 'Admin User',
-      module: 'Application Settings',
+      module: 'Password Policies',
       action: 'Updated',
-      details: 'Disabled leave application control',
+      details: 'Changed failed login attempt limit to 5',
     },
   ];
 
+  const getRoleModules = (roleCode: RoleCode) => {
+    const allowedRoutes = routePermissions
+      .filter((permission) => permission.allowedRoles.includes(roleCode))
+      .map((permission) => ({
+        path: permission.path,
+        description: permission.description || permission.path,
+      }));
+    return allowedRoutes;
+  };
+
   const handleSave = () => {
-    toast.success('Settings Saved', {
-      description: 'Security settings have been updated successfully.',
-    });
-  };
-
-  const handleCancel = () => {
-    router.back();
-  };
-
-  const handleCreateRole = () => {
-    toast.info('Create Role', {
-      description: 'Role creation feature coming soon.',
-    });
-  };
-
-  const handleEditRole = (roleName: string) => {
-    toast.info('Edit Role', {
-      description: `Editing ${roleName} role.`,
-    });
-  };
-
-  const handleCloneRole = (roleName: string) => {
-    toast.info('Clone Role', {
-      description: `Cloning ${roleName} role.`,
-    });
+    toast.success('Password policies updated successfully');
   };
 
   return (
-    <div className="min-h-screen bg-background pb-20">
-      {/* Header with Back Button */}
+    <div className="min-h-screen bg-background">
       <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <Button variant="outline" size="sm" onClick={() => router.back()}>
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back
-              </Button>
-            </div>
+          <div className="flex items-center space-x-4">
+            <Button variant="outline" size="sm" onClick={() => router.back()}>
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back
+            </Button>
           </div>
         </div>
       </div>
 
-      {/* Main Content */}
       <div className="p-6 space-y-6">
-        {/* Password Policies */}
-        <Card className="bg-white">
+        <div className="grid gap-4 md:grid-cols-4">
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-lg bg-blue-100">
+                  <Shield className="h-5 w-5 text-blue-600" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">
+                    Total Roles
+                  </p>
+                  <p className="text-2xl font-bold">{roles.length}</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-lg bg-green-100">
+                  <Users className="h-5 w-5 text-green-600" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">
+                    Total Users
+                  </p>
+                  <p className="text-2xl font-bold">
+                    {roles.reduce((sum, role) => sum + role.users, 0)}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-lg bg-orange-100">
+                  <Key className="h-5 w-5 text-orange-600" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">
+                    Active Sessions
+                  </p>
+                  <p className="text-2xl font-bold">142</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-lg bg-purple-100">
+                  <Activity className="h-5 w-5 text-purple-600" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">
+                    Login Attempts (24h)
+                  </p>
+                  <p className="text-2xl font-bold">1,247</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Password Policies</CardTitle>
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-blue-100">
+                <Lock className="h-5 w-5 text-blue-600" />
+              </div>
+              <div>
+                <CardTitle>Password Policies</CardTitle>
+                <CardDescription>
+                  Configure password requirements and security settings
+                </CardDescription>
+              </div>
+            </div>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="space-y-4">
+            <div className="grid gap-6 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="minLength">Minimum Password Length</Label>
                 <Input
@@ -150,14 +256,70 @@ export default function SecurityAccessControlPage() {
                       minLength: e.target.value,
                     }))
                   }
-                  className="w-full md:w-[200px]"
                 />
               </div>
 
-              <div className="space-y-3">
-                <Label>Password Complexity Requirements</Label>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="flex items-center space-x-2">
+              <div className="space-y-2">
+                <Label htmlFor="expirationDays">
+                  Password Expiration (days)
+                </Label>
+                <Input
+                  id="expirationDays"
+                  type="number"
+                  min="30"
+                  max="365"
+                  value={passwordPolicies.expirationDays}
+                  onChange={(e) =>
+                    setPasswordPolicies((prev) => ({
+                      ...prev,
+                      expirationDays: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="historyCount">Password History Count</Label>
+                <Input
+                  id="historyCount"
+                  type="number"
+                  min="0"
+                  max="10"
+                  value={passwordPolicies.historyCount}
+                  onChange={(e) =>
+                    setPasswordPolicies((prev) => ({
+                      ...prev,
+                      historyCount: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="failedAttempts">
+                  Failed Login Attempt Limit
+                </Label>
+                <Input
+                  id="failedAttempts"
+                  type="number"
+                  min="3"
+                  max="10"
+                  value={passwordPolicies.failedAttempts}
+                  onChange={(e) =>
+                    setPasswordPolicies((prev) => ({
+                      ...prev,
+                      failedAttempts: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <Label>Complexity Requirements</Label>
+              <div className="grid gap-3">
+                <div className="flex items-center justify-between p-3 border rounded-lg">
+                  <div className="flex items-center gap-2">
                     <Checkbox
                       id="requireUppercase"
                       checked={passwordPolicies.requireUppercase}
@@ -170,13 +332,15 @@ export default function SecurityAccessControlPage() {
                     />
                     <Label
                       htmlFor="requireUppercase"
-                      className="text-sm font-normal cursor-pointer"
+                      className="font-normal cursor-pointer"
                     >
-                      Require uppercase letter
+                      Require uppercase letters (A-Z)
                     </Label>
                   </div>
+                </div>
 
-                  <div className="flex items-center space-x-2">
+                <div className="flex items-center justify-between p-3 border rounded-lg">
+                  <div className="flex items-center gap-2">
                     <Checkbox
                       id="requireLowercase"
                       checked={passwordPolicies.requireLowercase}
@@ -189,13 +353,15 @@ export default function SecurityAccessControlPage() {
                     />
                     <Label
                       htmlFor="requireLowercase"
-                      className="text-sm font-normal cursor-pointer"
+                      className="font-normal cursor-pointer"
                     >
-                      Require lowercase letter
+                      Require lowercase letters (a-z)
                     </Label>
                   </div>
+                </div>
 
-                  <div className="flex items-center space-x-2">
+                <div className="flex items-center justify-between p-3 border rounded-lg">
+                  <div className="flex items-center gap-2">
                     <Checkbox
                       id="requireNumber"
                       checked={passwordPolicies.requireNumber}
@@ -208,13 +374,15 @@ export default function SecurityAccessControlPage() {
                     />
                     <Label
                       htmlFor="requireNumber"
-                      className="text-sm font-normal cursor-pointer"
+                      className="font-normal cursor-pointer"
                     >
-                      Require number
+                      Require numbers (0-9)
                     </Label>
                   </div>
+                </div>
 
-                  <div className="flex items-center space-x-2">
+                <div className="flex items-center justify-between p-3 border rounded-lg">
+                  <div className="flex items-center gap-2">
                     <Checkbox
                       id="requireSpecial"
                       checked={passwordPolicies.requireSpecial}
@@ -227,153 +395,116 @@ export default function SecurityAccessControlPage() {
                     />
                     <Label
                       htmlFor="requireSpecial"
-                      className="text-sm font-normal cursor-pointer"
+                      className="font-normal cursor-pointer"
                     >
-                      Require special character
+                      Require special characters (!@#$%^&*)
                     </Label>
                   </div>
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="expirationDays">
-                    Password Expiration (days)
-                  </Label>
-                  <Input
-                    id="expirationDays"
-                    type="number"
-                    min="30"
-                    max="365"
-                    value={passwordPolicies.expirationDays}
-                    onChange={(e) =>
-                      setPasswordPolicies((prev) => ({
-                        ...prev,
-                        expirationDays: e.target.value,
-                      }))
-                    }
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="historyCount">Password History Count</Label>
-                  <Input
-                    id="historyCount"
-                    type="number"
-                    min="0"
-                    max="10"
-                    value={passwordPolicies.historyCount}
-                    onChange={(e) =>
-                      setPasswordPolicies((prev) => ({
-                        ...prev,
-                        historyCount: e.target.value,
-                      }))
-                    }
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="failedAttempts">
-                    Failed Login Attempt Limit
-                  </Label>
-                  <Input
-                    id="failedAttempts"
-                    type="number"
-                    min="3"
-                    max="10"
-                    value={passwordPolicies.failedAttempts}
-                    onChange={(e) =>
-                      setPasswordPolicies((prev) => ({
-                        ...prev,
-                        failedAttempts: e.target.value,
-                      }))
-                    }
-                  />
-                </div>
-              </div>
             </div>
-          </CardContent>
-        </Card>
 
-        {/* Role-based Permissions Management */}
-        <Card className="bg-white">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-lg">
-                Role-based Permissions Management
-              </CardTitle>
+            <div className="pt-4 border-t">
               <Button
-                onClick={handleCreateRole}
-                size="sm"
+                onClick={handleSave}
                 className="bg-blue-600 hover:bg-blue-700"
               >
-                <Plus className="h-4 w-4 mr-2" />
-                Create New Role
+                Save Password Policies
               </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Role Name</TableHead>
-                    <TableHead>Users Count</TableHead>
-                    <TableHead>Permissions</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {roles.map((role) => (
-                    <TableRow key={role.name}>
-                      <TableCell className="font-medium">{role.name}</TableCell>
-                      <TableCell>{role.users}</TableCell>
-                      <TableCell>{role.permissions}</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant="outline"
-                          className="bg-green-50 text-green-700 border-green-200"
-                        >
-                          {role.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex gap-2">
-                          <Button
-                            variant="link"
-                            size="sm"
-                            className="h-auto p-0 text-blue-600"
-                            onClick={() => handleEditRole(role.name)}
-                          >
-                            Edit
-                          </Button>
-                          <span className="text-muted-foreground">|</span>
-                          <Button
-                            variant="link"
-                            size="sm"
-                            className="h-auto p-0 text-blue-600"
-                            onClick={() => handleCloneRole(role.name)}
-                          >
-                            Clone
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
             </div>
           </CardContent>
         </Card>
 
-        {/* Change Log */}
-        <Card className="bg-white">
+        <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Change Log</CardTitle>
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-purple-100">
+                <Users className="h-5 w-5 text-purple-600" />
+              </div>
+              <div>
+                <CardTitle>Role-Based Access Control</CardTitle>
+                <CardDescription>
+                  View module access permissions for each role
+                </CardDescription>
+              </div>
+            </div>
           </CardHeader>
           <CardContent>
-            <div className="rounded-md border">
+            <div className="space-y-4">
+              {roles.map((role) => {
+                const modules = getRoleModules(role.code);
+                return (
+                  <Card key={role.code} className="border-2">
+                    <CardHeader className="pb-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <Badge
+                            variant="outline"
+                            className={`${role.color} font-semibold`}
+                          >
+                            {role.name}
+                          </Badge>
+                          <span className="text-sm text-muted-foreground">
+                            {role.description}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-4">
+                          <div className="text-right">
+                            <p className="text-sm text-muted-foreground">
+                              Users
+                            </p>
+                            <p className="text-lg font-semibold">
+                              {role.users}
+                            </p>
+                          </div>
+                          <Badge className="bg-green-100 text-green-700 border-green-200">
+                            Active
+                          </Badge>
+                        </div>
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-2">
+                        <Label className="text-xs font-semibold text-muted-foreground uppercase">
+                          Module Access ({modules.length})
+                        </Label>
+                        <div className="flex flex-wrap gap-2">
+                          {modules.map((module) => (
+                            <Badge
+                              key={module.path}
+                              variant="outline"
+                              className="bg-gray-50"
+                            >
+                              <Eye className="h-3 w-3 mr-1" />
+                              {module.description}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-orange-100">
+                <Activity className="h-5 w-5 text-orange-600" />
+              </div>
+              <div>
+                <CardTitle>Change Log</CardTitle>
+                <CardDescription>
+                  Recent password policy updates
+                </CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="rounded-lg border">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -387,11 +518,16 @@ export default function SecurityAccessControlPage() {
                 <TableBody>
                   {changeLogs.map((log, index) => (
                     <TableRow key={index}>
-                      <TableCell className="text-sm">{log.date}</TableCell>
+                      <TableCell className="text-sm font-medium">
+                        {log.date}
+                      </TableCell>
                       <TableCell className="text-sm">{log.user}</TableCell>
                       <TableCell className="text-sm">{log.module}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-xs">
+                        <Badge
+                          variant="outline"
+                          className="bg-blue-50 text-blue-700"
+                        >
                           {log.action}
                         </Badge>
                       </TableCell>
