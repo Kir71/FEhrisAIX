@@ -539,7 +539,7 @@ export default function HRISHomepage() {
                         </div>
                       </div>
                       <Badge variant="secondary" className="capitalize">
-                        {event.holiday_type}
+                        {event.holiday_type_description}
                       </Badge>
                     </div>
                   ))
