@@ -84,13 +84,13 @@ export default function CalendarPage() {
     }
   }, [completeProfile?.employmentInfo?.branch_id]);
 
-  const holidayEvents: CalendarEvent[] = holidays.map((holiday) => ({
+  const holidayEvents: any[] = holidays.map((holiday) => ({
     id: holiday.id,
     title: holiday.holiday_name,
     date: holiday.holiday_date,
     time: 'All Day',
     type: 'holiday' as EventType,
-    holidayType: holiday.holiday_type,
+    holidayType: holiday.holiday_type_id,
     description: holiday.description || undefined,
   }));
 
@@ -452,7 +452,7 @@ export default function CalendarPage() {
                         variant="secondary"
                         className="text-sm px-3 py-1 font-semibold"
                       >
-                        {selectedHoliday?.holiday_type ||
+                        {selectedHoliday?.holiday_type_description ||
                           selectedEvent.holidayType}
                       </Badge>
                       {selectedHoliday?.is_recurring && (
