@@ -48,7 +48,7 @@ export const createAnnouncement = async (data: object) => {
 export const updateAnnouncement = async (id: number, data: object) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
-  const response = await api.post(`/hr/announcements/${id}`, data);
+  const response = await api.put(`/hr/announcements/${id}`, data);
   return response;
 };
 

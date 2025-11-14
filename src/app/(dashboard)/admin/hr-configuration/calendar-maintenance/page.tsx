@@ -23,16 +23,20 @@ interface Holiday {
   id: number;
   holiday_date: string;
   holiday_name: string;
-  holiday_type: string;
+  holiday_type_id: number;
+  holiday_type_code: string;
+  holiday_type_description: string;
   description: string | null;
   country_id: number;
   country_name?: string;
   state_id: number | null;
-  state_name?: string | null;
+  state_name?: string;
   branch_id: number | null;
-  branch_name?: string | null;
+  branch_name?: string;
   is_recurring: boolean;
-  recurrence_pattern: string | null;
+  recurrence_pattern_id: number | null;
+  recurrence_pattern_code?: string;
+  recurrence_pattern_description?: string;
   is_active: boolean;
   scope?: string;
   created_at: string;
@@ -47,12 +51,27 @@ interface Country {
 interface State {
   id: number;
   name: string;
+  code: string;
   country_id: number;
 }
 
 interface Branch {
   id: number;
   name: string;
+  state_id: number | null;
+  state_code?: string;
+}
+
+interface RecurrencePattern {
+  id: number;
+  code: string;
+  description: string;
+}
+
+interface HolidayType {
+  id: number;
+  code: string;
+  description: string;
 }
 
 export default function CalendarMaintenancePage() {
@@ -62,12 +81,16 @@ export default function CalendarMaintenancePage() {
     countries,
     states,
     branches,
+    recurrencePatterns,
+    holidayTypes,
     loading,
     error,
     getAllHolidays,
     getCountries,
     getStates,
     getBranches,
+    getRefRecurrencePattern,
+    getRefHolidayTypes,
     createHoliday,
     updateHoliday,
     deleteHoliday,
@@ -85,24 +108,35 @@ export default function CalendarMaintenancePage() {
   const [formData, setFormData] = useState({
     holiday_date: '',
     holiday_name: '',
-    holiday_type: 'PUBLIC_HOLIDAY',
+    holiday_type_id: 1, // Default to first holiday type
     description: '',
     country_id: 1, // Default Malaysia
     state_id: null as number | null,
     branch_id: null as number | null,
     is_recurring: false,
-    recurrence_pattern: '',
+    recurrence_pattern_id: null as number | null,
     is_active: true,
   });
 
   useEffect(() => {
     // Load initial data
     getCountries();
+    getStates();
     getBranches();
+    getRefHolidayTypes();
+    getRefRecurrencePattern();
     getAllHolidays({
       year: filterYear,
     });
-  }, [getAllHolidays, getCountries, getBranches, filterYear, filterCountry]);
+  }, [
+    getAllHolidays,
+    getCountries,
+    getStates,
+    getBranches,
+    getRefHolidayTypes,
+    getRefRecurrencePattern,
+    filterYear,
+  ]);
 
   const handleBack = () => {
     router.push('/admin');
@@ -111,10 +145,12 @@ export default function CalendarMaintenancePage() {
   const filteredHolidays = holidays.filter((holiday) => {
     const matchesSearch =
       holiday.holiday_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      holiday.holiday_type.toLowerCase().includes(searchTerm.toLowerCase());
+      holiday.holiday_type_code
+        .toLowerCase()
+        .includes(searchTerm.toLowerCase());
 
     const matchesType =
-      filterType === 'all' || holiday.holiday_type === filterType;
+      filterType === 'all' || holiday.holiday_type_code === filterType;
 
     return matchesSearch && matchesType;
   });
@@ -179,13 +215,13 @@ export default function CalendarMaintenancePage() {
     setFormData({
       holiday_date: holiday.holiday_date,
       holiday_name: holiday.holiday_name,
-      holiday_type: holiday.holiday_type,
+      holiday_type_id: holiday.holiday_type_id,
       description: holiday.description || '',
       country_id: holiday.country_id,
       state_id: holiday.state_id,
       branch_id: holiday.branch_id,
       is_recurring: holiday.is_recurring,
-      recurrence_pattern: holiday.recurrence_pattern || '',
+      recurrence_pattern_id: holiday.recurrence_pattern_id,
       is_active: holiday.is_active,
     });
     setShowForm(true);
@@ -214,13 +250,13 @@ export default function CalendarMaintenancePage() {
     setFormData({
       holiday_date: '',
       holiday_name: '',
-      holiday_type: 'PUBLIC_HOLIDAY',
+      holiday_type_id: holidayTypes.length > 0 ? holidayTypes[0].id : 1,
       description: '',
       country_id: 1,
       state_id: null,
       branch_id: null,
       is_recurring: false,
-      recurrence_pattern: '',
+      recurrence_pattern_id: null,
       is_active: true,
     });
   };
@@ -233,8 +269,8 @@ export default function CalendarMaintenancePage() {
     });
   };
 
-  const getHolidayTypeColor = (type: string) => {
-    switch (type) {
+  const getHolidayTypeColor = (code: string) => {
+    switch (code) {
       case 'PUBLIC_HOLIDAY':
         return 'bg-red-100 text-red-700';
       case 'COMPANY_HOLIDAY':
@@ -243,19 +279,6 @@ export default function CalendarMaintenancePage() {
         return 'bg-amber-100 text-amber-700';
       default:
         return 'bg-gray-100 text-gray-700';
-    }
-  };
-
-  const getHolidayTypeLabel = (type: string) => {
-    switch (type) {
-      case 'PUBLIC_HOLIDAY':
-        return 'Public Holiday';
-      case 'COMPANY_HOLIDAY':
-        return 'Company Holiday';
-      case 'REPLACEMENT_HOLIDAY':
-        return 'Replacement Holiday';
-      default:
-        return type;
     }
   };
 
@@ -327,7 +350,6 @@ export default function CalendarMaintenancePage() {
                 </SelectItem>
               </SelectContent>
             </Select>
-
           </div>
 
           <div className="bg-white rounded-lg border border-gray-200 overflow-x-auto">
@@ -396,10 +418,10 @@ export default function CalendarMaintenancePage() {
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span
                           className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getHolidayTypeColor(
-                            holiday.holiday_type
+                            holiday.holiday_type_code
                           )}`}
                         >
-                          {getHolidayTypeLabel(holiday.holiday_type)}
+                          {holiday.holiday_type_description}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -439,7 +461,7 @@ export default function CalendarMaintenancePage() {
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                         <div className="flex items-center gap-2">
                           <button
-                            onClick={() => handleEdit(holiday)}
+                            onClick={() => handleEdit(holiday as any)}
                             className="text-blue-600 hover:text-blue-900"
                           >
                             <Edit className="w-4 h-4" />
@@ -516,26 +538,25 @@ export default function CalendarMaintenancePage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="holiday_type">Holiday Type *</Label>
+                    <Label htmlFor="holiday_type_id">Holiday Type *</Label>
                     <Select
-                      value={formData.holiday_type}
+                      value={formData.holiday_type_id.toString()}
                       onValueChange={(value) =>
-                        setFormData({ ...formData, holiday_type: value })
+                        setFormData({
+                          ...formData,
+                          holiday_type_id: parseInt(value),
+                        })
                       }
                     >
                       <SelectTrigger className="h-8 text-sm">
                         <SelectValue placeholder="Select type" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="PUBLIC_HOLIDAY">
-                          Public Holiday
-                        </SelectItem>
-                        <SelectItem value="COMPANY_HOLIDAY">
-                          Company Holiday
-                        </SelectItem>
-                        <SelectItem value="REPLACEMENT_HOLIDAY">
-                          Replacement Holiday
-                        </SelectItem>
+                        {holidayTypes.map((type) => (
+                          <SelectItem key={type.id} value={type.id.toString()}>
+                            {type.description}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -579,7 +600,9 @@ export default function CalendarMaintenancePage() {
                       onValueChange={(value) =>
                         setFormData({
                           ...formData,
-                          state_id: value === 'federal' ? null : parseInt(value),
+                          state_id:
+                            value === 'federal' ? null : parseInt(value),
+                          branch_id: null, // Reset branch when state changes
                         })
                       }
                     >
@@ -619,22 +642,39 @@ export default function CalendarMaintenancePage() {
                           branch_id: value === 'all' ? null : parseInt(value),
                         })
                       }
+                      disabled={formData.state_id === null} // Disable branch selection when Federal is selected
                     >
                       <SelectTrigger className="h-8 text-sm">
                         <SelectValue placeholder="All Branches" />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">All Branches</SelectItem>
-                        {branches.map((branch) => (
-                          <SelectItem
-                            key={branch.id}
-                            value={branch.id.toString()}
-                          >
-                            {branch.name}
-                          </SelectItem>
-                        ))}
+                        {branches
+                          .filter((branch: any) => {
+                            if (formData.state_id === null) return false;
+                            const selectedState = states.find(
+                              (s) => s.id === formData.state_id
+                            );
+                            return (
+                              selectedState &&
+                              branch.state_code === selectedState.code
+                            );
+                          })
+                          .map((branch) => (
+                            <SelectItem
+                              key={branch.id}
+                              value={branch.id.toString()}
+                            >
+                              {branch.name}
+                            </SelectItem>
+                          ))}
                       </SelectContent>
                     </Select>
+                    {formData.state_id === null && (
+                      <p className="text-xs text-amber-600">
+                        Select a state first to enable branch selection
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -659,7 +699,15 @@ export default function CalendarMaintenancePage() {
                         id="is_recurring"
                         checked={formData.is_recurring}
                         onCheckedChange={(checked) =>
-                          setFormData({ ...formData, is_recurring: checked })
+                          setFormData({
+                            ...formData,
+                            is_recurring: checked,
+                            recurrence_pattern_id: checked
+                              ? recurrencePatterns.length > 0
+                                ? recurrencePatterns[0].id
+                                : null
+                              : null,
+                          })
                         }
                         className="data-[state=checked]:bg-blue-600"
                       />
@@ -672,22 +720,32 @@ export default function CalendarMaintenancePage() {
 
                   {formData.is_recurring && (
                     <div className="space-y-2">
-                      <Label htmlFor="recurrence_pattern">
-                        Recurrence Pattern
+                      <Label htmlFor="recurrence_pattern_id">
+                        Recurrence Pattern *
                       </Label>
-                      <Input
-                        id="recurrence_pattern"
-                        type="text"
-                        value={formData.recurrence_pattern}
-                        onChange={(e) =>
+                      <Select
+                        value={formData.recurrence_pattern_id?.toString() || ''}
+                        onValueChange={(value) =>
                           setFormData({
                             ...formData,
-                            recurrence_pattern: e.target.value,
+                            recurrence_pattern_id: parseInt(value),
                           })
                         }
-                        className="w-full h-8 text-sm px-3"
-                        placeholder="e.g., YEARLY"
-                      />
+                      >
+                        <SelectTrigger className="h-8 text-sm">
+                          <SelectValue placeholder="Select pattern" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {recurrencePatterns.map((pattern) => (
+                            <SelectItem
+                              key={pattern.id}
+                              value={pattern.id.toString()}
+                            >
+                              {pattern.description}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                   )}
                 </div>

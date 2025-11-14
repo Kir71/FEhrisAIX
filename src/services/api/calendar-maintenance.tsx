@@ -174,9 +174,7 @@ export const getCountries = async () => {
 export const getStates = async () => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
-  const response = await api.get(
-    `/hr/ref-states`
-  );
+  const response = await api.get(`/hr/states`);
   return response;
 };
 
@@ -185,5 +183,25 @@ export const getBranches = async () => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
   const response = await api.get('/hr/branches');
+  return response;
+};
+
+// Get recurrence patterns
+export const getRefRecurrencePattern = async () => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.get(
+    '/hr/calendar-maintenance/reference/recurrence_patterns'
+  );
+  return response;
+};
+
+// Get holiday types
+export const getRefHolidayTypes = async () => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.get(
+    '/hr/calendar-maintenance/reference/holiday_types'
+  );
   return response;
 };

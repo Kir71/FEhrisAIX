@@ -62,9 +62,9 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
+import useAuthStore from '@/lib/stores/global/user';
 import { useLeaveApplicationStore } from '@/lib/stores/hr/leave-applications';
 import { useSubordinateLeaveApplicationsStore } from '@/lib/stores/leave-approval/subordinate-leave-applications-store';
-import useAuthStore from '@/lib/stores/global/user';
 
 const formatDate = (dateString: string) => {
   return new Date(dateString).toLocaleDateString('en-US', {
@@ -95,6 +95,9 @@ export default function LeaveStatusPage() {
   const [rowsPerPage, setRowsPerPage] = useState(30);
   const [submittedDate, setSubmittedDate] = useState<Date | undefined>(
     undefined
+  );
+  const [submittedSortOrder, setSubmittedSortOrder] = useState<'asc' | 'desc'>(
+    'desc'
   );
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
@@ -152,7 +155,7 @@ export default function LeaveStatusPage() {
     return leaveApplications.filter((request) => {
       if (
         statusFilter !== 'all' &&
-        request.status_name.toLowerCase() !== statusFilter.toLowerCase()
+        request.status_code?.toLowerCase() !== statusFilter.toLowerCase()
       ) {
         return false;
       }
@@ -175,11 +178,11 @@ export default function LeaveStatusPage() {
 
   const sortedRequests = useMemo(() => {
     return [...filteredRequests].sort((a, b) => {
-      const dateA = new Date(a.start_date).getTime();
-      const dateB = new Date(b.start_date).getTime();
-      return sortOrder === 'asc' ? dateA - dateB : dateB - dateA;
+      const dateA = new Date(a.applied_at).getTime();
+      const dateB = new Date(b.applied_at).getTime();
+      return submittedSortOrder === 'asc' ? dateA - dateB : dateB - dateA;
     });
-  }, [filteredRequests, sortOrder]);
+  }, [filteredRequests, submittedSortOrder]);
 
   const totalPages = Math.ceil(sortedRequests.length / rowsPerPage);
   const paginatedRequests = useMemo(() => {
@@ -387,21 +390,23 @@ export default function LeaveStatusPage() {
                     <TableRow>
                       <TableHead>Status</TableHead>
                       <TableHead>Leave Type</TableHead>
+                      <TableHead>Start Date</TableHead>
+                      <TableHead>End Date</TableHead>
                       <TableHead>
                         <Button
                           variant="ghost"
                           size="sm"
                           className="h-8 px-2 hover:bg-transparent"
                           onClick={() =>
-                            setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')
+                            setSubmittedSortOrder(
+                              submittedSortOrder === 'asc' ? 'desc' : 'asc'
+                            )
                           }
                         >
-                          Start Date
+                          Submitted
                           <ArrowUpDown className="ml-2 h-4 w-4" />
                         </Button>
                       </TableHead>
-                      <TableHead>End Date</TableHead>
-                      <TableHead>Submitted</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -847,7 +852,7 @@ export default function LeaveStatusPage() {
                           Request {selectedRequest.status_name}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                          {selectedRequest.approver_name || 'System'}
+                          {selectedRequest.approved_by_name || 'System'}
                         </p>
                       </div>
                     </div>
