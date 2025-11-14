@@ -10,6 +10,10 @@ import {
   LayoutGrid,
   Calendar,
   Clock,
+  X,
+  CheckCheck,
+  Trash2,
+  AlertCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -34,7 +38,16 @@ import storage from '../utils/storageUtils';
 import useAuthStore from '@/lib/stores/global/user';
 import { toast } from 'sonner';
 import { useSubordinateLeaveApplicationsStore } from '@/lib/stores/leave-approval/subordinate-leave-applications-store';
-import { format } from 'date-fns';
+import { format, formatDistanceToNow } from 'date-fns';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useNotificationStore } from '@/lib/stores/employee/notifications-store';
 
 const domain = process.env.NEXT_PUBLIC_APP_URL;
 const prodURLAuth = domain + 'auth/';
@@ -188,18 +201,66 @@ const Navbar = () => {
   const [urlPrefix, setUrlPrefix] = useState('');
   const [pageTitle, setPageTitle] = useState('Dashboard');
   const [notificationOpen, setNotificationOpen] = useState(false);
+  const [notificationDialogOpen, setNotificationDialogOpen] = useState(false);
+  const [rejectionDialogOpen, setRejectionDialogOpen] = useState(false);
+  const [selectedRejection, setSelectedRejection] = useState<any>(null);
   const { leaveApplications, getSubordinateLeaveApplications } =
     useSubordinateLeaveApplicationsStore();
+  const notificationStore = useNotificationStore();
+  const { notifications, unreadCount, loading } = notificationStore;
 
   const pendingLeaveApplications = leaveApplications.filter((app) =>
     app.status_name.toLowerCase().includes('pending')
   );
 
+  const totalNotificationCount =
+    pendingLeaveApplications.length + notifications.length;
+
   useEffect(() => {
     if (userDetails?.employee_id) {
       getSubordinateLeaveApplications(Number(userDetails.employee_id));
+      notificationStore.getNotifications(Number(userDetails.employee_id));
+      notificationStore.getUnreadCount(Number(userDetails.employee_id));
     }
   }, [userDetails?.employee_id, getSubordinateLeaveApplications]);
+
+  const handleMarkAsRead = async (notification: any) => {
+    if (userDetails?.employee_id) {
+      const response = await notificationStore.markNotificationAsRead(
+        notification.id,
+        Number(userDetails.employee_id)
+      );
+
+      // If notification type is leave_request_rejected, open rejection dialog
+      if (
+        response.ok &&
+        notification.notification_type === 'leave_request_rejected'
+      ) {
+        const data = response.data?.data?.notification;
+        if (data) {
+          setSelectedRejection(data);
+          setRejectionDialogOpen(true);
+        }
+      }
+    }
+  };
+
+  const handleMarkAllAsRead = async () => {
+    if (userDetails?.employee_id) {
+      await notificationStore.markAllAsRead(Number(userDetails.employee_id));
+    }
+  };
+
+  const handleDeleteNotification = async (notification_id: number) => {
+    if (userDetails?.employee_id) {
+      await notificationStore.deleteNotification(
+        notification_id,
+        Number(userDetails.employee_id)
+      );
+      // Refresh notifications after delete
+      notificationStore.getNotifications(Number(userDetails.employee_id));
+    }
+  };
 
   const handleSSOHomepageClick = async () => {
     const SSOToken = storage.getItem('sso_token') as string;
@@ -279,12 +340,12 @@ const Navbar = () => {
               <PopoverTrigger asChild>
                 <Button variant="outline" className="relative bg-transparent">
                   <Bell size={20} />
-                  {pendingLeaveApplications.length > 0 && (
+                  {unreadCount > 0 && (
                     <Badge
                       variant="destructive"
                       className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center p-0 text-xs"
                     >
-                      {pendingLeaveApplications.length}
+                      {unreadCount}
                     </Badge>
                   )}
                 </Button>
@@ -292,25 +353,25 @@ const Navbar = () => {
               <PopoverContent className="w-96 p-0" align="end">
                 <div className="flex items-center justify-between p-4 border-b">
                   <h3 className="font-semibold text-lg">Notifications</h3>
-                  {pendingLeaveApplications.length > 0 && (
+                  {totalNotificationCount > 0 && (
                     <Badge variant="secondary">
-                      {pendingLeaveApplications.length} pending
+                      {totalNotificationCount} total
                     </Badge>
                   )}
                 </div>
                 <div className="max-h-[400px] overflow-y-auto">
-                  {pendingLeaveApplications.length === 0 ? (
+                  {totalNotificationCount === 0 ? (
                     <div className="p-8 text-center text-muted-foreground">
                       <Bell className="mx-auto h-12 w-12 mb-2 opacity-20" />
-                      <p>No pending leave approvals</p>
+                      <p>No new notifications</p>
                     </div>
                   ) : (
                     <div className="divide-y">
                       {pendingLeaveApplications
-                        .slice(0, 4)
+                        .slice(0, 2)
                         .map((application) => (
                           <div
-                            key={application.id}
+                            key={`leave-${application.id}`}
                             className="p-4 hover:bg-accent cursor-pointer transition-colors"
                             onClick={() => {
                               setNotificationOpen(false);
@@ -324,7 +385,7 @@ const Navbar = () => {
                                 <AvatarFallback>
                                   {application.employee_name
                                     .split(' ')
-                                    .map((n) => n[0])
+                                    .map((n: string) => n[0])
                                     .join('')
                                     .slice(0, 2)
                                     .toUpperCase()}
@@ -361,20 +422,66 @@ const Navbar = () => {
                             </div>
                           </div>
                         ))}
+                      {notifications.slice(0, 3).map((notification) => (
+                        <div
+                          key={`notif-${notification.id}`}
+                          className={`p-4 hover:bg-accent cursor-pointer transition-colors ${
+                            notification.read_at === null ? 'bg-blue-50/50' : ''
+                          }`}
+                          onClick={() => {
+                            handleMarkAsRead(notification);
+                            setNotificationOpen(false);
+                            if (
+                              notification.related_entity_id &&
+                              notification.notification_type !==
+                                'leave_request_rejected'
+                            ) {
+                              router.push(
+                                `/user/leave-approval?id=${notification.related_entity_id}`
+                              );
+                            }
+                          }}
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className="flex-1 space-y-1">
+                              <div className="flex items-center justify-between">
+                                <p className="text-sm font-medium leading-none">
+                                  {notification.title}
+                                </p>
+                                {notification.read_at === null && (
+                                  <Badge
+                                    variant="default"
+                                    className="h-2 w-2 p-0 rounded-full"
+                                  />
+                                )}
+                              </div>
+                              <p className="text-sm text-muted-foreground">
+                                {notification.message}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {formatDistanceToNow(
+                                  new Date(notification.created_at),
+                                  { addSuffix: true }
+                                )}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
-                {pendingLeaveApplications.length > 0 && (
+                {totalNotificationCount > 0 && (
                   <div className="p-2 border-t">
                     <Button
                       variant="ghost"
                       className="w-full"
                       onClick={() => {
                         setNotificationOpen(false);
-                        router.push('/user/leave-approval');
+                        setNotificationDialogOpen(true);
                       }}
                     >
-                      View all approvals
+                      View all notifications
                     </Button>
                   </div>
                 )}
@@ -410,6 +517,426 @@ const Navbar = () => {
           </DropdownMenu>
         </div>
       </div>
+
+      <Dialog
+        open={notificationDialogOpen}
+        onOpenChange={setNotificationDialogOpen}
+      >
+        <DialogContent className="max-w-3xl max-h-[80vh]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              <span>All Notifications</span>
+              {totalNotificationCount > 0 && (
+                <Button variant="ghost" size="sm" onClick={handleMarkAllAsRead}>
+                  <CheckCheck className="h-4 w-4 mr-2" />
+                  Mark all as read
+                </Button>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+
+          <Tabs defaultValue="all" className="w-full">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="all">
+                All ({totalNotificationCount})
+              </TabsTrigger>
+              <TabsTrigger value="approvals">
+                Leave Approvals ({pendingLeaveApplications.length})
+              </TabsTrigger>
+              <TabsTrigger value="system">
+                System ({notifications.length})
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="all">
+              <ScrollArea className="h-[500px] pr-4">
+                <div className="space-y-4">
+                  {pendingLeaveApplications.map((application) => (
+                    <div
+                      key={`leave-${application.id}`}
+                      className="p-4 border rounded-lg hover:bg-accent cursor-pointer transition-colors"
+                      onClick={() => {
+                        setNotificationDialogOpen(false);
+                        router.push(
+                          `/user/leave-approval?id=${application.id}`
+                        );
+                      }}
+                    >
+                      <div className="flex items-start gap-3">
+                        <Avatar className="h-10 w-10">
+                          <AvatarFallback>
+                            {application.employee_name
+                              .split(' ')
+                              .map((n: string) => n[0])
+                              .join('')
+                              .slice(0, 2)
+                              .toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <p className="text-sm font-medium">
+                              {application.employee_name}
+                            </p>
+                            <Badge variant="outline">Leave Approval</Badge>
+                          </div>
+                          <p className="text-sm text-muted-foreground">
+                            Requested {application.leave_type_name}
+                          </p>
+                          <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                            <div className="flex items-center gap-1">
+                              <Calendar className="h-3 w-3" />
+                              <span>
+                                {format(
+                                  new Date(application.start_date),
+                                  'MMM dd, yyyy'
+                                )}{' '}
+                                -{' '}
+                                {format(
+                                  new Date(application.end_date),
+                                  'MMM dd, yyyy'
+                                )}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              <span>{application.total_days} days</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {notifications.map((notification) => (
+                    <div
+                      key={`notif-${notification.id}`}
+                      className={`p-4 border rounded-lg transition-colors ${
+                        notification.read_at === null
+                          ? 'bg-blue-50/50 border-blue-200'
+                          : ''
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="flex-1 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <p className="text-sm font-medium">
+                                {notification.title}
+                              </p>
+                              {notification.read_at === null && (
+                                <Badge
+                                  variant="default"
+                                  className="h-2 w-2 p-0 rounded-full"
+                                />
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Badge variant="outline" className="capitalize">
+                                {notification.notification_type.replace(
+                                  /_/g,
+                                  ' '
+                                )}
+                              </Badge>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteNotification(notification.id);
+                                }}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                          <p className="text-sm text-muted-foreground">
+                            {notification.message}
+                          </p>
+                          <div className="flex items-center justify-between">
+                            <p className="text-xs text-muted-foreground">
+                              {formatDistanceToNow(
+                                new Date(notification.created_at),
+                                { addSuffix: true }
+                              )}
+                            </p>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleMarkAsRead(notification)}
+                              >
+                                Mark as read
+                              </Button>
+                              {notification.related_entity_id && (
+                                <Button
+                                  variant="default"
+                                  size="sm"
+                                  onClick={() => {
+                                    handleMarkAsRead(notification);
+                                    if (
+                                      notification.notification_type !==
+                                      'leave_request_rejected'
+                                    ) {
+                                      setNotificationDialogOpen(false);
+                                      router.push(
+                                        `/user/leave-approval?id=${notification.related_entity_id}`
+                                      );
+                                    }
+                                  }}
+                                >
+                                  View Details
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {totalNotificationCount === 0 && (
+                    <div className="p-8 text-center text-muted-foreground">
+                      <Bell className="mx-auto h-12 w-12 mb-2 opacity-20" />
+                      <p>No notifications</p>
+                    </div>
+                  )}
+                </div>
+              </ScrollArea>
+            </TabsContent>
+
+            <TabsContent value="approvals">
+              <ScrollArea className="h-[500px] pr-4">
+                <div className="space-y-4">
+                  {pendingLeaveApplications.map((application) => (
+                    <div
+                      key={application.id}
+                      className="p-4 border rounded-lg hover:bg-accent cursor-pointer transition-colors"
+                      onClick={() => {
+                        setNotificationDialogOpen(false);
+                        router.push(
+                          `/user/leave-approval?id=${application.id}`
+                        );
+                      }}
+                    >
+                      <div className="flex items-start gap-3">
+                        <Avatar className="h-10 w-10">
+                          <AvatarFallback>
+                            {application.employee_name
+                              .split(' ')
+                              .map((n: string) => n[0])
+                              .join('')
+                              .slice(0, 2)
+                              .toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 space-y-2">
+                          <p className="text-sm font-medium">
+                            {application.employee_name}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            Requested {application.leave_type_name}
+                          </p>
+                          <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                            <div className="flex items-center gap-1">
+                              <Calendar className="h-3 w-3" />
+                              <span>
+                                {format(
+                                  new Date(application.start_date),
+                                  'MMM dd, yyyy'
+                                )}{' '}
+                                -{' '}
+                                {format(
+                                  new Date(application.end_date),
+                                  'MMM dd, yyyy'
+                                )}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              <span>{application.total_days} days</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {pendingLeaveApplications.length === 0 && (
+                    <div className="p-8 text-center text-muted-foreground">
+                      <Bell className="mx-auto h-12 w-12 mb-2 opacity-20" />
+                      <p>No pending leave approvals</p>
+                    </div>
+                  )}
+                </div>
+              </ScrollArea>
+            </TabsContent>
+
+            <TabsContent value="system">
+              <ScrollArea className="h-[500px] pr-4">
+                <div className="space-y-4">
+                  {notifications.map((notification) => (
+                    <div
+                      key={notification.id}
+                      className={`p-4 border rounded-lg transition-colors ${
+                        notification.read_at === null
+                          ? 'bg-blue-50/50 border-blue-200'
+                          : ''
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="flex-1 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <p className="text-sm font-medium">
+                                {notification.title}
+                              </p>
+                              {notification.read_at === null && (
+                                <Badge
+                                  variant="default"
+                                  className="h-2 w-2 p-0 rounded-full"
+                                />
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Badge variant="outline" className="capitalize">
+                                {notification.notification_type.replace(
+                                  /_/g,
+                                  ' '
+                                )}
+                              </Badge>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteNotification(notification.id);
+                                }}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                          <p className="text-sm text-muted-foreground">
+                            {notification.message}
+                          </p>
+                          <div className="flex items-center justify-between">
+                            <p className="text-xs text-muted-foreground">
+                              {formatDistanceToNow(
+                                new Date(notification.created_at),
+                                { addSuffix: true }
+                              )}
+                            </p>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleMarkAsRead(notification)}
+                              >
+                                Mark as read
+                              </Button>
+                              {notification.related_entity_id && (
+                                <Button
+                                  variant="default"
+                                  size="sm"
+                                  onClick={() => {
+                                    handleMarkAsRead(notification);
+                                    if (
+                                      notification.notification_type !==
+                                      'leave_request_rejected'
+                                    ) {
+                                      setNotificationDialogOpen(false);
+                                      router.push(
+                                        `/user/leave-approval?id=${notification.related_entity_id}`
+                                      );
+                                    }
+                                  }}
+                                >
+                                  View Details
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {notifications.length === 0 && (
+                    <div className="p-8 text-center text-muted-foreground">
+                      <Bell className="mx-auto h-12 w-12 mb-2 opacity-20" />
+                      <p>No system notifications</p>
+                    </div>
+                  )}
+                </div>
+              </ScrollArea>
+            </TabsContent>
+          </Tabs>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={rejectionDialogOpen} onOpenChange={setRejectionDialogOpen}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader className="space-y-3">
+            <div className="flex items-center justify-between">
+              <DialogTitle className="text-xl font-semibold">
+                Leave Request Details
+              </DialogTitle>
+              <Badge variant="destructive" className="flex items-center gap-1">
+                <AlertCircle className="h-3 w-3" />
+                Rejected
+              </Badge>
+            </div>
+          </DialogHeader>
+
+          {selectedRejection && (
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">Message</p>
+                <div className="p-3 rounded-md bg-muted">
+                  <p className="text-sm">{selectedRejection.message}</p>
+                </div>
+              </div>
+
+              <Separator />
+
+              {selectedRejection.metadata?.approver_name && (
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">Rejected By</p>
+                  <p className="text-base font-medium">
+                    {selectedRejection.metadata.approver_name}
+                  </p>
+                </div>
+              )}
+
+              {selectedRejection.metadata?.rejection_reason && (
+                <>
+                  <Separator />
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium text-destructive">
+                      Rejection Reason
+                    </p>
+                    <div className="p-4 rounded-md bg-red-50 border border-red-200">
+                      <p className="text-sm text-red-900">
+                        {selectedRejection.metadata.rejection_reason}
+                      </p>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          <div className="flex justify-end pt-4 border-t">
+            <Button
+              variant="outline"
+              onClick={() => setRejectionDialogOpen(false)}
+              className="min-w-[100px]"
+            >
+              Close
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Separator className="bg-gray-200" />
     </>
   );

@@ -11,6 +11,8 @@ import {
   getCountries,
   getStates,
   getBranches,
+  getRefRecurrencePattern,
+  getRefHolidayTypes,
 } from '@/services/api/calendar-maintenance';
 import type { ApiResponse } from 'apisauce';
 import { create } from 'zustand';
@@ -19,7 +21,9 @@ interface Holiday {
   id: number;
   holiday_date: string;
   holiday_name: string;
-  holiday_type: string;
+  holiday_type_id: number;
+  holiday_type_code: string;
+  holiday_type_description: string;
   description: string | null;
   country_id: number;
   country_name?: string;
@@ -28,13 +32,17 @@ interface Holiday {
   branch_id: number | null;
   branch_name?: string | null;
   is_recurring: boolean;
-  recurrence_pattern: string | null;
+  recurrence_pattern_id: number | null;
+  recurrence_pattern_code?: string;
+  recurrence_pattern_description?: string;
   is_active: boolean;
   scope?: string;
   created_at: string;
   updated_at: string;
   created_by?: number | null;
   updated_by?: number | null;
+  created_by_name?: string;
+  updated_by_name?: string;
 }
 
 interface Country {
@@ -102,27 +110,58 @@ interface BranchListObject {
   };
 }
 
+interface RecurrencePattern {
+  id: number;
+  code: string;
+  description: string;
+  is_active: boolean;
+}
+
+interface HolidayType {
+  id: number;
+  code: string;
+  description: string;
+  is_active: boolean;
+}
+
+interface RecurrencePatternListObject {
+  status: string;
+  results: number;
+  data: {
+    recurrence_patterns: RecurrencePattern[];
+  };
+}
+
+interface HolidayTypeListObject {
+  status: string;
+  results: number;
+  data: {
+    holiday_types: HolidayType[];
+  };
+}
+
 interface CreateHolidayPayload {
   holiday_date: string;
   holiday_name: string;
-  holiday_type: string;
+  holiday_type_id: number;
   description?: string;
+  country_id?: number;
   state_id?: number | null;
   branch_id?: number | null;
   is_recurring?: boolean;
-  recurrence_pattern?: string;
+  recurrence_pattern_id?: number | null;
   is_active?: boolean;
 }
 
 interface UpdateHolidayPayload {
   holiday_date?: string;
   holiday_name?: string;
-  holiday_type?: string;
+  holiday_type_id?: number;
   description?: string;
   state_id?: number | null;
   branch_id?: number | null;
   is_recurring?: boolean;
-  recurrence_pattern?: string;
+  recurrence_pattern_id?: number | null;
   is_active?: boolean;
 }
 
@@ -139,6 +178,8 @@ interface CalendarMaintenanceState {
   countries: Country[];
   states: State[];
   branches: Branch[];
+  recurrencePatterns: RecurrencePattern[];
+  holidayTypes: HolidayType[];
   loading: boolean;
   error: string | null;
 
@@ -164,6 +205,8 @@ interface CalendarMaintenanceState {
   getCountries: () => Promise<void>;
   getStates: () => Promise<void>;
   getBranches: () => Promise<void>;
+  getRefRecurrencePattern: () => Promise<void>;
+  getRefHolidayTypes: () => Promise<void>;
 
   // Utility Actions
   getHolidaysByYear: (
@@ -195,6 +238,8 @@ export const useCalendarMaintenanceStore = create<CalendarMaintenanceState>(
     countries: [],
     states: [],
     branches: [],
+    recurrencePatterns: [],
+    holidayTypes: [],
     loading: false,
     error: null,
 
@@ -389,6 +434,32 @@ export const useCalendarMaintenanceStore = create<CalendarMaintenanceState>(
         }
       } catch (error) {
         console.error('Error fetching branches:', error);
+      }
+    },
+
+    // Get recurrence patterns
+    getRefRecurrencePattern: async () => {
+      try {
+        const response = await getRefRecurrencePattern();
+        if (response.ok) {
+          const fullResponse = response.data as RecurrencePatternListObject;
+          set({ recurrencePatterns: fullResponse.data.recurrence_patterns });
+        }
+      } catch (error) {
+        console.error('Error fetching recurrence patterns:', error);
+      }
+    },
+
+    // Get holiday types
+    getRefHolidayTypes: async () => {
+      try {
+        const response = await getRefHolidayTypes();
+        if (response.ok) {
+          const fullResponse = response.data as HolidayTypeListObject;
+          set({ holidayTypes: fullResponse.data.holiday_types });
+        }
+      } catch (error) {
+        console.error('Error fetching holiday types:', error);
       }
     },
 

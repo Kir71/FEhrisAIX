@@ -5,6 +5,13 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
   Calendar,
   TrendingUp,
   Briefcase,
@@ -17,6 +24,7 @@ import {
   CheckCircle2,
   Clock,
   XCircle,
+  Megaphone,
 } from 'lucide-react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -24,7 +32,8 @@ import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import useAuthStore from '@/lib/stores/global/user';
 import { useLeaveApplicationStore } from '@/lib/stores/hr/leave-applications';
 import { useCalendarMaintenanceStore } from '@/lib/stores/hr/calendar-maintenance';
-import { useEffect } from 'react';
+import { useAnnouncementStore } from '@/lib/stores/hr/announcements';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 export default function HRISHomepage() {
@@ -34,6 +43,18 @@ export default function HRISHomepage() {
   const { leaveApplications, getEmployeeLeaveApplications } =
     useLeaveApplicationStore();
   const { holidays, getAllHolidays } = useCalendarMaintenanceStore();
+  const {
+    announcements: allAnnouncements,
+    selectedAnnouncement,
+    getAllAnnouncements,
+    getAnnouncementById,
+    resetSelectedAnnouncement,
+  } = useAnnouncementStore();
+
+  const [showAllAnnouncementsDialog, setShowAllAnnouncementsDialog] =
+    useState(false);
+  const [showAnnouncementDetailDialog, setShowAnnouncementDetailDialog] =
+    useState(false);
 
   useEffect(() => {
     if (userDetails?.employee_id) {
@@ -147,6 +168,22 @@ export default function HRISHomepage() {
       'border-chart-4/30 bg-gradient-to-br from-chart-4/10 to-chart-4/5',
     ];
     return colors[index] || colors[0];
+  };
+
+  const handleViewAllAnnouncements = async () => {
+    await getAllAnnouncements();
+    setShowAllAnnouncementsDialog(true);
+  };
+
+  const handleViewAnnouncementDetail = async (id: number) => {
+    await getAnnouncementById(id);
+    setShowAllAnnouncementsDialog(false);
+    setShowAnnouncementDetailDialog(true);
+  };
+
+  const handleCloseDetailDialog = () => {
+    setShowAnnouncementDetailDialog(false);
+    resetSelectedAnnouncement();
   };
 
   return (
@@ -659,6 +696,18 @@ export default function HRISHomepage() {
                     No announcements available
                   </p>
                 )}
+                {announcements.length > 0 && (
+                  <div className="pt-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={handleViewAllAnnouncements}
+                    >
+                      View More
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
@@ -755,6 +804,132 @@ export default function HRISHomepage() {
           </div>
         </div>
       </div>
+
+      {/* Dialog for all announcements */}
+      <Dialog
+        open={showAllAnnouncementsDialog}
+        onOpenChange={setShowAllAnnouncementsDialog}
+      >
+        <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Megaphone className="h-5 w-5" />
+              All Announcements
+            </DialogTitle>
+            <DialogDescription>
+              View all company announcements and updates
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 mt-4">
+            {allAnnouncements.length > 0 ? (
+              allAnnouncements.map((announcement) => {
+                const isNew = announcement.seconds_since_release
+                  ? Number(announcement.seconds_since_release) <
+                    7 * 24 * 60 * 60
+                  : false;
+
+                return (
+                  <div
+                    key={announcement.id}
+                    className={`space-y-3 rounded-lg border-l-4 ${
+                      isNew ? 'border-l-info' : 'border-l-muted'
+                    } bg-muted/30 p-4 hover:bg-muted/50 transition-colors`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="text-base font-semibold">
+                        {announcement.title}
+                      </h3>
+                      {isNew && (
+                        <Badge variant="secondary" className="shrink-0">
+                          New
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-sm text-muted-foreground line-clamp-2">
+                      {announcement.description}
+                    </p>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span>
+                          By {announcement.created_by_name || 'Unknown'}
+                        </span>
+                        <span>•</span>
+                        <span>
+                          {getRelativeTime(announcement.date_release)}
+                        </span>
+                      </div>
+                      <Button
+                        className="bg-blue-600 hover:bg-blue-700"
+                        size="sm"
+                        onClick={() =>
+                          handleViewAnnouncementDetail(announcement.id)
+                        }
+                      >
+                        Read More
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="flex flex-col items-center justify-center py-12 text-center">
+                <Megaphone className="mb-4 h-16 w-16 text-muted-foreground/50" />
+                <p className="text-sm text-muted-foreground">
+                  No announcements available
+                </p>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog for announcement detail */}
+      <Dialog
+        open={showAnnouncementDetailDialog}
+        onOpenChange={handleCloseDetailDialog}
+      >
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          {selectedAnnouncement && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-xl">
+                  {selectedAnnouncement.title}
+                </DialogTitle>
+                <DialogDescription className="flex items-center gap-2 text-sm">
+                  <span>
+                    By {selectedAnnouncement.created_by_name || 'Unknown'}
+                  </span>
+                  <span>•</span>
+                  <span>{formatDate(selectedAnnouncement.date_release)}</span>
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 mt-4">
+                {selectedAnnouncement.img_url && (
+                  <div className="relative aspect-video w-full overflow-hidden rounded-lg border bg-muted">
+                    <img
+                      src={selectedAnnouncement.img_url || '/placeholder.svg'}
+                      alt={selectedAnnouncement.title}
+                      className="object-cover"
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement;
+                        target.style.display = 'none';
+                      }}
+                    />
+                  </div>
+                )}
+                <div className="prose prose-sm max-w-none dark:prose-invert">
+                  <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                    {selectedAnnouncement.description}
+                  </p>
+                </div>
+                <div className="flex items-center justify-end border-t pt-4">
+                  <Button onClick={handleCloseDetailDialog}>Close</Button>
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
