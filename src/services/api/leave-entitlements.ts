@@ -48,6 +48,57 @@ export interface LeaveEntitlementDetailWithMetadata
   updated_at: string;
 }
 
+export interface BatchCreateLeaveEntitlementsPayload {
+  year: number;
+  employee_ids: number[];
+  overwrite: boolean;
+}
+
+export interface BatchCreateEmployeeResult {
+  employee_id: number;
+  employee_no: string;
+  employee_name: string;
+  entitlements_created: number;
+  balances_initialized: number;
+  summary: Record<string, number>;
+}
+
+export interface BatchCreateLeaveEntitlementsResponse {
+  status: string;
+  message: string;
+  data: {
+    year: number;
+    mode: string;
+    total_employees: number;
+    successful: number;
+    failed: number;
+    results: {
+      success: BatchCreateEmployeeResult[];
+      failed: any[];
+    };
+  };
+}
+
+export interface BulkCreateLeaveEntitlementsPayload {
+  year: number;
+  company_id: number;
+  overwrite: boolean;
+}
+
+export interface BulkCreateLeaveEntitlementsResponse {
+  status: string;
+  message: string;
+  data: {
+    total_employees: number;
+    successful: number;
+    failed: number;
+    results: {
+      success: any[];
+      failed: any[];
+    };
+  };
+}
+
 export const getAllLeaveEntitlements = async () => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
@@ -90,5 +141,23 @@ export const deleteLeaveEntitlement = async (
   const response = await api.delete(
     `/hr/leave-entitlements/employee/${employeeId}/year/${year}`
   );
+  return response;
+};
+
+export const batchCreateLeaveEntitlements = async (
+  data: BatchCreateLeaveEntitlementsPayload
+) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.post(`/hr/leave-entitlements/bulk`, data);
+  return response;
+};
+
+export const bulkCreateLeaveEntitlements = async (
+  data: BulkCreateLeaveEntitlementsPayload
+) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.post(`/hr/leave-entitlements/bulk`, data);
   return response;
 };

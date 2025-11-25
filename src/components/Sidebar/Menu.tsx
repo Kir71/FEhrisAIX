@@ -153,6 +153,11 @@ const menuItems: MenuItem[] = [
             icon: FileText,
           },
           {
+            title: 'Leave Entitlement',
+            href: '/leave-entitlement',
+            icon: CheckSquare,
+          },
+          {
             title: 'Work Model',
             href: '/work-model',
             icon: Briefcase,
