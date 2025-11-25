@@ -94,6 +94,10 @@ const menuItems = [
             href: '/admin/hr-configuration/leave-status',
           },
           {
+            title: 'Leave Entitlement',
+            href: '/admin/hr-configuration/leave-entitlement',
+          },
+          {
             title: 'Leave Types',
             href: '/admin/hr-configuration/leave-types',
           },
