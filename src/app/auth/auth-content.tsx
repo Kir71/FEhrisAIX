@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import storage from '../../components/utils/storageUtils';
 import useAuthStore from '@/lib/stores/global/user';
-import { useEmployeeRole } from '@/hooks/useRole';
+import { useRoleStore } from '@/lib/stores/hr/roles';
 
 export default function AuthContent() {
   const router = useRouter();
@@ -19,7 +19,11 @@ export default function AuthContent() {
   const userProfile = useAuthStore((state) => state.userProfile);
   const userDetails = useAuthStore((state) => state.userDetails);
 
-  const { employeeRole, isLoading: isLoadingRole } = useEmployeeRole();
+  const {
+    employeeRole,
+    getEmployeeRole,
+    loading: roleLoading,
+  } = useRoleStore();
 
   useEffect(() => {
     const handleAuth = async () => {
@@ -65,7 +69,14 @@ export default function AuthContent() {
 
           setIsLoading(false);
           setAuthComplete(true);
-          console.log('STEP 10: Auth complete flag set to TRUE');
+          console.log('STEP 10: Auth complete, now fetching role');
+
+          // Fetch role AFTER auth completes with new token
+          const userDetailsState = useAuthStore.getState().userDetails;
+          if (userDetailsState?.employee_id) {
+            await getEmployeeRole(Number(userDetailsState.employee_id));
+            console.log('STEP 11: Role fetched successfully');
+          }
         } else {
           console.log('ERROR: Unable to extract user information from token');
           setError('Unable to extract user information from token');
@@ -80,35 +91,41 @@ export default function AuthContent() {
     };
 
     handleAuth();
-  }, [searchParams, getJWTProfile, getFnUserDetails, clearUserData]);
+  }, [
+    searchParams,
+    getJWTProfile,
+    getFnUserDetails,
+    clearUserData,
+    getEmployeeRole,
+  ]);
 
   useEffect(() => {
     console.log('ROUTING CHECK:', {
       authComplete,
-      isLoadingRole,
+      roleLoading,
       employeeRole,
       hasRoleId: employeeRole?.role_id,
     });
 
-    if (authComplete && !isLoadingRole && employeeRole) {
+    if (authComplete && !roleLoading && employeeRole) {
       if (employeeRole.role_id) {
         console.log(
-          'STEP 11: Routing to /user with role_id:',
+          'STEP 12: Routing to /user with role_id:',
           employeeRole.role_id
         );
         router.push('/user');
       } else {
-        console.log('STEP 11: No role_id found, routing to /not-found');
+        console.log('STEP 12: No role_id found, routing to /not-found');
         router.push('/not-found');
       }
     } else {
       console.log('Waiting for conditions:', {
         waitingForAuth: !authComplete,
-        waitingForRole: isLoadingRole,
+        waitingForRole: roleLoading,
         waitingForEmployeeRole: !employeeRole,
       });
     }
-  }, [authComplete, isLoadingRole, employeeRole, router]);
+  }, [authComplete, roleLoading, employeeRole, router]);
 
   if (error) {
     return (
@@ -134,7 +151,7 @@ export default function AuthContent() {
     <div className="flex flex-col justify-center items-center h-64 gap-4">
       <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-gray-900"></div>
       <div>
-        {isLoadingRole
+        {roleLoading
           ? 'Checking user permissions...'
           : userProfile
           ? 'Fetching user details...'
