@@ -12,12 +12,22 @@ import { create } from 'zustand';
 interface SubordinateLeaveApplicationsResponse {
   status: string;
   data: {
+    is_hr_officer?: boolean;
     leave_applications: LeaveApplication[];
     pagination: {
       total: number;
       limit: number;
       offset: number;
       total_pages: number;
+    };
+    hr_pending_approvals?: {
+      leave_applications: LeaveApplication[];
+      pagination: {
+        total: number;
+        limit: number;
+        offset: number;
+        total_pages: number;
+      };
     };
   };
 }
@@ -41,6 +51,7 @@ interface SubordinateLeaveApplicationsState {
     total_pages: number;
   } | null;
   managerId: number | null;
+  isHrOfficer: boolean;
 
   // Actions
   getSubordinateLeaveApplications: (employeeId: number) => Promise<void>;
@@ -67,6 +78,7 @@ export const useSubordinateLeaveApplicationsStore =
     error: null,
     pagination: null,
     managerId: null,
+    isHrOfficer: false,
 
     getSubordinateLeaveApplications: async (employeeId: number) => {
       set({ loading: true, error: null, managerId: employeeId });
@@ -75,9 +87,27 @@ export const useSubordinateLeaveApplicationsStore =
         if (response.ok) {
           const fullResponse =
             response.data as SubordinateLeaveApplicationsResponse;
+
+          // Combine subordinate leave applications and HR pending approvals
+          const subordinateApps = fullResponse.data.leave_applications || [];
+          const hrApps =
+            fullResponse.data.hr_pending_approvals?.leave_applications || [];
+          const combinedApps = [...subordinateApps, ...hrApps];
+
+          // Combine pagination totals
+          const subordinatePagination = fullResponse.data.pagination;
+          const hrPagination =
+            fullResponse.data.hr_pending_approvals?.pagination;
+          const totalRecords =
+            subordinatePagination.total + (hrPagination?.total || 0);
+
           set({
-            leaveApplications: fullResponse.data.leave_applications,
-            pagination: fullResponse.data.pagination,
+            leaveApplications: combinedApps,
+            pagination: {
+              ...subordinatePagination,
+              total: totalRecords,
+            },
+            isHrOfficer: fullResponse.data.is_hr_officer || false,
             loading: false,
           });
         } else {

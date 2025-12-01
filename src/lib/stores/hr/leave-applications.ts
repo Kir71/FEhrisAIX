@@ -12,6 +12,34 @@ export interface LeaveDay {
   day_type: 'full_day' | 'half_day_am' | 'half_day_pm';
 }
 
+export interface NextApprover {
+  tier_level: number;
+  approver_id: number;
+  approver_name: string;
+  approver_type: string;
+  approver_email: string;
+}
+
+export interface ApprovalHistoryItem {
+  action: string;
+  comments: string;
+  action_at: string;
+  tier_level: number;
+  approver_id: number;
+  approver_name: string;
+}
+
+export interface ApprovalDetails {
+  is_rejected: boolean;
+  total_tiers: number;
+  current_tier: number;
+  next_approvers: NextApprover[];
+  approval_history: ApprovalHistoryItem[] | null;
+  approval_progress: string;
+  is_fully_approved: boolean;
+  leave_application_id: number;
+}
+
 export interface LeaveApplication {
   id: number;
   created_at: string;
@@ -44,6 +72,8 @@ export interface LeaveApplication {
   backup_person_name: string | null;
   backup_person_no: string | null;
   approved_by_name: string | null;
+  approver_name: string;
+  approval_details: ApprovalDetails;
   days: LeaveDay[];
 }
 

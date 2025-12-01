@@ -18,6 +18,7 @@ import {
   Check,
   X,
   Download,
+  Trash2,
 } from 'lucide-react';
 import {
   Table,
@@ -50,11 +51,25 @@ import {
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useSubordinateLeaveApplicationsStore } from '@/lib/stores/leave-approval/subordinate-leave-applications-store';
 import useAuthStore from '@/lib/stores/global/user';
+import type {
+  LeaveApplication,
+  LeaveApplicationDay,
+} from '@/services/api/leave-applications';
 
 const formatDate = (dateString: string) => {
   return new Date(dateString).toLocaleDateString('en-US', {
@@ -76,10 +91,13 @@ const formatDateLong = (dateString: string) => {
 export default function LeaveApprovalPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [selectedRequest, setSelectedRequest] = useState<any>(null);
+  const [selectedRequest, setSelectedRequest] =
+    useState<LeaveApplication | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isApproveDialogOpen, setIsApproveDialogOpen] = useState(false);
   const [isRejectDialogOpen, setIsRejectDialogOpen] = useState(false);
+  const [isWithdrawDialogOpen, setIsWithdrawDialogOpen] = useState(false);
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
   const [approvalComments, setApprovalComments] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -97,24 +115,25 @@ export default function LeaveApprovalPage() {
     getSubordinateLeaveApplications,
     approveLeaveApplication: approveLeave,
     rejectLeaveApplication: rejectLeave,
+    withdrawLeaveApplication,
   } = useSubordinateLeaveApplicationsStore();
 
   const handleBack = () => {
     router.back();
   };
 
-  const handleViewDetails = (request: any) => {
+  const handleViewDetails = (request: LeaveApplication) => {
     setSelectedRequest(request);
     setIsDialogOpen(true);
     router.push(`/user/leave-approval?id=${request.id}`, { scroll: false });
   };
 
-  const handleApproveClick = (request: any) => {
+  const handleApproveClick = (request: LeaveApplication) => {
     setSelectedRequest(request);
     setIsApproveDialogOpen(true);
   };
 
-  const handleRejectClick = (request: any) => {
+  const handleRejectClick = (request: LeaveApplication) => {
     setSelectedRequest(request);
     setRejectionReason('');
     setIsRejectDialogOpen(true);
@@ -193,6 +212,46 @@ export default function LeaveApprovalPage() {
     }
   };
 
+  const handleWithdrawLeave = async () => {
+    if (!selectedRequest) {
+      return;
+    }
+
+    setIsWithdrawing(true);
+    try {
+      const response = await withdrawLeaveApplication(selectedRequest.id);
+
+      if (response.ok) {
+        toast.success('Success', {
+          description: 'Leave application withdrawn successfully',
+        });
+        // Refresh the leave applications
+        if (userDetails?.employee_id) {
+          await getSubordinateLeaveApplications(
+            Number(userDetails.employee_id)
+          );
+        }
+        setIsWithdrawDialogOpen(false);
+        setIsDialogOpen(false);
+      } else {
+        toast.error('Error', {
+          description:
+            response.data?.message || 'Failed to withdraw leave application',
+        });
+      }
+    } catch {
+      toast.error('Error', {
+        description: 'An unexpected error occurred',
+      });
+    } finally {
+      setIsWithdrawing(false);
+    }
+  };
+
+  const handleOpenWithdrawDialog = () => {
+    setIsWithdrawDialogOpen(true);
+  };
+
   useEffect(() => {
     if (userDetails?.employee_id) {
       getSubordinateLeaveApplications(Number(userDetails.employee_id));
@@ -217,10 +276,15 @@ export default function LeaveApprovalPage() {
   const filteredRequests = useMemo(() => {
     return leaveApplications.filter((request) => {
       if (statusFilter !== 'all') {
-        const requestStatus = request.status_name.toLowerCase();
-        const filterValue = statusFilter.toLowerCase();
+        const statusCode = request.status_code?.toLowerCase();
+        const filterLower = statusFilter.toLowerCase();
 
-        if (!requestStatus.includes(filterValue)) {
+        // Treat PENDING_HR as 'pending' for filtering purposes
+        if (filterLower === 'pending') {
+          if (statusCode !== 'pending' && statusCode !== 'pending_hr') {
+            return false;
+          }
+        } else if (!request.status_name.toLowerCase().includes(filterLower)) {
           return false;
         }
       }
@@ -260,10 +324,16 @@ export default function LeaveApprovalPage() {
     setCurrentPage(1);
   };
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (status: string, statusCode?: string) => {
     const statusLower = status.toLowerCase();
+    const codeLower = statusCode?.toLowerCase() || '';
 
-    if (statusLower === 'approved') {
+    // Handle Fully Approved (All Tiers) or any approved status
+    if (
+      statusLower === 'approved' ||
+      statusLower.includes('fully approved') ||
+      codeLower === 'approved'
+    ) {
       return (
         <Badge className="bg-green-100 text-green-800 hover:bg-green-100 flex items-center gap-1 w-fit">
           <CheckCircle2 className="h-3 w-3" />
@@ -272,7 +342,14 @@ export default function LeaveApprovalPage() {
       );
     }
 
-    if (statusLower === 'pending' || statusLower === 'pending approval') {
+    // Show all pending statuses as "Pending Approval" with same styling
+    if (
+      statusLower === 'pending' ||
+      statusLower === 'pending approval' ||
+      codeLower === 'pending' ||
+      codeLower === 'pending_hr' ||
+      statusLower.includes('pending')
+    ) {
       return (
         <Badge className="bg-gray-100 text-gray-700 hover:bg-gray-100 flex items-center gap-1 w-fit">
           <Clock className="h-3 w-3" />
@@ -435,7 +512,10 @@ export default function LeaveApprovalPage() {
                         {request.employee_name}
                       </TableCell>
                       <TableCell>
-                        {getStatusBadge(request.status_name)}
+                        {getStatusBadge(
+                          request.status_name,
+                          request.status_code
+                        )}
                       </TableCell>
                       <TableCell>{request.leave_type_name}</TableCell>
                       <TableCell>{formatDate(request.start_date)}</TableCell>
@@ -453,9 +533,9 @@ export default function LeaveApprovalPage() {
                             <Eye className="h-4 w-4 mr-1" />
                             View
                           </Button>
-                          {(request.status_name.toLowerCase() === 'pending' ||
-                            request.status_name.toLowerCase() ===
-                              'pending approval') && (
+                          {(request.status_code?.toLowerCase() === 'pending' ||
+                            request.status_code?.toLowerCase() ===
+                              'pending_hr') && (
                             <>
                               <Button
                                 variant="ghost"
@@ -580,7 +660,11 @@ export default function LeaveApprovalPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               Leave Request Details
-              {selectedRequest && getStatusBadge(selectedRequest.status_name)}
+              {selectedRequest &&
+                getStatusBadge(
+                  selectedRequest.status_name,
+                  selectedRequest.status_code
+                )}
             </DialogTitle>
             <DialogDescription>
               Complete information about this leave request
@@ -625,7 +709,7 @@ export default function LeaveApprovalPage() {
                   </label>
                   <p className="text-base font-semibold mt-1">
                     {selectedRequest.total_days}{' '}
-                    {selectedRequest.total_days === 1 ? 'day' : 'days'}
+                    {Number(selectedRequest.total_days) === 1 ? 'day' : 'days'}
                   </p>
                 </div>
               </div>
@@ -688,6 +772,7 @@ export default function LeaveApprovalPage() {
                         variant="outline"
                         size="sm"
                         onClick={() =>
+                          selectedRequest.attachment_url &&
                           window.open(selectedRequest.attachment_url, '_blank')
                         }
                         className="bg-white hover:bg-blue-50 border-blue-200"
@@ -725,49 +810,114 @@ export default function LeaveApprovalPage() {
                 </div>
               )}
 
-              {/* Timeline */}
+              {/* Timeline & Approval Progress */}
               <div className="border-t pt-4">
-                <h3 className="text-sm font-semibold mb-3">Timeline</h3>
-                <div className="space-y-3">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-semibold">Approval Timeline</h3>
+                </div>
+
+                <div className="space-y-4">
+                  {/* Request Submitted */}
                   <div className="flex items-start gap-3">
                     <div className="bg-blue-100 p-2 rounded-full">
                       <FileText className="h-4 w-4 text-blue-600" />
                     </div>
-                    <div>
+                    <div className="flex-1">
                       <p className="text-sm font-medium">Request Submitted</p>
                       <p className="text-sm text-muted-foreground">
                         {formatDateLong(selectedRequest.applied_at)}
                       </p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        by {selectedRequest.employee_name}
+                      </p>
                     </div>
                   </div>
 
-                  {selectedRequest.status_name.toLowerCase() !== 'pending' && (
-                    <div className="flex items-start gap-3">
-                      <div
-                        className={`p-2 rounded-full ${
-                          selectedRequest.status_name.toLowerCase() ===
-                          'approved'
-                            ? 'bg-green-100'
-                            : 'bg-red-100'
-                        }`}
-                      >
-                        {selectedRequest.status_name.toLowerCase() ===
-                        'approved' ? (
-                          <CheckCircle2 className="h-4 w-4 text-green-600" />
-                        ) : (
-                          <XCircle className="h-4 w-4 text-red-600" />
+                  {/* Approval History */}
+                  {selectedRequest.approval_details?.approval_history &&
+                    selectedRequest.approval_details.approval_history.length >
+                      0 && (
+                      <>
+                        {selectedRequest.approval_details.approval_history.map(
+                          (history, index: number) => (
+                            <div key={index} className="flex items-start gap-3">
+                              <div
+                                className={`p-2 rounded-full ${
+                                  history.action === 'APPROVED'
+                                    ? 'bg-green-100'
+                                    : 'bg-red-100'
+                                }`}
+                              >
+                                {history.action === 'APPROVED' ? (
+                                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                                ) : (
+                                  <XCircle className="h-4 w-4 text-red-600" />
+                                )}
+                              </div>
+                              <div className="flex-1">
+                                <p className="text-sm font-medium">
+                                  {history.action === 'APPROVED'
+                                    ? 'Approved'
+                                    : 'Rejected'}{' '}
+                                  by {history.approver_name}
+                                </p>
+                                <p className="text-sm text-muted-foreground">
+                                  {formatDateLong(history.action_at)}
+                                </p>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  Tier {history.tier_level} Approver
+                                </p>
+                                {history.comments && (
+                                  <div className="mt-2 p-2 bg-gray-50 rounded text-xs border">
+                                    <p className="font-medium text-gray-700">
+                                      Comments:
+                                    </p>
+                                    <p className="text-gray-600">
+                                      {history.comments}
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )
                         )}
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">
-                          Request {selectedRequest.status_name}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {selectedRequest.approver_name || 'System'}
-                        </p>
-                      </div>
-                    </div>
-                  )}
+                      </>
+                    )}
+
+                  {/* Next Approvers */}
+                  {selectedRequest.approval_details?.next_approvers &&
+                    selectedRequest.approval_details.next_approvers.length >
+                      0 && (
+                      <>
+                        <div className="border-t pt-3 mt-2">
+                          <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase">
+                            Pending Approval
+                          </p>
+                        </div>
+                        {selectedRequest.approval_details.next_approvers.map(
+                          (approver, index: number) => (
+                            <div key={index} className="flex items-start gap-3">
+                              <div className="bg-amber-100 p-2 rounded-full">
+                                <Clock className="h-4 w-4 text-amber-600" />
+                              </div>
+                              <div className="flex-1">
+                                <p className="text-sm font-medium">
+                                  Awaiting approval from{' '}
+                                  {approver.approver_name}
+                                </p>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  Tier {approver.tier_level} •{' '}
+                                  {approver.approver_type}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {approver.approver_email}
+                                </p>
+                              </div>
+                            </div>
+                          )
+                        )}
+                      </>
+                    )}
                 </div>
               </div>
 
@@ -792,29 +942,36 @@ export default function LeaveApprovalPage() {
                     Leave Days Breakdown
                   </label>
                   <div className="space-y-2">
-                    {selectedRequest.days.map((day: any, index: number) => (
-                      <div
-                        key={`${day.id}-${index}`}
-                        className="flex items-center justify-between text-sm p-2 bg-gray-50 rounded"
-                      >
-                        <span>{formatDate(day.leave_date)}</span>
-                        <Badge variant="outline" className="text-xs">
-                          {day.day_type === 'full_day'
-                            ? 'Full Day'
-                            : day.day_type === 'half_day_am'
-                            ? 'Half Day A.M.'
-                            : 'Half Day P.M.'}
-                        </Badge>
-                      </div>
-                    ))}
+                    {selectedRequest.days.map(
+                      (day: LeaveApplicationDay, index: number) => (
+                        <div
+                          key={`${day.id}-${index}`}
+                          className="flex items-center justify-between text-sm p-2 bg-gray-50 rounded"
+                        >
+                          <span>{formatDate(day.leave_date)}</span>
+                          <Badge variant="outline" className="text-xs">
+                            {day.day_type === 'full_day'
+                              ? 'Full Day'
+                              : day.day_type === 'half_day_am'
+                              ? 'Half Day A.M.'
+                              : 'Half Day P.M.'}
+                          </Badge>
+                        </div>
+                      )
+                    )}
                   </div>
                 </div>
               )}
 
               {/* Action Buttons */}
-              {(selectedRequest.status_name.toLowerCase() === 'pending' ||
-                selectedRequest.status_name.toLowerCase() ===
-                  'pending approval') && (
+              {(selectedRequest.status_code?.toLowerCase() === 'pending' ||
+                selectedRequest.status_code?.toLowerCase() === 'pending_hr' ||
+                selectedRequest.status_name
+                  ?.toLowerCase()
+                  .includes('pending') ||
+                (selectedRequest.approval_details?.next_approvers &&
+                  selectedRequest.approval_details.next_approvers.length >
+                    0)) && (
                 <div className="flex items-center justify-end gap-2 border-t pt-4">
                   <Button
                     variant="outline"
@@ -987,6 +1144,66 @@ export default function LeaveApprovalPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Withdraw Confirmation Dialog */}
+      <AlertDialog
+        open={isWithdrawDialogOpen}
+        onOpenChange={setIsWithdrawDialogOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Withdraw Leave Application</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to withdraw this leave application? This
+              action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {selectedRequest && (
+            <div className="space-y-4 py-4">
+              <div className="bg-gray-50 p-4 rounded-lg space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">
+                    Leave Type:
+                  </span>
+                  <span className="text-sm font-medium">
+                    {selectedRequest.leave_type_name}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">
+                    Duration:
+                  </span>
+                  <span className="text-sm font-medium">
+                    {selectedRequest.total_days}{' '}
+                    {Number(selectedRequest.total_days) === 1 ? 'day' : 'days'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">Period:</span>
+                  <span className="text-sm font-medium">
+                    {formatDate(selectedRequest.start_date)} -{' '}
+                    {formatDate(selectedRequest.end_date)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isWithdrawing}>
+              Keep Leave
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleWithdrawLeave}
+              disabled={isWithdrawing}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {isWithdrawing ? 'Withdrawing...' : 'Withdraw Leave'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
