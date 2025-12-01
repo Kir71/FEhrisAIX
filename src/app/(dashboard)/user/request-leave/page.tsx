@@ -241,23 +241,34 @@ export default function LeaveRequestPage() {
       day_types: dayTypes,
       leave_reason: reason,
       leave_address: leaveAddress,
-      ...(backupPersonId && { backup_person_id: backupPersonId }),
+      // ...(backupPersonId && { backup_person_id: backupPersonId }),
       ...(documentUrl && { attachment_url: documentUrl }),
     };
 
     const response = await applyLeave(payload);
 
     if (response.ok) {
-      toast.success('Success', {
-        description: 'Leave application submitted successfully',
-      });
+      const responseData = response.data?.data?.leave_application;
+
+      // Check if leave was converted to Emergency Leave
+      if (responseData?.converted_to_el) {
+        toast.success('Success', {
+          description: response.data?.message,
+          duration: 6000,
+        });
+      } else {
+        toast.success('Success', {
+          description: response.data?.message,
+        });
+      }
+
       setSelectedLeaveType('');
       setSelectedLeaveTypeId(0);
       setStartDate('');
       setEndDate('');
       setReason('');
       setLeaveAddress('');
-      setBackupPersonId(0);
+      // setBackupPersonId(0);
       setBackupPersonName('');
       setFile(null);
       setLeaveDuration('full_day');
@@ -570,18 +581,17 @@ export default function LeaveRequestPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="leaveAddress">Leave Address *</Label>
+                <Label htmlFor="leaveAddress">Leave Address</Label>
                 <Input
                   id="leaveAddress"
                   type="text"
                   placeholder="Where will you be during your leave?"
                   value={leaveAddress}
                   onChange={(e) => setLeaveAddress(e.target.value)}
-                  required
                 />
               </div>
 
-              <div className="space-y-2">
+              {/* <div className="space-y-2">
                 <Label>Backup Person</Label>
                 <Popover
                   open={openBackupPerson}
@@ -634,7 +644,7 @@ export default function LeaveRequestPage() {
                     </Command>
                   </PopoverContent>
                 </Popover>
-              </div>
+              </div> */}
 
               <div className="space-y-2">
                 <Label htmlFor="approver">Approver</Label>
@@ -741,7 +751,6 @@ export default function LeaveRequestPage() {
                     !startDate ||
                     !endDate ||
                     !reason ||
-                    !leaveAddress ||
                     loading ||
                     isUploading ||
                     (selectedLeaveTypeId === 2 && !file)

@@ -35,10 +35,10 @@ export default function AuthContent() {
   };
 
   useEffect(() => {
-    storage.removeItem('sso_token');
-
     const handleAuth = async () => {
       try {
+        clearUserData();
+
         const token: string | null = searchParams.get('token');
 
         if (!token) {
@@ -46,8 +46,6 @@ export default function AuthContent() {
             process.env.NEXT_PUBLIC_SIGNOUT_URL || '/login';
           return;
         }
-
-        clearUserData();
 
         storage.setItem('sso_token', token);
         storage.setItem('loggedIn', '1');

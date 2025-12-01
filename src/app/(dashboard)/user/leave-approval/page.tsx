@@ -124,13 +124,28 @@ export default function LeaveApprovalPage() {
     if (!selectedRequest) return;
 
     try {
-      const response = await approveLeave(
-        selectedRequest.id,
-        approvalComments || 'Approved. Enjoy your leave.'
-      );
+      const response = await approveLeave(selectedRequest.id, approvalComments);
 
       if (response.ok) {
-        toast.success('Leave application approved successfully');
+        const approvalResult = response.data?.data?.approval_result;
+        const message = response.data?.message;
+
+        // Check if it's a tier approval (forwarded to next tier)
+        if (
+          approvalResult?.action === 'TIER_APPROVED' &&
+          !approvalResult?.is_final
+        ) {
+          toast.success('Success', {
+            description: message,
+            duration: 5000,
+          });
+        } else {
+          // Final approval or single-tier approval
+          toast.success('Success', {
+            description: message || 'Leave application approved successfully',
+          });
+        }
+
         setIsApproveDialogOpen(false);
         setSelectedRequest(null);
         setApprovalComments('');
