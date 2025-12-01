@@ -50,7 +50,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useNotificationStore } from '@/lib/stores/employee/notifications-store';
 
 const domain = process.env.NEXT_PUBLIC_APP_URL;
-const prodURLAuth = domain + '/auth/';
+const prodURLAuth = domain + 'auth/';
 
 const menuItems = [
   {
