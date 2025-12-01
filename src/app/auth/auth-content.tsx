@@ -35,6 +35,8 @@ export default function AuthContent() {
   };
 
   useEffect(() => {
+    storage.removeItem('sso_token');
+
     const handleAuth = async () => {
       try {
         const token: string | null = searchParams.get('token');
