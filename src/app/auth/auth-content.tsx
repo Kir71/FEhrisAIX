@@ -24,33 +24,50 @@ export default function AuthContent() {
   useEffect(() => {
     const handleAuth = async () => {
       try {
+        console.log('STEP 1: Starting authentication flow');
+
+        console.log('STEP 2: Removing old token from storage');
         storage.removeItem('sso_token');
+
+        console.log('STEP 3: Clearing user data');
         clearUserData();
 
+        console.log('STEP 4: Getting token from URL');
         const token: string | null = searchParams.get('token');
 
         if (!token) {
+          console.log('ERROR: No token found in URL');
           window.location.href =
             process.env.NEXT_PUBLIC_SIGNOUT_URL || '/login';
           return;
         }
 
+        console.log(
+          'STEP 5: Storing new token in storage',
+          token.substring(0, 20) + '...'
+        );
         storage.setItem('sso_token', token);
         storage.setItem('loggedIn', '1');
 
+        console.log('STEP 6: Getting JWT profile from token');
         getJWTProfile(token);
 
         const currentUserProfile = useAuthStore.getState().userProfile;
+        console.log('STEP 7: User profile retrieved:', currentUserProfile);
 
         if (currentUserProfile && currentUserProfile[0]?.username) {
           const usernameLowerCases =
             currentUserProfile[0].username.toLowerCase();
 
+          console.log('STEP 8: Fetching user details for:', usernameLowerCases);
           await getFnUserDetails(usernameLowerCases);
+          console.log('STEP 9: User details fetched successfully');
 
           setIsLoading(false);
           setAuthComplete(true);
+          console.log('STEP 10: Auth complete flag set to TRUE');
         } else {
+          console.log('ERROR: Unable to extract user information from token');
           setError('Unable to extract user information from token');
           setIsLoading(false);
         }
@@ -66,12 +83,30 @@ export default function AuthContent() {
   }, [searchParams, getJWTProfile, getFnUserDetails, clearUserData]);
 
   useEffect(() => {
+    console.log('ROUTING CHECK:', {
+      authComplete,
+      isLoadingRole,
+      employeeRole,
+      hasRoleId: employeeRole?.role_id,
+    });
+
     if (authComplete && !isLoadingRole && employeeRole) {
       if (employeeRole.role_id) {
+        console.log(
+          'STEP 11: Routing to /user with role_id:',
+          employeeRole.role_id
+        );
         router.push('/user');
       } else {
+        console.log('STEP 11: No role_id found, routing to /not-found');
         router.push('/not-found');
       }
+    } else {
+      console.log('Waiting for conditions:', {
+        waitingForAuth: !authComplete,
+        waitingForRole: isLoadingRole,
+        waitingForEmployeeRole: !employeeRole,
+      });
     }
   }, [authComplete, isLoadingRole, employeeRole, router]);
 
