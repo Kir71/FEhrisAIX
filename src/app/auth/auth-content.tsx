@@ -11,7 +11,7 @@ export default function AuthContent() {
   const searchParams = useSearchParams();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [hasRouted, setHasRouted] = useState(false);
+  const [authComplete, setAuthComplete] = useState(false);
 
   const getJWTProfile = useAuthStore((state) => state.getJwtUserProfile);
   const getFnUserDetails = useAuthStore((state) => state.getFnUserDetails);
@@ -21,22 +21,10 @@ export default function AuthContent() {
 
   const { employeeRole, isLoading: isLoadingRole } = useEmployeeRole();
 
-  const routeBasedOnRole = () => {
-    if (hasRouted) return;
-
-    // Check if employee has a valid role_id
-    if (employeeRole && employeeRole.role_id) {
-      setHasRouted(true);
-      router.push('/user');
-    } else {
-      setHasRouted(true);
-      router.push('/not-found');
-    }
-  };
-
   useEffect(() => {
     const handleAuth = async () => {
       try {
+        storage.removeItem('sso_token');
         clearUserData();
 
         const token: string | null = searchParams.get('token');
@@ -61,6 +49,7 @@ export default function AuthContent() {
           await getFnUserDetails(usernameLowerCases);
 
           setIsLoading(false);
+          setAuthComplete(true);
         } else {
           setError('Unable to extract user information from token');
           setIsLoading(false);
@@ -77,10 +66,14 @@ export default function AuthContent() {
   }, [searchParams, getJWTProfile, getFnUserDetails, clearUserData]);
 
   useEffect(() => {
-    if (!isLoading && !isLoadingRole && userDetails && !hasRouted) {
-      routeBasedOnRole();
+    if (authComplete && !isLoadingRole && employeeRole) {
+      if (employeeRole.role_id) {
+        router.push('/user');
+      } else {
+        router.push('/not-found');
+      }
     }
-  }, [userDetails, isLoading, isLoadingRole, employeeRole, hasRouted]);
+  }, [authComplete, isLoadingRole, employeeRole, router]);
 
   if (error) {
     return (
