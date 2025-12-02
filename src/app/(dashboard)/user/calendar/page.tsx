@@ -24,8 +24,18 @@ import { useCalendarMaintenanceStore } from '@/lib/stores/hr/calendar-maintenanc
 import { useStaffStatusStore } from '@/lib/stores/hr/staff-status';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import useAuthStore from '@/lib/stores/global/user';
+import { useCelebrationsStore } from '@/lib/stores/hr/celebrations';
+import { useBranchStore } from '@/lib/stores/hr/branch';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { useRoleStore } from '@/lib/stores/hr/roles';
 
-type EventType = 'leave' | 'holiday';
+type EventType = 'leave' | 'holiday' | 'birthday' | 'anniversary';
 
 interface CalendarEvent {
   id: number;
@@ -50,6 +60,16 @@ interface CalendarEvent {
     backup_person_name: string | null;
     backup_person_no: string | null;
   };
+  celebrationData?: {
+    employee_no: string;
+    name: string;
+    img_url: string | null;
+    job_title: string;
+    department: string;
+    age?: number;
+    years?: number;
+    date: string;
+  };
 }
 
 export default function CalendarPage() {
@@ -59,6 +79,10 @@ export default function CalendarPage() {
     null
   );
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
+  const [filterBranch, setFilterBranch] = useState<boolean>(false);
+
+  const { employeeRole } = useRoleStore();
 
   const { holidays, selectedHoliday, getAllHolidays, getHolidayById, loading } =
     useCalendarMaintenanceStore();
@@ -69,20 +93,38 @@ export default function CalendarPage() {
   } = useStaffStatusStore();
   const { completeProfile, getEmployeeCompleteProfile } = useEmployeeStore();
   const { userDetails } = useAuthStore();
+  const { celebrations, getCelebrationsByBranch } = useCelebrationsStore();
+  const { branches, getAllBranches } = useBranchStore();
 
   useEffect(() => {
     getAllHolidays();
+    getAllBranches();
 
     if (userDetails?.employee_id) {
       getEmployeeCompleteProfile(Number(userDetails.employee_id));
     }
-  }, [getAllHolidays, getEmployeeCompleteProfile, userDetails?.employee_id]);
+  }, [
+    getAllHolidays,
+    getAllBranches,
+    getEmployeeCompleteProfile,
+    userDetails?.employee_id,
+  ]);
 
   useEffect(() => {
-    if (completeProfile?.employmentInfo?.branch_id) {
-      getStaffStatus(completeProfile.employmentInfo.branch_id);
+    if (
+      completeProfile?.employmentInfo?.branch_id &&
+      selectedBranchId === null
+    ) {
+      setSelectedBranchId(completeProfile.employmentInfo.branch_id);
     }
-  }, [completeProfile?.employmentInfo?.branch_id]);
+  }, [completeProfile?.employmentInfo?.branch_id, selectedBranchId]);
+
+  useEffect(() => {
+    if (selectedBranchId) {
+      getStaffStatus(selectedBranchId);
+      getCelebrationsByBranch(selectedBranchId);
+    }
+  }, [selectedBranchId, getStaffStatus, getCelebrationsByBranch]);
 
   const holidayEvents: any[] = holidays.map((holiday) => ({
     id: holiday.id,
@@ -136,7 +178,70 @@ export default function CalendarPage() {
     });
   }
 
-  const events: CalendarEvent[] = [...holidayEvents, ...leaveEvents];
+  // Birthday events
+  const birthdayEvents: CalendarEvent[] = [];
+  if (celebrations?.birthdays?.celebrations) {
+    celebrations.birthdays.celebrations.forEach((birthday) => {
+      const nextBirthday = new Date(birthday.next_birthday_date);
+      const year = nextBirthday.getFullYear();
+      const month = String(nextBirthday.getMonth() + 1).padStart(2, '0');
+      const day = String(nextBirthday.getDate()).padStart(2, '0');
+      const dateString = `${year}-${month}-${day}`;
+
+      birthdayEvents.push({
+        id: birthday.id,
+        title: `${birthday.first_name} ${birthday.last_name}`,
+        date: dateString,
+        time: 'Birthday',
+        type: 'birthday' as EventType,
+        celebrationData: {
+          employee_no: birthday.employee_no,
+          name: `${birthday.first_name} ${birthday.last_name}`,
+          img_url: birthday.img_url,
+          job_title: birthday.job_title,
+          department: birthday.department_name,
+          age: birthday.current_age,
+          date: birthday.next_birthday_date,
+        },
+      });
+    });
+  }
+
+  // Anniversary events
+  const anniversaryEvents: CalendarEvent[] = [];
+  if (celebrations?.anniversaries?.celebrations) {
+    celebrations.anniversaries.celebrations.forEach((anniversary) => {
+      const nextAnniversary = new Date(anniversary.next_anniversary_date);
+      const year = nextAnniversary.getFullYear();
+      const month = String(nextAnniversary.getMonth() + 1).padStart(2, '0');
+      const day = String(nextAnniversary.getDate()).padStart(2, '0');
+      const dateString = `${year}-${month}-${day}`;
+
+      anniversaryEvents.push({
+        id: anniversary.id,
+        title: `${anniversary.first_name} ${anniversary.last_name}`,
+        date: dateString,
+        time: 'Anniversary',
+        type: 'anniversary' as EventType,
+        celebrationData: {
+          employee_no: anniversary.employee_no,
+          name: `${anniversary.first_name} ${anniversary.last_name}`,
+          img_url: anniversary.img_url,
+          job_title: anniversary.job_title,
+          department: anniversary.department_name,
+          years: anniversary.years_of_service,
+          date: anniversary.next_anniversary_date,
+        },
+      });
+    });
+  }
+
+  const events: CalendarEvent[] = [
+    ...holidayEvents,
+    ...leaveEvents,
+    ...birthdayEvents,
+    ...anniversaryEvents,
+  ];
 
   const monthNames = [
     'January',
@@ -227,12 +332,23 @@ export default function CalendarPage() {
     router.push('/user');
   };
 
+  useEffect(() => {
+    if (
+      employeeRole?.role_code === 'HR' ||
+      employeeRole?.role_code === 'ADMIN'
+    ) {
+      setFilterBranch(true);
+    } else {
+      setFilterBranch(false);
+    }
+  }, [employeeRole]);
+
   const days = getDaysInMonth(currentDate);
   const today = new Date();
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-muted/20">
-      <div className="border-b bg-gradient-to-r from-background via-background to-muted/30 backdrop-blur supports-[backdrop-filter]:bg-background/60 shadow-sm">
+    <div className="min-h-screen bg-background">
+      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
@@ -260,6 +376,33 @@ export default function CalendarPage() {
               <p className="text-sm text-muted-foreground">
                 View holidays and team leave schedules
               </p>
+              {filterBranch ? (
+                <div className="pt-2">
+                  <label className="text-sm font-medium mb-1.5 block">
+                    Filter by Branch
+                  </label>
+                  <Select
+                    value={selectedBranchId?.toString()}
+                    onValueChange={(value) =>
+                      setSelectedBranchId(Number(value))
+                    }
+                  >
+                    <SelectTrigger className="w-[250px]">
+                      <SelectValue placeholder="Select branch" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {branches.map((branch) => (
+                        <SelectItem
+                          key={branch.id}
+                          value={branch.id.toString()}
+                        >
+                          {branch.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : null}
             </div>
 
             <div className="flex items-center gap-2 rounded-xl border bg-background/80 backdrop-blur-sm p-1.5 shadow-md">
@@ -345,6 +488,10 @@ export default function CalendarPage() {
                           className={`w-full rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-all hover:scale-[1.02] hover:shadow-md ${
                             event.type === 'leave'
                               ? 'bg-gradient-to-r from-emerald-50 to-emerald-100 border border-emerald-200 text-emerald-900 hover:from-emerald-100 hover:to-emerald-200 hover:shadow-emerald-200/50'
+                              : event.type === 'birthday'
+                              ? 'bg-gradient-to-r from-pink-50 to-pink-100 border border-pink-200 text-pink-900 hover:from-pink-100 hover:to-pink-200 hover:shadow-pink-200/50'
+                              : event.type === 'anniversary'
+                              ? 'bg-gradient-to-r from-amber-50 to-amber-100 border border-amber-200 text-amber-900 hover:from-amber-100 hover:to-amber-200 hover:shadow-amber-200/50'
                               : 'bg-gradient-to-r from-purple-50 to-purple-100 border border-purple-200 text-purple-900 hover:from-purple-100 hover:to-purple-200 hover:shadow-purple-200/50'
                           }`}
                         >
@@ -371,6 +518,9 @@ export default function CalendarPage() {
             <DialogTitle className="text-2xl font-bold bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
               {selectedEvent?.type === 'leave'
                 ? selectedEvent.leaveData?.employee_name
+                : selectedEvent?.type === 'birthday' ||
+                  selectedEvent?.type === 'anniversary'
+                ? selectedEvent.celebrationData?.name
                 : selectedHoliday?.holiday_name || selectedEvent?.title}
             </DialogTitle>
             <DialogDescription className="text-base">
@@ -405,7 +555,92 @@ export default function CalendarPage() {
           </DialogHeader>
 
           <div className="space-y-4 py-4">
-            {selectedEvent?.type === 'leave' && selectedEvent.leaveData ? (
+            {(selectedEvent?.type === 'birthday' ||
+              selectedEvent?.type === 'anniversary') &&
+            selectedEvent.celebrationData ? (
+              <>
+                <div className="flex items-center gap-4 pb-4 border-b">
+                  <Avatar className="h-14 w-14 ring-2 ring-primary/20 ring-offset-2">
+                    <AvatarImage
+                      src={
+                        selectedEvent.celebrationData.img_url ||
+                        '/placeholder.svg'
+                      }
+                      alt={selectedEvent.celebrationData.name}
+                    />
+                    <AvatarFallback className="bg-muted text-muted-foreground">
+                      <User className="h-7 w-7" />
+                    </AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <p className="font-bold text-lg">
+                      {selectedEvent.celebrationData.name}
+                    </p>
+                    <p className="text-sm text-muted-foreground font-medium">
+                      {selectedEvent.type === 'birthday'
+                        ? 'Birthday'
+                        : 'Work Anniversary'}
+                    </p>
+                  </div>
+                </div>
+                <div className="rounded-xl border bg-gradient-to-br from-muted/30 to-muted/50 p-5 shadow-sm">
+                  <div className="space-y-3">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground font-medium">
+                        Job Title:
+                      </span>
+                      <span className="font-semibold">
+                        {selectedEvent.celebrationData.job_title}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground font-medium">
+                        Department:
+                      </span>
+                      <span className="font-semibold">
+                        {selectedEvent.celebrationData.department}
+                      </span>
+                    </div>
+                    {selectedEvent.type === 'birthday' &&
+                      selectedEvent.celebrationData.age && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground font-medium">
+                            Age:
+                          </span>
+                          <span className="font-semibold">
+                            {selectedEvent.celebrationData.age} years
+                          </span>
+                        </div>
+                      )}
+                    {selectedEvent.type === 'anniversary' &&
+                      selectedEvent.celebrationData.years && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground font-medium">
+                            Years of Service:
+                          </span>
+                          <span className="font-semibold">
+                            {selectedEvent.celebrationData.years} years
+                          </span>
+                        </div>
+                      )}
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground font-medium">
+                        Date:
+                      </span>
+                      <span className="font-semibold">
+                        {new Date(
+                          selectedEvent.celebrationData.date
+                        ).toLocaleDateString('en-US', {
+                          month: 'long',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : selectedEvent?.type === 'leave' && selectedEvent.leaveData ? (
               <>
                 <div className="flex items-center gap-4 pb-4 border-b">
                   <Avatar className="h-14 w-14 ring-2 ring-emerald-500/20 ring-offset-2">
@@ -415,16 +650,13 @@ export default function CalendarPage() {
                       }
                       alt={selectedEvent.leaveData.employee_name}
                     />
-                    <AvatarFallback className="bg-gradient-to-br from-emerald-500 to-emerald-600 text-white">
+                    <AvatarFallback className="bg-muted text-muted-foreground">
                       <User className="h-7 w-7" />
                     </AvatarFallback>
                   </Avatar>
                   <div>
                     <p className="font-bold text-lg">
                       {selectedEvent.leaveData.employee_name}
-                    </p>
-                    <p className="text-sm text-muted-foreground font-medium">
-                      {selectedEvent.leaveData.employee_no}
                     </p>
                   </div>
                 </div>

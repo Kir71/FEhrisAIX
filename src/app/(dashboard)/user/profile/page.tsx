@@ -25,7 +25,7 @@ import {
   Download,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import useAuthStore from '@/lib/stores/global/user';
@@ -99,9 +99,11 @@ function formatDate(dateString: string | null | undefined): string {
 export default function ProfilePage() {
   const router = useRouter();
   const pathName = usePathname();
+  const searchParams = useSearchParams();
   const [urlPath, setUrlPath] = useState('');
   const [urlPrefix, setUrlPrefix] = useState('');
   const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState('overview');
 
   const { completeProfile, loading, error, getEmployeeCompleteProfile } =
     useEmployeeStore();
@@ -131,6 +133,18 @@ export default function ProfilePage() {
       getEmployeeDocuments(employeeId);
     }
   }, [userDetails, getEmployeeCompleteProfile, getEmployeeDocuments]);
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam) {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
+
+  const handleTabChange = (value: string) => {
+    setActiveTab(value);
+    router.push(`/${urlPrefix}/profile?tab=${value}`);
+  };
 
   const handleDownloadDocument = async (documentId: number) => {
     if (!userDetails?.employee_id) {
@@ -214,7 +228,9 @@ export default function ProfilePage() {
   } = completeProfile;
   const fullName = `${basicInfo.first_name} ${basicInfo.last_name}`;
   const employmentDocuments = employeeDocuments.filter(
-    (doc) => doc.document_category === 'EMPLOYMENT'
+    (doc) =>
+      doc.document_category === 'EMPLOYMENT' ||
+      doc.document_category === 'STATUTORY'
   );
 
   return (
@@ -320,7 +336,11 @@ export default function ProfilePage() {
 
           {/* Right Content - Tabbed Information */}
           <div>
-            <Tabs defaultValue="overview" className="space-y-6">
+            <Tabs
+              value={activeTab}
+              onValueChange={handleTabChange}
+              className="space-y-6"
+            >
               <TabsList className="grid w-full grid-cols-3 lg:grid-cols-6 h-auto p-1">
                 <TabsTrigger value="overview" className="text-xs sm:text-sm">
                   Overview
