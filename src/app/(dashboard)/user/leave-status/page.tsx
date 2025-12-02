@@ -208,30 +208,59 @@ export default function LeaveStatusPage() {
     const statusLower = status.toLowerCase();
     const codeLower = statusCode?.toLowerCase() || '';
 
-    // Handle Fully Approved (All Tiers) or any approved status
+    // Handle Fully Approved (All Tiers)
+    if (codeLower === 'fully_approved') {
+      return (
+        <Badge className="bg-green-100 text-green-800 hover:bg-green-100 flex items-center gap-1 w-fit">
+          <CheckCircle2 className="h-3 w-3" />
+          Fully Approved
+        </Badge>
+      );
+    }
+
+    // Handle other approved statuses
     if (
       statusLower === 'approved' ||
       statusLower.includes('fully approved') ||
       codeLower === 'approved'
     ) {
       return (
-        <Badge className="bg-green-100 text-green-800 hover:bg-green-100 flex items-center gap-1 w-fit">
+        <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 flex items-center gap-1 w-fit">
           <CheckCircle2 className="h-3 w-3" />
           Approved
         </Badge>
       );
     }
 
-    // Show all pending statuses as "Pending Approval" with same styling
+    // Handle PENDING_HR specifically
+    if (codeLower === 'pending_hr') {
+      return (
+        <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100 flex items-center gap-1 w-fit">
+          <Clock className="h-3 w-3" />
+          Pending HR Approval
+        </Badge>
+      );
+    }
+
+    // Handle PENDING_SUPERVISOR specifically
+    if (codeLower === 'pending_supervisor') {
+      return (
+        <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100 flex items-center gap-1 w-fit">
+          <Clock className="h-3 w-3" />
+          Pending Supervisor Approval
+        </Badge>
+      );
+    }
+
+    // Show other pending statuses as "Pending Approval"
     if (
       statusLower === 'pending' ||
       statusLower === 'pending approval' ||
       codeLower === 'pending' ||
-      codeLower === 'pending_hr' ||
       statusLower.includes('pending')
     ) {
       return (
-        <Badge className="bg-gray-100 text-gray-700 hover:bg-gray-100 flex items-center gap-1 w-fit">
+        <Badge className="bg-slate-100 text-slate-800 hover:bg-slate-100 flex items-center gap-1 w-fit">
           <Clock className="h-3 w-3" />
           Pending Approval
         </Badge>
@@ -247,7 +276,15 @@ export default function LeaveStatusPage() {
       );
     }
 
-    // Default badge for any other status
+    if (statusLower === 'withdrawn') {
+      return (
+        <Badge className="bg-gray-100 text-gray-700 hover:bg-gray-100 flex items-center gap-1 w-fit">
+          <XCircle className="h-3 w-3" />
+          Withdrawn
+        </Badge>
+      );
+    }
+
     return <Badge className="bg-gray-100 text-gray-700">{status}</Badge>;
   };
 
@@ -859,10 +896,16 @@ export default function LeaveStatusPage() {
                     <div className="flex-1">
                       <p className="text-sm font-medium">Request Submitted</p>
                       <p className="text-sm text-muted-foreground">
+                        <span className="font-medium text-foreground">
+                          Date:
+                        </span>{' '}
                         {formatDateLong(selectedRequest.applied_at)}
                       </p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        by {selectedRequest.employee_name}
+                      <p className="text-sm text-muted-foreground mt-1">
+                        <span className="font-medium text-foreground">
+                          Submitted by:
+                        </span>{' '}
+                        {selectedRequest.employee_name}
                       </p>
                     </div>
                   </div>
@@ -873,82 +916,156 @@ export default function LeaveStatusPage() {
                       0 && (
                       <>
                         {selectedRequest.approval_details.approval_history.map(
-                          (history, index: number) => (
-                            <div key={index} className="flex items-start gap-3">
+                          (history, index: number) => {
+                            const tierLevel = history.tier_level;
+                            const isApproved = history.action === 'APPROVED';
+                            const levelLabel =
+                              tierLevel === 1
+                                ? 'First-Level'
+                                : tierLevel === 2
+                                ? 'Second-Level'
+                                : tierLevel === 3
+                                ? 'Third-Level'
+                                : `${tierLevel}th-Level`;
+                            const ordinal =
+                              tierLevel === 1
+                                ? '1st'
+                                : tierLevel === 2
+                                ? '2nd'
+                                : tierLevel === 3
+                                ? '3rd'
+                                : `${tierLevel}th`;
+
+                            return (
                               <div
-                                className={`p-2 rounded-full ${
-                                  history.action === 'APPROVED'
-                                    ? 'bg-green-100'
-                                    : 'bg-red-100'
-                                }`}
+                                key={index}
+                                className="flex items-start gap-3"
                               >
-                                {history.action === 'APPROVED' ? (
-                                  <CheckCircle2 className="h-4 w-4 text-green-600" />
-                                ) : (
-                                  <XCircle className="h-4 w-4 text-red-600" />
-                                )}
+                                <div
+                                  className={`p-2 rounded-full ${
+                                    isApproved ? 'bg-green-100' : 'bg-red-100'
+                                  }`}
+                                >
+                                  {isApproved ? (
+                                    <CheckCircle2 className="h-4 w-4 text-green-600" />
+                                  ) : (
+                                    <XCircle className="h-4 w-4 text-red-600" />
+                                  )}
+                                </div>
+                                <div className="flex-1">
+                                  <p className="text-sm font-medium">
+                                    {levelLabel} Approval ({ordinal} Approver)
+                                  </p>
+                                  <p className="text-sm text-muted-foreground">
+                                    <span className="font-medium text-foreground">
+                                      Status:
+                                    </span>{' '}
+                                    <span
+                                      className={
+                                        isApproved
+                                          ? 'text-green-600 font-medium'
+                                          : 'text-red-600 font-medium'
+                                      }
+                                    >
+                                      {isApproved ? 'Approved' : 'Rejected'}
+                                    </span>
+                                  </p>
+                                  <p className="text-sm text-muted-foreground">
+                                    <span className="font-medium text-foreground">
+                                      {isApproved
+                                        ? 'Approved by:'
+                                        : 'Rejected by:'}
+                                    </span>{' '}
+                                    {history.approver_name}
+                                  </p>
+                                  <p className="text-sm text-muted-foreground">
+                                    <span className="font-medium text-foreground">
+                                      Date:
+                                    </span>{' '}
+                                    {formatDateLong(history.action_at)}
+                                  </p>
+                                  {history.comments && (
+                                    <div className="mt-2 p-2 bg-gray-50 rounded text-xs border">
+                                      <p className="font-medium text-gray-700">
+                                        Comments:
+                                      </p>
+                                      <p className="text-gray-600">
+                                        {history.comments}
+                                      </p>
+                                    </div>
+                                  )}
+                                </div>
                               </div>
-                              <div className="flex-1">
-                                <p className="text-sm font-medium">
-                                  {history.action === 'APPROVED'
-                                    ? 'Approved'
-                                    : 'Rejected'}{' '}
-                                  by {history.approver_name}
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                  {formatDateLong(history.action_at)}
-                                </p>
-                                <p className="text-xs text-muted-foreground mt-1">
-                                  Tier {history.tier_level} Approver
-                                </p>
-                                {history.comments && (
-                                  <div className="mt-2 p-2 bg-gray-50 rounded text-xs border">
-                                    <p className="font-medium text-gray-700">
-                                      Comments:
-                                    </p>
-                                    <p className="text-gray-600">
-                                      {history.comments}
-                                    </p>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          )
+                            );
+                          }
                         )}
                       </>
                     )}
 
-                  {/* Next Approvers */}
+                  {/* Next Approvers - Only show for pending statuses */}
                   {selectedRequest.approval_details?.next_approvers &&
                     selectedRequest.approval_details.next_approvers.length >
-                      0 && (
+                      0 &&
+                    !selectedRequest.approval_details.is_rejected &&
+                    !selectedRequest.approval_details.is_fully_approved &&
+                    selectedRequest.status_code !== 'WITHDRAWN' && (
                       <>
-                        <div className="border-t pt-3 mt-2">
-                          <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase">
-                            Pending Approval
-                          </p>
-                        </div>
                         {selectedRequest.approval_details.next_approvers.map(
-                          (approver, index: number) => (
-                            <div key={index} className="flex items-start gap-3">
-                              <div className="bg-amber-100 p-2 rounded-full">
-                                <Clock className="h-4 w-4 text-amber-600" />
+                          (approver, index: number) => {
+                            const tierLevel = approver.tier_level;
+                            const levelLabel =
+                              tierLevel === 1
+                                ? 'First-Level'
+                                : tierLevel === 2
+                                ? 'Second-Level'
+                                : tierLevel === 3
+                                ? 'Third-Level'
+                                : `${tierLevel}th-Level`;
+                            const ordinal =
+                              tierLevel === 1
+                                ? '1st'
+                                : tierLevel === 2
+                                ? '2nd'
+                                : tierLevel === 3
+                                ? '3rd'
+                                : `${tierLevel}th`;
+
+                            return (
+                              <div
+                                key={index}
+                                className="flex items-start gap-3"
+                              >
+                                <div className="bg-amber-100 p-2 rounded-full">
+                                  <Clock className="h-4 w-4 text-amber-600" />
+                                </div>
+                                <div className="flex-1">
+                                  <p className="text-sm font-medium">
+                                    {levelLabel} Approval ({ordinal} Approver)
+                                  </p>
+                                  <p className="text-sm text-muted-foreground">
+                                    <span className="font-medium text-foreground">
+                                      Status:
+                                    </span>{' '}
+                                    <span className="text-amber-600 font-medium">
+                                      Pending
+                                    </span>
+                                  </p>
+                                  <p className="text-sm text-muted-foreground">
+                                    <span className="font-medium text-foreground">
+                                      Awaiting approval from:
+                                    </span>{' '}
+                                    {approver.approver_name}
+                                  </p>
+                                  <p className="text-sm text-muted-foreground">
+                                    <span className="font-medium text-foreground">
+                                      Email:
+                                    </span>{' '}
+                                    {approver.approver_email}
+                                  </p>
+                                </div>
                               </div>
-                              <div className="flex-1">
-                                <p className="text-sm font-medium">
-                                  Awaiting approval from{' '}
-                                  {approver.approver_name}
-                                </p>
-                                <p className="text-xs text-muted-foreground mt-1">
-                                  Tier {approver.tier_level} •{' '}
-                                  {approver.approver_type}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                  {approver.approver_email}
-                                </p>
-                              </div>
-                            </div>
-                          )
+                            );
+                          }
                         )}
                       </>
                     )}

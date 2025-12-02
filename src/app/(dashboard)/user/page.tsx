@@ -86,31 +86,71 @@ export default function HRISHomepage() {
 
   const teamMembersOnLeave = completeProfile?.teamMembersOnLeave?.data || [];
 
-  const getStatusIcon = (status: string) => {
+  const getStatusIcon = (status: string, statusCode?: string) => {
     const lowerStatus = status.toLowerCase();
-    if (lowerStatus.includes('approved')) {
+    const codeLower = statusCode?.toLowerCase() || '';
+
+    if (codeLower === 'fully_approved') {
       return <CheckCircle2 className="h-4 w-4 text-green-600" />;
     }
-    if (lowerStatus.includes('pending')) {
-      return <Clock className="h-4 w-4 text-yellow-600" />;
+    if (lowerStatus.includes('approved') || codeLower === 'approved') {
+      return <CheckCircle2 className="h-4 w-4 text-emerald-600" />;
+    }
+    if (codeLower === 'pending_hr') {
+      return <Clock className="h-4 w-4 text-amber-600" />;
+    }
+    if (codeLower === 'pending_supervisor') {
+      return <Clock className="h-4 w-4 text-blue-600" />;
+    }
+    if (lowerStatus.includes('pending') || codeLower === 'pending') {
+      return <Clock className="h-4 w-4 text-slate-600" />;
     }
     if (lowerStatus.includes('rejected')) {
       return <XCircle className="h-4 w-4 text-red-600" />;
     }
+    if (lowerStatus.includes('withdrawn') || codeLower === 'withdrawn') {
+      return <XCircle className="h-4 w-4 text-gray-600" />;
+    }
     return null;
   };
 
-  const getStatusColor = (status: string) => {
+  const getStatusColor = (status: string, statusCode?: string) => {
     const lowerStatus = status.toLowerCase();
-    if (lowerStatus.includes('approved')) {
+    const codeLower = statusCode?.toLowerCase() || '';
+
+    // Handle Fully Approved (All Tiers)
+    if (codeLower === 'fully_approved') {
       return 'bg-green-100 text-green-800';
     }
-    if (lowerStatus.includes('pending')) {
-      return 'bg-gray-100 text-gray-700';
+
+    // Handle other approved statuses
+    if (lowerStatus.includes('approved') || codeLower === 'approved') {
+      return 'bg-emerald-100 text-emerald-800';
     }
+
+    // Handle PENDING_HR specifically
+    if (codeLower === 'pending_hr') {
+      return 'bg-amber-100 text-amber-800';
+    }
+
+    // Handle PENDING_SUPERVISOR specifically
+    if (codeLower === 'pending_supervisor') {
+      return 'bg-blue-100 text-blue-800';
+    }
+
+    // Show other pending statuses
+    if (lowerStatus.includes('pending') || codeLower === 'pending') {
+      return 'bg-slate-100 text-slate-800';
+    }
+
     if (lowerStatus.includes('rejected')) {
       return 'bg-red-100 text-red-800';
     }
+
+    if (lowerStatus.includes('withdrawn') || codeLower === 'withdrawn') {
+      return 'bg-gray-100 text-gray-700';
+    }
+
     return 'bg-gray-100 text-gray-800';
   };
 
@@ -245,7 +285,10 @@ export default function HRISHomepage() {
                 </span>
               </button>
 
-              <button className="group flex flex-col items-center gap-2 rounded-xl border-2 border-chart-2/30 bg-gradient-to-br from-chart-2/10 to-chart-2/5 p-6 transition-all duration-300 hover:-translate-y-1 hover:scale-105 hover:border-chart-2/50 hover:shadow-xl shadow-md">
+              <button
+                className="group flex flex-col items-center gap-2 rounded-xl border-2 border-chart-2/30 bg-gradient-to-br from-chart-2/10 to-chart-2/5 p-6 transition-all duration-300 hover:-translate-y-1 hover:scale-105 hover:border-chart-2/50 hover:shadow-xl shadow-md"
+                onClick={() => router.push('/user/profile?tab=documents')}
+              >
                 <div className="rounded-full bg-chart-2/20 p-3 transition-all duration-300 group-hover:bg-chart-2/30 group-hover:scale-110">
                   <Image
                     src="/icon/paycheck.png"
@@ -466,7 +509,10 @@ export default function HRISHomepage() {
                     >
                       <div className="flex items-start gap-3">
                         <div className="mt-1">
-                          {getStatusIcon(request.status_name)}
+                          {getStatusIcon(
+                            request.status_name,
+                            request.status_code
+                          )}
                         </div>
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
@@ -475,7 +521,10 @@ export default function HRISHomepage() {
                             </p>
                             <Badge
                               variant="secondary"
-                              className={getStatusColor(request.status_name)}
+                              className={getStatusColor(
+                                request.status_name,
+                                request.status_code
+                              )}
                             >
                               {request.status_name}
                             </Badge>
