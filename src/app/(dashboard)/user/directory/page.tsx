@@ -254,6 +254,9 @@ export default function DirectoryPage() {
                             <CardTitle className="text-base">
                               {employee.name}
                             </CardTitle>
+                            <p className="text-[13px] font-medium">
+                              {employee.employeeId}
+                            </p>
                             <p className="text-sm text-muted-foreground">
                               {employee.position}
                             </p>
@@ -324,7 +327,10 @@ export default function DirectoryPage() {
                                   </AvatarFallback>
                                 </Avatar>
                                 <span className="font-medium">
-                                  {employee.name}
+                                  {employee.name} <br />
+                                  <p className="text-[12px] font-medium">
+                                    {employee.employeeId}
+                                  </p>
                                 </span>
                               </div>
                             </TableCell>
@@ -452,6 +458,9 @@ export default function DirectoryPage() {
                     {selectedEmployeeData.first_name}{' '}
                     {selectedEmployeeData.last_name}
                   </h3>
+                  <p className="text-[13px] font-medium">
+                    {selectedEmployeeData.employee_no}
+                  </p>
                   <p className="text-muted-foreground">
                     {selectedEmployeeData.job_title || 'N/A'}
                   </p>

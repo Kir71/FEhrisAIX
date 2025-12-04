@@ -68,7 +68,7 @@ export const uploadEmployeeDocument = async (
   formData: FormData
 ): Promise<ApiResponse<any>> => {
   const authToken = storage.getItem('sso_token');
-  const baseURL = process.env.NEXT_PUBLIC_APP_URL || '';
+  const baseURL = (process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/+$/, ''); // Remove trailing slashes
 
   try {
     const response = await fetch(
