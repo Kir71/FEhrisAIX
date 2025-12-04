@@ -662,36 +662,6 @@ export default function HRISHomepage() {
                 )}
               </CardContent>
             </Card>
-
-            {/* Promotional Banner */}
-            <Card className="overflow-hidden border-pink-accent/30 bg-gradient-to-r from-pink-accent/80 to-pink-accent/60">
-              <CardContent className="relative p-6">
-                <div className="relative z-10 max-w-2xl">
-                  <h3 className="mb-2 text-xl font-bold text-pink-accent-foreground">
-                    Did You Know? 🎉
-                  </h3>
-                  <p className="mb-4 text-pink-accent-foreground/90 leading-relaxed">
-                    Boosting productivity can be as simple as showing
-                    appreciation. Surprise your team with exclusive coupons and
-                    perks as small gesture that goes a long way in making your
-                    staff feel valued, motivated, and happy at work.
-                  </p>
-                  <Button
-                    variant="secondary"
-                    className="bg-foreground text-background hover:bg-foreground/90"
-                  >
-                    Learn More
-                  </Button>
-                </div>
-                <div className="absolute right-4 top-1/2 -translate-y-1/2 opacity-20">
-                  <div className="flex gap-2">
-                    <div className="h-24 w-24 rotate-12 rounded-lg bg-success/40" />
-                    <div className="h-24 w-24 -rotate-6 rounded-lg bg-warning/40" />
-                    <div className="h-24 w-24 rotate-6 rounded-lg bg-info/40" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
           </div>
 
           {/* Right Column - 1 col */}
