@@ -131,7 +131,8 @@ export default function LeaveRequestPage() {
       return;
     }
 
-    let documentUrl = uploadedDocumentUrl;
+    //let documentUrl = uploadedDocumentUrl;
+    let documentId = null
 
     if (file && !uploadedDocumentUrl) {
       setIsUploading(true);
@@ -176,7 +177,7 @@ export default function LeaveRequestPage() {
           return;
         }
 
-        const documentId = uploadResponse.data?.data?.document?.id;
+        documentId = uploadResponse.data?.data?.document?.id;
 
         if (!documentId) {
           toast.error('Error', {
@@ -186,31 +187,31 @@ export default function LeaveRequestPage() {
           return;
         }
 
-        const downloadResponse = await getDocumentDownloadUrl(
-          Number(userDetails.employee_id),
-          documentId
-        );
+        // const downloadResponse = await getDocumentDownloadUrl(
+        //   Number(userDetails.employee_id),
+        //   documentId
+        // );
 
-        if (!downloadResponse.ok) {
-          toast.error('Error', {
-            description:
-              downloadResponse.data?.message || 'Failed to get document URL',
-          });
-          setIsUploading(false);
-          return;
-        }
+        // if (!downloadResponse.ok) {
+        //   toast.error('Error', {
+        //     description:
+        //       downloadResponse.data?.message || 'Failed to get document URL',
+        //   });
+        //   setIsUploading(false);
+        //   return;
+        // }
 
-        documentUrl = downloadResponse.data?.data?.downloadUrl;
+        // documentUrl = downloadResponse.data?.data?.downloadUrl;
 
-        if (!documentUrl) {
-          toast.error('Error', {
-            description: 'Download URL not found',
-          });
-          setIsUploading(false);
-          return;
-        }
+        // if (!documentUrl) {
+        //   toast.error('Error', {
+        //     description: 'Download URL not found',
+        //   });
+        //   setIsUploading(false);
+        //   return;
+        // }
 
-        setUploadedDocumentUrl(documentUrl);
+        // setUploadedDocumentUrl(documentUrl);
         toast.success('Success', {
           description: 'Document uploaded successfully',
         });
@@ -226,7 +227,7 @@ export default function LeaveRequestPage() {
       }
     }
 
-    if (selectedLeaveTypeId === 2 && !documentUrl) {
+    if (selectedLeaveTypeId === 2 && !documentId) {
       toast.error('Error', {
         description: 'Medical certificate is required for sick leave.',
       });
@@ -241,8 +242,9 @@ export default function LeaveRequestPage() {
       day_types: dayTypes,
       leave_reason: reason,
       leave_address: leaveAddress,
+      document_id: documentId,
       // ...(backupPersonId && { backup_person_id: backupPersonId }),
-      ...(documentUrl && { attachment_url: documentUrl }),
+      //...(documentUrl && { attachment_url: documentUrl }),
     };
 
     const response = await applyLeave(payload);
