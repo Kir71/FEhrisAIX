@@ -227,7 +227,7 @@ export default function LeaveRequestPage() {
       }
     }
 
-    if (selectedLeaveTypeId === 2 && !documentId) {
+    if (selectedLeaveTypeId === 7 && !documentId) {
       toast.error('Error', {
         description: 'Medical certificate is required for sick leave.',
       });
@@ -662,11 +662,11 @@ export default function LeaveRequestPage() {
               <div className="space-y-2">
                 <Label htmlFor="attachment">
                   Attachment{' '}
-                  {selectedLeaveTypeId === 2 && (
+                  {selectedLeaveTypeId === 7 && (
                     <span className="text-red-500">*</span>
                   )}
                 </Label>
-                {selectedLeaveTypeId === 2 && (
+                {selectedLeaveTypeId === 7 && (
                   <p className="text-sm text-muted-foreground">
                     Medical certificate is required for sick leave
                   </p>
@@ -755,7 +755,7 @@ export default function LeaveRequestPage() {
                     !reason ||
                     loading ||
                     isUploading ||
-                    (selectedLeaveTypeId === 2 && !file)
+                    (selectedLeaveTypeId === 7 && !file)
                   }
                 >
                   {loading ? 'Submitting...' : 'Submit Request'}
