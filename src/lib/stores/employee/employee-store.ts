@@ -258,6 +258,7 @@ export interface TeamMemberOnLeave {
   end_date: string;
   total_days: number;
   status_name: string;
+  img_url: string;
 }
 
 export interface Announcement {

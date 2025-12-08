@@ -1858,7 +1858,16 @@ export default function EmployeeDetailPage() {
               <div className="lg:col-span-1">
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-                    <CardTitle>Leave Entitlement</CardTitle>
+                    <div>
+                      <CardTitle>Leave Entitlement</CardTitle>
+                      {completeProfile.leaveEntitlements &&
+                        completeProfile.leaveEntitlements.length > 0 &&
+                        completeProfile.leaveEntitlements[0].year && (
+                          <p className="text-sm font-semibold mt-1">
+                            Year: {completeProfile.leaveEntitlements[0].year}
+                          </p>
+                        )}
+                    </div>
                     <Button
                       variant="ghost"
                       size="icon"

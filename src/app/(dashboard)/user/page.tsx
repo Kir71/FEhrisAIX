@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Calendar,
   TrendingUp,
@@ -35,6 +36,7 @@ import { useCalendarMaintenanceStore } from '@/lib/stores/hr/calendar-maintenanc
 import { useAnnouncementStore } from '@/lib/stores/hr/announcements';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { AvatarImage } from '@radix-ui/react-avatar';
 
 export default function HRISHomepage() {
   const router = useRouter();
@@ -55,6 +57,7 @@ export default function HRISHomepage() {
     useState(false);
   const [showAnnouncementDetailDialog, setShowAnnouncementDetailDialog] =
     useState(false);
+  const [showCelebrationsDialog, setShowCelebrationsDialog] = useState(false);
 
   useEffect(() => {
     if (userDetails?.employee_id) {
@@ -628,6 +631,10 @@ export default function HRISHomepage() {
                     >
                       <div className="flex items-center gap-3">
                         <Avatar className="h-10 w-10">
+                          <AvatarImage
+                            src={member.img_url || '/placeholder.svg'}
+                            alt={member.first_name}
+                          />
                           <AvatarFallback className="bg-primary text-primary-foreground">
                             {`${member.employee_no}`.toUpperCase()}
                           </AvatarFallback>
@@ -755,6 +762,10 @@ export default function HRISHomepage() {
                         >
                           <div className="flex items-center gap-3">
                             <Avatar className="h-10 w-10">
+                              <AvatarImage
+                                src={birthday.img_url || '/placeholder.svg'}
+                                alt={birthday.first_name}
+                              />
                               <AvatarFallback className="bg-chart-1 text-white">
                                 {`${birthday.employee_no}`.toUpperCase()}
                               </AvatarFallback>
@@ -792,6 +803,10 @@ export default function HRISHomepage() {
                         >
                           <div className="flex items-center gap-3">
                             <Avatar className="h-10 w-10">
+                              <AvatarImage
+                                src={anniversary.img_url || '/placeholder.svg'}
+                                alt={anniversary.first_name}
+                              />
                               <AvatarFallback className="bg-chart-3 text-white">
                                 {`${anniversary.employee_no}`.toUpperCase()}
                               </AvatarFallback>
@@ -816,6 +831,16 @@ export default function HRISHomepage() {
                         No upcoming anniversaries
                       </p>
                     )}
+                  </div>
+                  <div className="pt-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => setShowCelebrationsDialog(true)}
+                    >
+                      View More
+                    </Button>
                   </div>
                 </div>
               </CardContent>
@@ -947,6 +972,143 @@ export default function HRISHomepage() {
               </div>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog for celebrations */}
+      <Dialog
+        open={showCelebrationsDialog}
+        onOpenChange={setShowCelebrationsDialog}
+      >
+        <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <PartyPopper className="h-5 w-5" />
+              Team Celebrations
+            </DialogTitle>
+            <DialogDescription>
+              Celebrate with your team members
+            </DialogDescription>
+          </DialogHeader>
+          <Tabs defaultValue="birthdays" className="mt-4">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger
+                value="birthdays"
+                className="flex items-center gap-2"
+              >
+                <Cake className="h-4 w-4" />
+                Upcoming Birthdays
+              </TabsTrigger>
+              <TabsTrigger
+                value="anniversaries"
+                className="flex items-center gap-2"
+              >
+                <Award className="h-4 w-4" />
+                Work Anniversaries
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="birthdays" className="mt-4 space-y-3">
+              {birthdays.length > 0 ? (
+                birthdays.map((birthday) => (
+                  <div
+                    key={birthday.id}
+                    className="flex items-center justify-between rounded-lg border bg-muted/30 p-4 hover:bg-muted/50 transition-colors"
+                  >
+                    <div className="flex items-center gap-4">
+                      <Avatar className="h-12 w-12">
+                        <AvatarImage
+                          src={birthday.img_url || '/placeholder.svg'}
+                          alt={birthday.first_name}
+                        />
+                        <AvatarFallback className="bg-chart-1 text-white text-base">
+                          {`${birthday.employee_no}`.toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <p className="font-semibold">{`${birthday.first_name} ${birthday.last_name}`}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {birthday.job_title || 'Employee'}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {birthday.department_name || 'N/A'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <Badge
+                        variant="secondary"
+                        className="mb-1 bg-pink-100 text-pink-800"
+                      >
+                        <Cake className="h-3 w-3 mr-1" />
+                        Birthday
+                      </Badge>
+                      <p className="text-sm font-medium">
+                        {formatDate(birthday.next_birthday_date)}
+                      </p>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <Cake className="mb-4 h-16 w-16 text-muted-foreground/50" />
+                  <p className="text-sm text-muted-foreground">
+                    No upcoming birthdays
+                  </p>
+                </div>
+              )}
+            </TabsContent>
+            <TabsContent value="anniversaries" className="mt-4 space-y-3">
+              {anniversaries.length > 0 ? (
+                anniversaries.map((anniversary) => (
+                  <div
+                    key={anniversary.id}
+                    className="flex items-center justify-between rounded-lg border bg-muted/30 p-4 hover:bg-muted/50 transition-colors"
+                  >
+                    <div className="flex items-center gap-4">
+                      <Avatar className="h-12 w-12">
+                        <AvatarImage
+                          src={anniversary.img_url || '/placeholder.svg'}
+                          alt={anniversary.first_name}
+                        />
+                        <AvatarFallback className="bg-chart-3 text-white text-base">
+                          {`${anniversary.employee_no}`.toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <p className="font-semibold">{`${anniversary.first_name} ${anniversary.last_name}`}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {anniversary.job_title || 'Employee'}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {anniversary.department_name || 'N/A'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <Badge
+                        variant="secondary"
+                        className="mb-1 bg-amber-100 text-amber-800"
+                      >
+                        <Award className="h-3 w-3 mr-1" />
+                        {anniversary.years_of_service}{' '}
+                        {anniversary.years_of_service === 1 ? 'Year' : 'Years'}
+                      </Badge>
+                      <p className="text-sm font-medium">
+                        {formatDate(anniversary.next_anniversary_date)}
+                      </p>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <Award className="mb-4 h-16 w-16 text-muted-foreground/50" />
+                  <p className="text-sm text-muted-foreground">
+                    No upcoming work anniversaries
+                  </p>
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
         </DialogContent>
       </Dialog>
     </div>

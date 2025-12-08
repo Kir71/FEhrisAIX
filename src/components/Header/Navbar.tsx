@@ -371,61 +371,6 @@ const Navbar = () => {
                     </div>
                   ) : (
                     <div className="divide-y">
-                      {pendingLeaveApplications
-                        .slice(0, 2)
-                        .map((application) => (
-                          <div
-                            key={`leave-${application.id}`}
-                            className="p-4 hover:bg-accent cursor-pointer transition-colors"
-                            onClick={() => {
-                              setNotificationOpen(false);
-                              router.push(
-                                `/user/leave-approval?id=${application.id}`
-                              );
-                            }}
-                          >
-                            <div className="flex items-start gap-3">
-                              <Avatar className="h-10 w-10">
-                                <AvatarFallback>
-                                  {application.employee_name
-                                    .split(' ')
-                                    .map((n: string) => n[0])
-                                    .join('')
-                                    .slice(0, 2)
-                                    .toUpperCase()}
-                                </AvatarFallback>
-                              </Avatar>
-                              <div className="flex-1 space-y-1">
-                                <p className="text-sm font-medium leading-none">
-                                  {application.employee_name}
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                  Requested {application.leave_type_name}
-                                </p>
-                                <div className="flex items-center gap-4 text-xs text-muted-foreground mt-2">
-                                  <div className="flex items-center gap-1">
-                                    <Calendar className="h-3 w-3" />
-                                    <span>
-                                      {format(
-                                        new Date(application.start_date),
-                                        'MMM dd'
-                                      )}{' '}
-                                      -{' '}
-                                      {format(
-                                        new Date(application.end_date),
-                                        'MMM dd'
-                                      )}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-1">
-                                    <Clock className="h-3 w-3" />
-                                    <span>{application.total_days} days</span>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
                       {notifications.slice(0, 3).map((notification) => (
                         <div
                           key={`notif-${notification.id}`}
@@ -440,9 +385,12 @@ const Navbar = () => {
                               notification.notification_type !==
                                 'leave_request_rejected'
                             ) {
-                              router.push(
-                                `/user/leave-approval?id=${notification.related_entity_id}`
-                              );
+                              const route = notification.message.includes(
+                                'Your'
+                              )
+                                ? `/user/leave-status?id=${notification.related_entity_id}`
+                                : `/user/leave-approval?id=${notification.related_entity_id}`;
+                              router.push(route);
                             }
                           }}
                         >
@@ -683,9 +631,11 @@ const Navbar = () => {
                                       'leave_request_rejected'
                                     ) {
                                       setNotificationDialogOpen(false);
-                                      router.push(
-                                        `/user/leave-approval?id=${notification.related_entity_id}`
-                                      );
+                                      const route =
+                                        notification.message.includes('Your')
+                                          ? `/user/leave-status?id=${notification.related_entity_id}`
+                                          : `/user/leave-approval?id=${notification.related_entity_id}`;
+                                      router.push(route);
                                     }
                                   }}
                                 >
@@ -849,9 +799,11 @@ const Navbar = () => {
                                       'leave_request_rejected'
                                     ) {
                                       setNotificationDialogOpen(false);
-                                      router.push(
-                                        `/user/leave-approval?id=${notification.related_entity_id}`
-                                      );
+                                      const route =
+                                        notification.message.includes('Your')
+                                          ? `/user/leave-status?id=${notification.related_entity_id}`
+                                          : `/user/leave-approval?id=${notification.related_entity_id}`;
+                                      router.push(route);
                                     }
                                   }}
                                 >
