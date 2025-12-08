@@ -568,8 +568,8 @@ export default function CalendarPage() {
                       }
                       alt={selectedEvent.celebrationData.name}
                     />
-                    <AvatarFallback className="bg-muted text-muted-foreground">
-                      <User className="h-7 w-7" />
+                    <AvatarFallback className="bg-primary text-primary-foreground">
+                      {`${selectedEvent.celebrationData.employee_no}`.toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
                   <div>
@@ -625,7 +625,7 @@ export default function CalendarPage() {
                       )}
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground font-medium">
-                        Date:
+                        Birthday Date:
                       </span>
                       <span className="font-semibold">
                         {new Date(

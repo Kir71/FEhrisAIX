@@ -27,6 +27,7 @@ export default function EditLeaveBalancePage() {
     selectedEntitlement,
     getLeaveEntitlementById,
     updateLeaveEntitlement,
+    resetSelectedEntitlement,
     loading: entitlementsLoading,
   } = useLeaveEntitlementStore();
 
@@ -34,8 +35,14 @@ export default function EditLeaveBalancePage() {
     {}
   );
   const [submitting, setSubmitting] = useState(false);
-  const [dataFetched, setDataFetched] = useState(false);
 
+  // Reset selected entitlement when component mounts or employee ID changes
+  useEffect(() => {
+    resetSelectedEntitlement();
+    setLeaveBalances({});
+  }, [employeeId, resetSelectedEntitlement]);
+
+  // Fetch leave types and entitlement
   useEffect(() => {
     getAllLeaveTypes();
 
@@ -43,8 +50,9 @@ export default function EditLeaveBalancePage() {
     getLeaveEntitlementById(employeeId, currentYear);
   }, [getAllLeaveTypes, getLeaveEntitlementById, employeeId]);
 
+  // Populate form when data is available
   useEffect(() => {
-    if (selectedEntitlement && leaveTypes.length > 0 && !dataFetched) {
+    if (selectedEntitlement && leaveTypes.length > 0) {
       const balances: Record<number, string> = {};
 
       leaveTypes.forEach((leaveType) => {
@@ -55,9 +63,8 @@ export default function EditLeaveBalancePage() {
       });
 
       setLeaveBalances(balances);
-      setDataFetched(true);
     }
-  }, [selectedEntitlement, leaveTypes, dataFetched]);
+  }, [selectedEntitlement, leaveTypes]);
 
   const handleInputChange = (leaveTypeId: number, value: string) => {
     setLeaveBalances((prev) => ({
@@ -145,6 +152,11 @@ export default function EditLeaveBalancePage() {
               <Calendar className="h-5 w-5" />
               Leave Entitlement
             </CardTitle>
+            {selectedEntitlement?.year && (
+              <p className="text-sm font-semibold mt-1">
+                Year: {selectedEntitlement.year}
+              </p>
+            )}
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">

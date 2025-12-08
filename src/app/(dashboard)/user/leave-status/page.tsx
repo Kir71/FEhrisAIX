@@ -117,6 +117,8 @@ export default function LeaveStatusPage() {
   const handleViewDetails = (request: LeaveApplication) => {
     setSelectedRequest(request);
     setIsDialogOpen(true);
+    // Update URL with id parameter
+    router.push(`/user/leave-status?id=${request.id}`, { scroll: false });
   };
 
   const handleTabChange = (value: string) => {
@@ -151,7 +153,20 @@ export default function LeaveStatusPage() {
         setActiveTab(mappedTab);
       }
     }
-  }, [searchParams]);
+
+    // Handle ID parameter from URL
+    const idParam = searchParams.get('id');
+    if (idParam && leaveApplications.length > 0) {
+      const requestId = parseInt(idParam);
+      const foundRequest = leaveApplications.find(
+        (app) => app.id === requestId
+      );
+      if (foundRequest) {
+        setSelectedRequest(foundRequest);
+        setIsDialogOpen(true);
+      }
+    }
+  }, [searchParams, leaveApplications]);
 
   const filteredRequests = useMemo(() => {
     return leaveApplications.filter((request) => {
@@ -606,6 +621,13 @@ export default function LeaveStatusPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Leave Entitlement</CardTitle>
+                {completeProfile?.leaveEntitlements &&
+                  completeProfile.leaveEntitlements.length > 0 &&
+                  completeProfile.leaveEntitlements[0]?.year && (
+                    <p className="text-sm font-semibold mt-1">
+                      Year: {completeProfile.leaveEntitlements[0].year}
+                    </p>
+                  )}
               </CardHeader>
               <CardContent>
                 {completeProfile?.leaveEntitlements &&
@@ -656,6 +678,13 @@ export default function LeaveStatusPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Leave Balance</CardTitle>
+                {completeProfile?.leaveBalances &&
+                  completeProfile.leaveBalances.length > 0 &&
+                  completeProfile.leaveBalances[0]?.year && (
+                    <p className="text-sm font-semibold mt-1">
+                      Year: {completeProfile.leaveBalances[0].year}
+                    </p>
+                  )}
               </CardHeader>
               <CardContent>
                 {completeProfile?.leaveBalances &&
@@ -722,7 +751,19 @@ export default function LeaveStatusPage() {
       </div>
 
       {/* Dialog */}
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      <Dialog
+        open={isDialogOpen}
+        onOpenChange={(open) => {
+          setIsDialogOpen(open);
+          if (!open) {
+            // Clear the URL parameter when dialog is closed
+            const idParam = searchParams.get('id');
+            if (idParam) {
+              router.replace('/user/leave-status');
+            }
+          }
+        }}
+      >
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
