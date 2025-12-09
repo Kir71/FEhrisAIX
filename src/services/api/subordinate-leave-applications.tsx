@@ -20,6 +20,9 @@ api.addResponseTransform((response) => {
 export interface ReviewLeavePayload {
   action: 'APPROVED' | 'REJECTED';
   comments: string;
+  leave_type_id?: number;
+  hr_edit?: boolean;
+  hr_edit_remarks?: string;
 }
 
 export interface CancelLeavePayload {
@@ -37,13 +40,22 @@ export const getSubordinateLeaveApplications = async (employeeId: number) => {
 
 export const approveLeaveApplication = async (
   leaveId: number,
-  comments: string
+  comments: string,
+  hrEditData?: {
+    leave_type_id: number;
+    hr_edit_remarks: string;
+  }
 ) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
   const payload: ReviewLeavePayload = {
     action: 'APPROVED',
     comments,
+    ...(hrEditData && {
+      leave_type_id: hrEditData.leave_type_id,
+      hr_edit: true,
+      hr_edit_remarks: hrEditData.hr_edit_remarks,
+    }),
   };
   const response = await api.put(
     `/hr/leave-applications/${leaveId}/review`,

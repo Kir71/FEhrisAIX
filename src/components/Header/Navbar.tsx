@@ -488,22 +488,22 @@ const Navbar = () => {
           </DialogHeader>
 
           <Tabs defaultValue="all" className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-1">
               <TabsTrigger value="all">
-                All ({totalNotificationCount})
+                System ({notifications.length})
               </TabsTrigger>
-              <TabsTrigger value="approvals">
+              {/* <TabsTrigger value="approvals">
                 Leave Approvals ({pendingLeaveApplications.length})
               </TabsTrigger>
               <TabsTrigger value="system">
                 System ({notifications.length})
-              </TabsTrigger>
+              </TabsTrigger> */}
             </TabsList>
 
             <TabsContent value="all">
               <ScrollArea className="h-[500px] pr-4">
                 <div className="space-y-4">
-                  {pendingLeaveApplications.map((application) => (
+                  {/* {pendingLeaveApplications.map((application) => (
                     <div
                       key={`leave-${application.id}`}
                       className="p-4 border rounded-lg hover:bg-accent cursor-pointer transition-colors"
@@ -558,7 +558,7 @@ const Navbar = () => {
                         </div>
                       </div>
                     </div>
-                  ))}
+                  ))} */}
                   {notifications.map((notification) => (
                     <div
                       key={`notif-${notification.id}`}
@@ -658,7 +658,7 @@ const Navbar = () => {
               </ScrollArea>
             </TabsContent>
 
-            <TabsContent value="approvals">
+            {/* <TabsContent value="approvals">
               <ScrollArea className="h-[500px] pr-4">
                 <div className="space-y-4">
                   {pendingLeaveApplications.map((application) => (
@@ -722,9 +722,9 @@ const Navbar = () => {
                   )}
                 </div>
               </ScrollArea>
-            </TabsContent>
+            </TabsContent> */}
 
-            <TabsContent value="system">
+            {/* <TabsContent value="system">
               <ScrollArea className="h-[500px] pr-4">
                 <div className="space-y-4">
                   {notifications.map((notification) => (
@@ -824,7 +824,7 @@ const Navbar = () => {
                   )}
                 </div>
               </ScrollArea>
-            </TabsContent>
+            </TabsContent> */}
           </Tabs>
         </DialogContent>
       </Dialog>

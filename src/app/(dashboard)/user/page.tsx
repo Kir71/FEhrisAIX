@@ -166,6 +166,14 @@ export default function HRISHomepage() {
     });
   };
 
+  const formatDateWithoutYear = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+    });
+  };
+
   const getRelativeTime = (dateString: string) => {
     const date = new Date(dateString);
     const now = new Date();
@@ -654,7 +662,8 @@ export default function HRISHomepage() {
                           On Leave
                         </Badge>
                         <p className="text-xs text-muted-foreground">
-                          Until {formatDate(member.end_date)}
+                          {formatDate(member.start_date)} -{' '}
+                          {formatDate(member.end_date)}
                         </p>
                       </div>
                     </div>
@@ -778,7 +787,7 @@ export default function HRISHomepage() {
                             </div>
                           </div>
                           <span className="text-sm font-medium">
-                            {formatDate(birthday.next_birthday_date)}
+                            {formatDateWithoutYear(birthday.next_birthday_date)}
                           </span>
                         </div>
                       ))
@@ -1043,7 +1052,7 @@ export default function HRISHomepage() {
                         Birthday
                       </Badge>
                       <p className="text-sm font-medium">
-                        {formatDate(birthday.next_birthday_date)}
+                        {formatDateWithoutYear(birthday.next_birthday_date)}
                       </p>
                     </div>
                   </div>
