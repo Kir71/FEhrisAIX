@@ -75,11 +75,17 @@ export default function EditLeaveBalancePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!selectedEntitlement?.year) {
+      toast.error('Error', {
+        description: 'Unable to determine the year for this entitlement.',
+      });
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      const currentYear = new Date().getFullYear();
-
       const entitlementsPayload: Record<string, number> = {};
 
       leaveTypes.forEach((leaveType) => {
@@ -89,9 +95,13 @@ export default function EditLeaveBalancePage() {
         }
       });
 
-      const response = await updateLeaveEntitlement(employeeId, currentYear, {
-        entitlements: entitlementsPayload,
-      });
+      const response = await updateLeaveEntitlement(
+        employeeId,
+        selectedEntitlement.year,
+        {
+          entitlements: entitlementsPayload,
+        }
+      );
 
       if (response.ok) {
         toast.success('Success', {
