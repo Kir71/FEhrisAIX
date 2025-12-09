@@ -21,6 +21,7 @@ interface SubordinateLeaveApplicationsResponse {
       total_pages: number;
     };
     hr_pending_approvals?: {
+      is_hr_officer?: boolean;
       leave_applications: LeaveApplication[];
       pagination: {
         total: number;
@@ -57,7 +58,11 @@ interface SubordinateLeaveApplicationsState {
   getSubordinateLeaveApplications: (employeeId: number) => Promise<void>;
   approveLeaveApplication: (
     leaveId: number,
-    comments: string
+    comments: string,
+    hrEditData?: {
+      leave_type_id: number;
+      hr_edit_remarks: string;
+    }
   ) => Promise<ApiResponse<any>>;
   rejectLeaveApplication: (
     leaveId: number,
@@ -101,13 +106,19 @@ export const useSubordinateLeaveApplicationsStore =
           const totalRecords =
             subordinatePagination.total + (hrPagination?.total || 0);
 
+          // Check is_hr_officer from either location
+          const isHrOfficer =
+            fullResponse.data.is_hr_officer ||
+            fullResponse.data.hr_pending_approvals?.is_hr_officer ||
+            false;
+
           set({
             leaveApplications: combinedApps,
             pagination: {
               ...subordinatePagination,
               total: totalRecords,
             },
-            isHrOfficer: fullResponse.data.is_hr_officer || false,
+            isHrOfficer: isHrOfficer,
             loading: false,
           });
         } else {
@@ -126,10 +137,21 @@ export const useSubordinateLeaveApplicationsStore =
       }
     },
 
-    approveLeaveApplication: async (leaveId: number, comments: string) => {
+    approveLeaveApplication: async (
+      leaveId: number,
+      comments: string,
+      hrEditData?: {
+        leave_type_id: number;
+        hr_edit_remarks: string;
+      }
+    ) => {
       set({ loading: true, error: null });
       try {
-        const response = await approveLeaveApplication(leaveId, comments);
+        const response = await approveLeaveApplication(
+          leaveId,
+          comments,
+          hrEditData
+        );
         if (response.ok) {
           const managerId = get().managerId;
           if (managerId) {

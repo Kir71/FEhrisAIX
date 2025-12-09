@@ -178,6 +178,14 @@ export default function CalendarPage() {
     });
   }
 
+  const formatDateWithoutYear = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+    });
+  };
+
   // Birthday events
   const birthdayEvents: CalendarEvent[] = [];
   if (celebrations?.birthdays?.celebrations) {
@@ -201,7 +209,7 @@ export default function CalendarPage() {
           job_title: birthday.job_title,
           department: birthday.department_name,
           age: birthday.current_age,
-          date: birthday.next_birthday_date,
+          date: formatDateWithoutYear(birthday.next_birthday_date),
         },
       });
     });
@@ -628,13 +636,15 @@ export default function CalendarPage() {
                         Birthday Date:
                       </span>
                       <span className="font-semibold">
-                        {new Date(
-                          selectedEvent.celebrationData.date
-                        ).toLocaleDateString('en-US', {
-                          month: 'long',
-                          day: 'numeric',
-                          year: 'numeric',
-                        })}
+                        {formatDateWithoutYear(
+                          new Date(
+                            selectedEvent.celebrationData.date
+                          ).toLocaleDateString('en-US', {
+                            month: 'long',
+                            day: 'numeric',
+                            year: 'numeric',
+                          })
+                        )}
                       </span>
                     </div>
                   </div>

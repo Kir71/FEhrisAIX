@@ -19,6 +19,7 @@ import {
   X,
   Download,
   Trash2,
+  PencilIcon,
 } from 'lucide-react';
 import {
   Table,
@@ -66,6 +67,7 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useSubordinateLeaveApplicationsStore } from '@/lib/stores/leave-approval/subordinate-leave-applications-store';
 import useAuthStore from '@/lib/stores/global/user';
+import { useLeaveTypeStore } from '@/lib/stores/hr/leave-types';
 import type {
   LeaveApplication,
   LeaveApplicationDay,
@@ -98,6 +100,11 @@ export default function LeaveApprovalPage() {
   const [isRejectDialogOpen, setIsRejectDialogOpen] = useState(false);
   const [isWithdrawDialogOpen, setIsWithdrawDialogOpen] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [selectedLeaveTypeId, setSelectedLeaveTypeId] = useState<number | null>(
+    null
+  );
+  const [hrEditRemarks, setHrEditRemarks] = useState('');
   const [rejectionReason, setRejectionReason] = useState('');
   const [approvalComments, setApprovalComments] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -109,10 +116,12 @@ export default function LeaveApprovalPage() {
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
   const { userDetails } = useAuthStore();
+  const { leaveTypes, getAllLeaveTypes } = useLeaveTypeStore();
   const {
     leaveApplications,
     loading,
     getSubordinateLeaveApplications,
+    isHrOfficer,
     approveLeaveApplication: approveLeave,
     rejectLeaveApplication: rejectLeave,
     withdrawLeaveApplication,
@@ -137,6 +146,54 @@ export default function LeaveApprovalPage() {
     setSelectedRequest(request);
     setRejectionReason('');
     setIsRejectDialogOpen(true);
+  };
+
+  const handleEditClick = (request: LeaveApplication) => {
+    setSelectedRequest(request);
+    setSelectedLeaveTypeId(request.leave_type_id);
+    setHrEditRemarks('');
+    setIsEditDialogOpen(true);
+  };
+
+  const handleEditApprove = async () => {
+    if (!selectedRequest || !selectedLeaveTypeId || !hrEditRemarks.trim()) {
+      toast.error('Please select a leave type and provide remarks');
+      return;
+    }
+
+    try {
+      const response = await approveLeave(
+        selectedRequest.id,
+        approvalComments || 'Approved with HR edit',
+        {
+          leave_type_id: selectedLeaveTypeId,
+          hr_edit_remarks: hrEditRemarks,
+        }
+      );
+
+      if (response.ok) {
+        toast.success('Success', {
+          description: 'Leave request approved with changes',
+        });
+        setIsEditDialogOpen(false);
+        setIsDialogOpen(false);
+        setSelectedRequest(null);
+        setSelectedLeaveTypeId(null);
+        setHrEditRemarks('');
+        setApprovalComments('');
+
+        setTimeout(() => {
+          setStatusFilter('all');
+        }, 500);
+      } else {
+        toast.error(
+          response.data?.message || 'Failed to approve leave application'
+        );
+      }
+    } catch (error) {
+      console.error('Error approving leave with edit:', error);
+      toast.error('Failed to approve leave application');
+    }
   };
 
   const handleApprove = async () => {
@@ -257,6 +314,10 @@ export default function LeaveApprovalPage() {
       getSubordinateLeaveApplications(Number(userDetails.employee_id));
     }
   }, [userDetails?.employee_id, getSubordinateLeaveApplications]);
+
+  useEffect(() => {
+    getAllLeaveTypes();
+  }, [getAllLeaveTypes]);
 
   useEffect(() => {
     const idParam = searchParams.get('id');
@@ -727,7 +788,24 @@ export default function LeaveApprovalPage() {
               Complete information about this leave request
             </DialogDescription>
           </DialogHeader>
-
+          {isHrOfficer &&
+            selectedRequest &&
+            !selectedRequest.status_code?.toLowerCase().includes('approved') &&
+            selectedRequest.status_code?.toLowerCase() !==
+              'pending_supervisor' && (
+              <div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    selectedRequest && handleEditClick(selectedRequest)
+                  }
+                >
+                  <PencilIcon className="h-4 w-4 mr-2" />
+                  Edit Leave Request
+                </Button>
+              </div>
+            )}
           {selectedRequest && (
             <div className="space-y-6 py-4">
               {/* Employee Information */}
@@ -1294,6 +1372,116 @@ export default function LeaveApprovalPage() {
               className="bg-red-600 hover:bg-red-700"
             >
               {loading ? 'Rejecting...' : 'Confirm Rejection'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Leave Request Dialog */}
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Leave Request</DialogTitle>
+            <DialogDescription>
+              Change the leave type and provide remarks for{' '}
+              {selectedRequest?.employee_name}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <Card>
+              <CardContent className="pt-6 space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">
+                    Current Leave Type:
+                  </span>
+                  <span className="font-medium">
+                    {selectedRequest?.leave_type_name}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">
+                    Duration:
+                  </span>
+                  <span className="font-medium">
+                    {selectedRequest?.total_days} days
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">Period:</span>
+                  <span className="font-medium">
+                    {selectedRequest && formatDate(selectedRequest.start_date)}{' '}
+                    - {selectedRequest && formatDate(selectedRequest.end_date)}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+
+            <div className="space-y-2">
+              <Label htmlFor="leave-type-select">New Leave Type *</Label>
+              <Select
+                value={selectedLeaveTypeId?.toString()}
+                onValueChange={(value) => setSelectedLeaveTypeId(Number(value))}
+              >
+                <SelectTrigger id="leave-type-select">
+                  <SelectValue placeholder="Select leave type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {leaveTypes
+                    .filter((lt) => lt.is_active)
+                    .map((leaveType) => (
+                      <SelectItem
+                        key={leaveType.id}
+                        value={leaveType.id.toString()}
+                      >
+                        {leaveType.description}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="hr-edit-remarks">HR Edit Remarks *</Label>
+              <Textarea
+                id="hr-edit-remarks"
+                placeholder="Explain why the leave type is being changed..."
+                value={hrEditRemarks}
+                onChange={(e) => setHrEditRemarks(e.target.value)}
+                rows={4}
+                className="resize-none"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-approval-comments">
+                Approval Comments (Optional)
+              </Label>
+              <Textarea
+                id="edit-approval-comments"
+                placeholder="Add any additional comments..."
+                value={approvalComments}
+                onChange={(e) => setApprovalComments(e.target.value)}
+                rows={2}
+                className="resize-none"
+              />
+            </div>
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setIsEditDialogOpen(false)}
+              disabled={loading}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleEditApprove}
+              disabled={
+                loading || !selectedLeaveTypeId || !hrEditRemarks.trim()
+              }
+              className="bg-green-600 hover:bg-green-700"
+            >
+              {loading ? 'Approving...' : 'Approve with Changes'}
             </Button>
           </div>
         </DialogContent>
