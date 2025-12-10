@@ -374,8 +374,8 @@ export default function StaffStatusPage() {
                                   src={staff.img_url || '/placeholder.svg'}
                                   alt={staff.employee_name}
                                 />
-                                <AvatarFallback className="bg-muted text-muted-foreground">
-                                  <User className="h-5 w-5" />
+                                <AvatarFallback className="bg-primary text-primary-foreground">
+                                  {`${staff.employee_no}`.toUpperCase()}
                                 </AvatarFallback>
                               </Avatar>
                               <div>
