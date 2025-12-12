@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowLeft, Loader2, Calendar } from 'lucide-react';
 import { useLeaveTypeStore } from '@/lib/stores/hr/leave-types';
 import { useLeaveEntitlementStore } from '@/lib/stores/hr/leave-entitlements';
+import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import { toast } from 'sonner';
 
 export default function EditLeaveBalancePage() {
@@ -31,6 +32,8 @@ export default function EditLeaveBalancePage() {
     loading: entitlementsLoading,
   } = useLeaveEntitlementStore();
 
+  const { completeProfile } = useEmployeeStore();
+
   const [leaveBalances, setLeaveBalances] = useState<Record<number, string>>(
     {}
   );
@@ -46,13 +49,14 @@ export default function EditLeaveBalancePage() {
   useEffect(() => {
     getAllLeaveTypes();
 
-    const currentYear = new Date().getFullYear();
+    const currentYear = completeProfile.leaveEntitlements[0].year;//new Date().getFullYear();
     getLeaveEntitlementById(employeeId, currentYear);
   }, [getAllLeaveTypes, getLeaveEntitlementById, employeeId]);
 
   // Populate form when data is available
   useEffect(() => {
     if (selectedEntitlement && leaveTypes.length > 0) {
+      //console.log("selectedEntitlement", selectedEntitlement)
       const balances: Record<number, string> = {};
 
       leaveTypes.forEach((leaveType) => {
