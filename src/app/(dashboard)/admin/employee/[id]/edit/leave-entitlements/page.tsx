@@ -46,12 +46,15 @@ export default function EditLeaveBalancePage() {
   }, [employeeId, resetSelectedEntitlement]);
 
   // Fetch leave types and entitlement
+  // Fetch leave types and entitlement
   useEffect(() => {
     getAllLeaveTypes();
 
-    const currentYear = completeProfile.leaveEntitlements[0].year;//new Date().getFullYear();
-    getLeaveEntitlementById(employeeId, currentYear);
-  }, [getAllLeaveTypes, getLeaveEntitlementById, employeeId]);
+    if (completeProfile?.leaveEntitlements?.[0]?.year) {
+      const currentYear = completeProfile.leaveEntitlements[0].year;
+      getLeaveEntitlementById(employeeId, currentYear);
+    }
+  }, [getAllLeaveTypes, getLeaveEntitlementById, employeeId, completeProfile]);
 
   // Populate form when data is available
   useEffect(() => {
