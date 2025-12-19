@@ -338,7 +338,7 @@ const HomePage = () => {
                 </div>
                 <div className="flex items-center gap-1 text-xs">
                   <Badge className="bg-green-600 text-white hover:bg-green-600 px-2 py-0.5">
-                    {stats?.empStatistics?.Active_Percentage || '0%'}
+                    {stats?.empStatistics?.Active_Percentage + '%' || '0%'}
                   </Badge>
                   <span className="text-gray-500">of total employees</span>
                 </div>
@@ -358,7 +358,7 @@ const HomePage = () => {
                 </div>
                 <div className="flex items-center gap-1 text-xs">
                   <Badge className="bg-blue-600 text-white hover:bg-blue-600 px-2 py-0.5">
-                    {stats?.empStatistics?.Male_Percentage || '0%'}
+                    {stats?.empStatistics?.Male_Percentage + '%' || '0%'}
                   </Badge>
                   <span className="text-gray-500">of total employees</span>
                 </div>
@@ -378,7 +378,7 @@ const HomePage = () => {
                 </div>
                 <div className="flex items-center gap-1 text-xs">
                   <Badge className="bg-pink-600 text-white hover:bg-pink-600 px-2 py-0.5">
-                    {stats?.empStatistics?.Female_Percentage || '0%'}
+                    {stats?.empStatistics?.Female_Percentage + '%' || '0%'}
                   </Badge>
                   <span className="text-gray-500">of total employees</span>
                 </div>
@@ -398,7 +398,7 @@ const HomePage = () => {
                 </div>
                 <div className="flex items-center gap-1 text-xs">
                   <Badge className="bg-red-100 text-red-700 hover:bg-red-100 px-2 py-0.5">
-                    {stats?.empStatistics?.Resigned_Percentage || '0%'}
+                    {stats?.empStatistics?.Resigned_Percentage + '%' || '0%'}
                   </Badge>
                   <span className="text-gray-500">turnover rate</span>
                 </div>
