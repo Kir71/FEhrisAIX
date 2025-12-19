@@ -4,9 +4,14 @@ import { getDashboardStats } from '@/services/api/dashboard';
 
 export interface EmpStatistics {
   Total_Employees: number;
+  Total_Active_Employees: number;
   Total_Resigned_Employees: number;
   Total_Male_Employees: number;
   Total_Female_Employees: number;
+  Active_Percentage: number;
+  Resigned_Percentage: number;
+  Male_Percentage: number;
+  Female_Percentage: number;
 }
 
 export interface DashboardStats {

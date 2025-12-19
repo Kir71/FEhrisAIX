@@ -310,8 +310,8 @@ const HomePage = () => {
       model === 'Remote'
         ? 'bg-green-500'
         : model === 'Hybrid'
-        ? 'bg-gray-500'
-        : 'bg-blue-500';
+          ? 'bg-gray-500'
+          : 'bg-blue-500';
     return (
       <div className="flex items-center gap-2">
         <div className={`w-2 h-2 rounded-full ${color}`} />
@@ -328,19 +328,19 @@ const HomePage = () => {
             <Card className="bg-blue-50 border-blue-100">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium text-gray-600">
-                  Total Employees
+                  Total Active Employees
                 </CardTitle>
                 <Users className="h-5 w-5 text-blue-600" />
               </CardHeader>
               <CardContent>
                 <div className="text-3xl font-bold text-gray-900 mb-2">
-                  {stats?.empStatistics?.Total_Employees || 0}
+                  {stats?.empStatistics?.Total_Active_Employees || 0}
                 </div>
                 <div className="flex items-center gap-1 text-xs">
                   <Badge className="bg-green-600 text-white hover:bg-green-600 px-2 py-0.5">
-                    +16%
+                    {stats?.empStatistics?.Active_Percentage || '0%'}
                   </Badge>
-                  <span className="text-gray-500">from last month</span>
+                  <span className="text-gray-500">of total employees</span>
                 </div>
               </CardContent>
             </Card>
@@ -358,14 +358,7 @@ const HomePage = () => {
                 </div>
                 <div className="flex items-center gap-1 text-xs">
                   <Badge className="bg-blue-600 text-white hover:bg-blue-600 px-2 py-0.5">
-                    {stats?.empStatistics?.Total_Male_Employees &&
-                    stats?.empStatistics?.Total_Employees
-                      ? `${Math.round(
-                          (stats.empStatistics.Total_Male_Employees /
-                            stats.empStatistics.Total_Employees) *
-                            100
-                        )}%`
-                      : '0%'}
+                    {stats?.empStatistics?.Male_Percentage || '0%'}
                   </Badge>
                   <span className="text-gray-500">of total employees</span>
                 </div>
@@ -385,14 +378,7 @@ const HomePage = () => {
                 </div>
                 <div className="flex items-center gap-1 text-xs">
                   <Badge className="bg-pink-600 text-white hover:bg-pink-600 px-2 py-0.5">
-                    {stats?.empStatistics?.Total_Female_Employees &&
-                    stats?.empStatistics?.Total_Employees
-                      ? `${Math.round(
-                          (stats.empStatistics.Total_Female_Employees /
-                            stats.empStatistics.Total_Employees) *
-                            100
-                        )}%`
-                      : '0%'}
+                    {stats?.empStatistics?.Female_Percentage || '0%'}
                   </Badge>
                   <span className="text-gray-500">of total employees</span>
                 </div>
@@ -412,14 +398,7 @@ const HomePage = () => {
                 </div>
                 <div className="flex items-center gap-1 text-xs">
                   <Badge className="bg-red-100 text-red-700 hover:bg-red-100 px-2 py-0.5">
-                    {stats?.empStatistics?.Total_Resigned_Employees &&
-                    stats?.empStatistics?.Total_Employees
-                      ? `${Math.round(
-                          (stats.empStatistics.Total_Resigned_Employees /
-                            stats.empStatistics.Total_Employees) *
-                            100
-                        )}%`
-                      : '0%'}
+                    {stats?.empStatistics?.Resigned_Percentage || '0%'}
                   </Badge>
                   <span className="text-gray-500">turnover rate</span>
                 </div>
@@ -547,9 +526,9 @@ const HomePage = () => {
                             {header.isPlaceholder
                               ? null
                               : flexRender(
-                                  header.column.columnDef.header,
-                                  header.getContext()
-                                )}
+                                header.column.columnDef.header,
+                                header.getContext()
+                              )}
                           </TableHead>
                         ))}
                       </TableRow>
