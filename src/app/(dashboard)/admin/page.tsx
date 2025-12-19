@@ -340,7 +340,7 @@ const HomePage = () => {
                   <Badge className="bg-green-600 text-white hover:bg-green-600 px-2 py-0.5">
                     {stats?.empStatistics?.Active_Percentage || '0%'}
                   </Badge>
-                  <span className="text-gray-500">of total employeesgit </span>
+                  <span className="text-gray-500">of total employees</span>
                 </div>
               </CardContent>
             </Card>
