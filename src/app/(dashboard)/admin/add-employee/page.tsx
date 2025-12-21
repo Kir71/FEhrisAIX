@@ -429,29 +429,29 @@ export default function AddEmployeePage() {
       return;
     }
 
-    const currentYear = new Date().getFullYear();
-    const entitlementsObject: Record<string, number> = {};
+    // const currentYear = new Date().getFullYear();
+    // const entitlementsObject: Record<string, number> = {};
 
-    Object.entries(leaveEntitlements).forEach(([leaveTypeId, days]) => {
-      const leaveType = leaveTypes.find(
-        (lt) => lt.id === Number.parseInt(leaveTypeId)
-      );
-      if (leaveType && days && Number.parseFloat(days) > 0) {
-        entitlementsObject[leaveType.code] = Number.parseFloat(days);
-      }
-    });
+    // Object.entries(leaveEntitlements).forEach(([leaveTypeId, days]) => {
+    //   const leaveType = leaveTypes.find(
+    //     (lt) => lt.id === Number.parseInt(leaveTypeId)
+    //   );
+    //   if (leaveType && days && Number.parseFloat(days) > 0) {
+    //     entitlementsObject[leaveType.code] = Number.parseFloat(days);
+    //   }
+    // });
 
-    const leaveEntitlementData = {
-      year: currentYear,
-      entitlements: entitlementsObject,
-    };
+    // const leaveEntitlementData = {
+    //   year: currentYear,
+    //   entitlements: entitlementsObject,
+    // };
 
     const dataToSave = {
-      ...formData,
-      leaveEntitlement: leaveEntitlementData,
+      ...formData //,
+      //leaveEntitlement: leaveEntitlementData,
     };
 
-    console.log('Form data being sent to saveEmployee:', dataToSave);
+    //console.log('Form data being sent to saveEmployee:', dataToSave);
 
     try {
       const response = await saveEmployee(dataToSave);
@@ -459,9 +459,8 @@ export default function AddEmployeePage() {
         toast.success('Success', {
           description: 'Employee has been added successfully.',
         });
-        router.push(
-          `/${urlPrefix}/employee/${response.data.data.employee.basicInfo.id}`
-        );
+
+        router.push(`/${urlPrefix}/employee/${response.data.data.employee.basicInfo.id}`);
       } else {
         toast.error('Error', {
           description: 'Failed to save employee. Please try again.',
@@ -550,8 +549,8 @@ export default function AddEmployeePage() {
                           !currentEmployee.company
                             ? 'Select company first'
                             : regionsLoading
-                            ? 'Loading regions...'
-                            : 'Select region'
+                              ? 'Loading regions...'
+                              : 'Select region'
                         }
                         displayKey="name"
                         valueKey="name"
@@ -572,35 +571,13 @@ export default function AddEmployeePage() {
                           !currentEmployee.region
                             ? 'Select region first'
                             : branchesLoading
-                            ? 'Loading branches...'
-                            : 'Select branch'
+                              ? 'Loading branches...'
+                              : 'Select branch'
                         }
                         displayKey="name"
                         valueKey="name"
                         popoverKey="branch"
                         disabled={!currentEmployee.region || branchesLoading}
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label>Department</Label>
-                      <ComboBox
-                        items={getFilteredDepartments()}
-                        value={currentEmployee.department || ''}
-                        onValueChange={(value) =>
-                          updateCurrentEmployee({ department: value })
-                        }
-                        placeholder={
-                          !currentEmployee.branch
-                            ? 'Select branch first'
-                            : departmentsLoading
-                            ? 'Loading departments...'
-                            : 'Select department'
-                        }
-                        displayKey="name"
-                        valueKey="name"
-                        popoverKey="department"
-                        disabled={!currentEmployee.branch || departmentsLoading}
                       />
                     </div>
 
@@ -616,13 +593,35 @@ export default function AddEmployeePage() {
                           !currentEmployee.branch
                             ? 'Select branch first'
                             : divisionsLoading
-                            ? 'Loading divisions...'
-                            : 'Select division'
+                              ? 'Loading divisions...'
+                              : 'Select division'
                         }
                         displayKey="name"
                         valueKey="name"
                         popoverKey="division"
                         disabled={!currentEmployee.branch || divisionsLoading}
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Department</Label>
+                      <ComboBox
+                        items={getFilteredDepartments()}
+                        value={currentEmployee.department || ''}
+                        onValueChange={(value) =>
+                          updateCurrentEmployee({ department: value })
+                        }
+                        placeholder={
+                          !currentEmployee.branch
+                            ? 'Select branch first'
+                            : departmentsLoading
+                              ? 'Loading departments...'
+                              : 'Select department'
+                        }
+                        displayKey="name"
+                        valueKey="name"
+                        popoverKey="department"
+                        disabled={!currentEmployee.branch || departmentsLoading}
                       />
                     </div>
 
@@ -681,8 +680,8 @@ export default function AddEmployeePage() {
                           !currentEmployee.company
                             ? 'Select company first'
                             : managersLoading
-                            ? 'Loading managers...'
-                            : 'Select manager'
+                              ? 'Loading managers...'
+                              : 'Select manager'
                         }
                         displayKey="full_name"
                         valueKey="id"
@@ -774,20 +773,19 @@ export default function AddEmployeePage() {
                         className="w-full h-8 text-sm px-3"
                         value={
                           currentEmployee.nric &&
-                          currentEmployee.nric.length >= 6
+                            currentEmployee.nric.length >= 6
                             ? currentEmployee.nric.length >= 8
                               ? `${currentEmployee.nric.slice(
-                                  0,
-                                  6
-                                )}-${currentEmployee.nric.slice(6, 8)}${
-                                  currentEmployee.nric.length > 8
-                                    ? `-${currentEmployee.nric.slice(8)}`
-                                    : ''
-                                }`
+                                0,
+                                6
+                              )}-${currentEmployee.nric.slice(6, 8)}${currentEmployee.nric.length > 8
+                                ? `-${currentEmployee.nric.slice(8)}`
+                                : ''
+                              }`
                               : `${currentEmployee.nric.slice(
-                                  0,
-                                  6
-                                )}-${currentEmployee.nric.slice(6)}`
+                                0,
+                                6
+                              )}-${currentEmployee.nric.slice(6)}`
                             : currentEmployee.nric || ''
                         }
                         onChange={(e) => {
@@ -924,7 +922,7 @@ export default function AddEmployeePage() {
               </CardContent>
             </Card>
 
-            <Card className="bg-gradient-to-r from-amber-50 to-orange-50 border-amber-200">
+            {/* <Card className="bg-gradient-to-r from-amber-50 to-orange-50 border-amber-200">
               <CardHeader>
                 <CardTitle className="text-amber-900 flex items-center gap-2">
                   <div className="w-2 h-2 bg-amber-600 rounded-full"></div>
@@ -986,7 +984,7 @@ export default function AddEmployeePage() {
                   </div>
                 )}
               </CardContent>
-            </Card>
+            </Card> */}
           </TabsContent>
         </Tabs>
       </div>

@@ -431,12 +431,12 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
         payload.leaveEntitlement = employeeData.leaveEntitlement;
       }
 
-      console.log(' Payload being sent:', JSON.stringify(payload, null, 2));
+      //console.log(' Payload being sent:', JSON.stringify(payload, null, 2));
 
       const response = await createEmployeeCompleteProfile(payload);
 
       if (response.ok && response.data) {
-        console.log(' Employee created successfully:', response.data);
+        //console.log(' Employee created successfully:', response.data);
         get().resetCurrentEmployee();
         set({ isSubmitting: false });
       }
