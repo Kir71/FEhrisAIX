@@ -1,14 +1,15 @@
 'use client';
 
 import type React from 'react';
-import { useState, useEffect } from 'react';
-import { Plus, Search, Edit, Trash2, ArrowLeft, Calendar } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { Plus, Search, Edit, Trash2, ArrowLeft } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Select,
   SelectContent,
@@ -17,62 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { useCalendarMaintenanceStore } from '@/lib/stores/hr/calendar-maintenance';
-
-interface Holiday {
-  id: number;
-  holiday_date: string;
-  holiday_name: string;
-  holiday_type_id: number;
-  holiday_type_code: string;
-  holiday_type_description: string;
-  description: string | null;
-  country_id: number;
-  country_name?: string;
-  state_id: number | null;
-  state_name?: string;
-  branch_id: number | null;
-  branch_name?: string;
-  is_recurring: boolean;
-  recurrence_pattern_id: number | null;
-  recurrence_pattern_code?: string;
-  recurrence_pattern_description?: string;
-  is_active: boolean;
-  scope?: string;
-  created_at: string;
-  updated_at: string;
-}
-
-interface Country {
-  id: number;
-  name: string;
-}
-
-interface State {
-  id: number;
-  name: string;
-  code: string;
-  country_id: number;
-}
-
-interface Branch {
-  id: number;
-  name: string;
-  state_id: number | null;
-  state_code?: string;
-}
-
-interface RecurrencePattern {
-  id: number;
-  code: string;
-  description: string;
-}
-
-interface HolidayType {
-  id: number;
-  code: string;
-  description: string;
-}
+import { useCalendarMaintenanceStore, type Holiday } from '@/lib/stores/hr/calendar-maintenance';
 
 const currentYear = new Date().getFullYear();
 
@@ -86,7 +32,6 @@ export default function CalendarMaintenancePage() {
     recurrencePatterns,
     holidayTypes,
     loading,
-    error,
     getAllHolidays,
     getCountries,
     getStates,
@@ -96,6 +41,7 @@ export default function CalendarMaintenancePage() {
     createHoliday,
     updateHoliday,
     deleteHoliday,
+    bulkCreateHolidays,
   } = useCalendarMaintenanceStore();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -103,14 +49,16 @@ export default function CalendarMaintenancePage() {
   const [editingHoliday, setEditingHoliday] = useState<Holiday | null>(null);
   const [filterYear, setFilterYear] = useState<string>(currentYear.toString());
   const [filterType, setFilterType] = useState<string>('all');
-  const [filterCountry, setFilterCountry] = useState<string>('1'); // Default Malaysia
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [filterWeekend, setFilterWeekend] = useState<string>('all');
 
+  // Form data
   const [formData, setFormData] = useState({
     holiday_date: '',
     holiday_name: '',
-    holiday_type_id: 1, // Default to first holiday type
+    holiday_type_id: 1,
     description: '',
-    country_id: 1, // Default Malaysia
+    country_id: 1,
     state_id: null as number | null,
     branch_id: null as number | null,
     is_recurring: false,
@@ -118,16 +66,22 @@ export default function CalendarMaintenancePage() {
     is_active: true,
   });
 
+  // Multi-state selection for CREATE mode
+  const [selectionMode, setSelectionMode] = useState<'federal' | 'states'>('federal');
+  const [selectedStateIds, setSelectedStateIds] = useState<number[]>([]);
+
+  // Filter states by selected country
+  const filteredStates = useMemo(() => {
+    return states.filter((state) => state.country_id === formData.country_id);
+  }, [states, formData.country_id]);
+
   useEffect(() => {
-    // Load initial data
     getCountries();
     getStates();
     getBranches();
     getRefHolidayTypes();
     getRefRecurrencePattern();
-    getAllHolidays({
-      year: filterYear,
-    });
+    getAllHolidays({ year: filterYear });
   }, [
     getAllHolidays,
     getCountries,
@@ -145,20 +99,44 @@ export default function CalendarMaintenancePage() {
   const filteredHolidays = holidays.filter((holiday) => {
     const matchesSearch =
       holiday.holiday_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      holiday.holiday_type_code
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase());
+      (holiday.holiday_type_code?.toLowerCase() || '').includes(searchTerm.toLowerCase());
 
     const matchesType =
-      filterType === 'all' || holiday.holiday_type_code === filterType;
+      filterType === 'all' ||
+      holiday.holiday_type_code?.toUpperCase() === filterType.toUpperCase();
 
-    return matchesSearch && matchesType;
+    const matchesWeekend =
+      filterWeekend === 'all' ||
+      (filterWeekend === 'weekend' && holiday.is_weekend) ||
+      (filterWeekend === 'weekday' && !holiday.is_weekend);
+
+    return matchesSearch && matchesType && matchesWeekend;
   });
+
+  // Toggle individual state selection
+  const handleStateToggle = (stateId: number) => {
+    setSelectedStateIds((prev) =>
+      prev.includes(stateId)
+        ? prev.filter((id) => id !== stateId)
+        : [...prev, stateId]
+    );
+  };
+
+  // Select/Deselect all states
+  const handleSelectAllStates = () => {
+    if (selectedStateIds.length === filteredStates.length) {
+      setSelectedStateIds([]);
+    } else {
+      setSelectedStateIds(filteredStates.map((state) => state.id));
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsSubmitting(true);
+
     try {
-      // Validate date is not in the past
+      // Validate date is not in the past (for create only)
       const selectedDate = new Date(formData.holiday_date);
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -167,46 +145,82 @@ export default function CalendarMaintenancePage() {
         toast.error('Error', {
           description: 'Cannot create holiday for past dates',
         });
+        setIsSubmitting(false);
         return;
       }
 
-      let response;
       if (editingHoliday) {
-        response = await updateHoliday(editingHoliday.id, formData);
+        // UPDATE MODE - Single holiday
+        const response = await updateHoliday(editingHoliday.id, formData);
         if (response.ok) {
           toast.success('Success', {
             description: 'Holiday has been updated successfully.',
           });
         } else {
+          const errorData = response.data as any;
           toast.error('Error', {
-            description: 'Failed to update holiday. Please try again.',
+            description: errorData?.message || 'Failed to update holiday. Please try again.',
           });
+          setIsSubmitting(false);
           return;
         }
       } else {
-        response = await createHoliday(formData);
+        // CREATE MODE - Use bulk API
+        // Build state_ids array based on selection mode
+        let stateIdsPayload: (number | null)[];
+
+        if (selectionMode === 'federal') {
+          stateIdsPayload = [null]; // Federal only
+        } else {
+          if (selectedStateIds.length === 0) {
+            toast.error('Error', {
+              description: 'Please select at least one state.',
+            });
+            setIsSubmitting(false);
+            return;
+          }
+          stateIdsPayload = selectedStateIds;
+        }
+
+        const bulkPayload = {
+          holiday_date: formData.holiday_date,
+          holiday_name: formData.holiday_name,
+          holiday_type_id: formData.holiday_type_id,
+          description: formData.description || undefined,
+          state_ids: stateIdsPayload,
+          is_recurring: formData.is_recurring,
+          recurrence_pattern_id: formData.recurrence_pattern_id,
+          is_active: formData.is_active,
+        };
+
+        const response = await bulkCreateHolidays(bulkPayload);
+
         if (response.ok) {
+          const data = response.data as any;
           toast.success('Success', {
-            description: 'Holiday has been created successfully.',
+            description: data?.message || 'Holidays created successfully.',
           });
         } else {
+          const errorData = response.data as any;
           toast.error('Error', {
-            description: 'Failed to create holiday. Please try again.',
+            description: errorData?.message || 'Failed to create holidays. Please try again.',
           });
+          setIsSubmitting(false);
           return;
         }
       }
+
       setShowForm(false);
       setEditingHoliday(null);
       resetForm();
-      getAllHolidays({
-        year: filterYear,
-      });
+      getAllHolidays({ year: filterYear });
     } catch (error) {
       console.error('Error saving holiday:', error);
       toast.error('Error', {
         description: 'Failed to save holiday. Please try again.',
       });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -224,6 +238,9 @@ export default function CalendarMaintenancePage() {
       recurrence_pattern_id: holiday.recurrence_pattern_id,
       is_active: holiday.is_active,
     });
+    // Reset multi-state selection for edit mode
+    setSelectionMode('federal');
+    setSelectedStateIds([]);
     setShowForm(true);
   };
 
@@ -234,9 +251,7 @@ export default function CalendarMaintenancePage() {
         toast.success('Success', {
           description: 'Holiday has been deleted successfully.',
         });
-        getAllHolidays({
-          year: filterYear,
-        });
+        getAllHolidays({ year: filterYear });
       } else {
         toast.error('Error', {
           description:
@@ -244,6 +259,50 @@ export default function CalendarMaintenancePage() {
         });
       }
     }
+  };
+
+  // Add this function to handle creating replacement holiday
+  const handleAddReplacement = (holiday: Holiday) => {
+    // Calculate next working day (skip weekends)
+    const holidayDate = new Date(holiday.holiday_date);
+    let nextWorkingDay = new Date(holidayDate);
+
+    // Move to next day
+    nextWorkingDay.setDate(nextWorkingDay.getDate() + 1);
+
+    // Skip weekends
+    while (nextWorkingDay.getDay() === 0 || nextWorkingDay.getDay() === 6) {
+      nextWorkingDay.setDate(nextWorkingDay.getDate() + 1);
+    }
+
+    // Format date as YYYY-MM-DD
+    const formattedDate = nextWorkingDay.toISOString().split('T')[0];
+
+    // Pre-fill form with replacement holiday data
+    setFormData({
+      holiday_date: formattedDate,
+      holiday_name: `${holiday.holiday_name} (Replacement)`,
+      holiday_type_id: holidayTypes.find(t => t.code === 'replacement')?.id || holiday.holiday_type_id,
+      description: `Replacement for ${holiday.holiday_name} which falls on ${holiday.holiday_day_name}`,
+      country_id: holiday.country_id,
+      state_id: holiday.state_id,
+      branch_id: holiday.branch_id,
+      is_recurring: false,
+      recurrence_pattern_id: null,
+      is_active: true,
+    });
+
+    // Set to edit the same state (for single creation)
+    if (holiday.state_id) {
+      setSelectionMode('states');
+      setSelectedStateIds([holiday.state_id]);
+    } else {
+      setSelectionMode('federal');
+      setSelectedStateIds([]);
+    }
+
+    setEditingHoliday(null); // Not editing, creating new
+    setShowForm(true);
   };
 
   const resetForm = () => {
@@ -259,6 +318,8 @@ export default function CalendarMaintenancePage() {
       recurrence_pattern_id: null,
       is_active: true,
     });
+    setSelectionMode('federal');
+    setSelectedStateIds([]);
   };
 
   const formatDate = (dateString: string) => {
@@ -270,7 +331,8 @@ export default function CalendarMaintenancePage() {
   };
 
   const getHolidayTypeColor = (code: string) => {
-    switch (code) {
+    const upperCode = code?.toUpperCase() || '';
+    switch (upperCode) {
       case 'PUBLIC_HOLIDAY':
         return 'bg-red-100 text-red-700';
       case 'COMPANY_HOLIDAY':
@@ -284,6 +346,7 @@ export default function CalendarMaintenancePage() {
 
   return (
     <div className="min-h-screen bg-background">
+      {/* Header */}
       <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="px-6 py-4">
           <div className="flex items-center justify-between">
@@ -310,8 +373,10 @@ export default function CalendarMaintenancePage() {
         </div>
       </div>
 
+      {/* Main Content */}
       <div className="p-6 bg-white">
         <div className="bg-white">
+          {/* Filters */}
           <div className="mb-6 grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
@@ -343,21 +408,37 @@ export default function CalendarMaintenancePage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Types</SelectItem>
-                <SelectItem value="PUBLIC_HOLIDAY">Public Holiday</SelectItem>
-                <SelectItem value="COMPANY_HOLIDAY">Company Holiday</SelectItem>
-                <SelectItem value="REPLACEMENT_HOLIDAY">
-                  Replacement Holiday
-                </SelectItem>
+                {holidayTypes.map((type) => (
+                  <SelectItem key={type.id} value={type.code}>
+                    {type.description}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={filterWeekend} onValueChange={setFilterWeekend}>
+              <SelectTrigger className="h-8 text-sm">
+                <SelectValue placeholder="All Days" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Days</SelectItem>
+                <SelectItem value="weekend">Weekend Only</SelectItem>
+                <SelectItem value="weekday">Weekday Only</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
+          {/* Table */}
           <div className="bg-white rounded-lg border border-gray-200 overflow-x-auto">
-            <table className="w-full min-w-[800px]">
+            {/* Updated Table */}
+            <table className="w-full min-w-[900px]">
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Date
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Day
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Holiday Name
@@ -379,19 +460,13 @@ export default function CalendarMaintenancePage() {
               <tbody className="bg-white divide-y divide-gray-200">
                 {loading ? (
                   <tr>
-                    <td
-                      colSpan={6}
-                      className="px-6 py-4 text-center text-gray-500"
-                    >
+                    <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
                       Loading...
                     </td>
                   </tr>
                 ) : filteredHolidays.length === 0 ? (
                   <tr>
-                    <td
-                      colSpan={6}
-                      className="px-6 py-4 text-center text-gray-500"
-                    >
+                    <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
                       No holidays found
                     </td>
                   </tr>
@@ -401,6 +476,19 @@ export default function CalendarMaintenancePage() {
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-medium text-gray-900">
                           {formatDate(holiday.holiday_date)}
+                        </div>
+                      </td>
+                      {/* New Day Column */}
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-gray-900">
+                            {holiday.holiday_day_name}
+                          </span>
+                          {holiday.is_weekend && (
+                            <span className="inline-flex px-2 py-0.5 text-xs font-semibold rounded-full bg-orange-100 text-orange-700">
+                              Weekend
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="px-6 py-4">
@@ -428,12 +516,8 @@ export default function CalendarMaintenancePage() {
                         <div className="text-sm text-gray-900">
                           {holiday.state_name ? (
                             <>
-                              <span className="font-medium">
-                                {holiday.state_name}
-                              </span>
-                              <span className="text-gray-500 ml-1">
-                                ({holiday.scope})
-                              </span>
+                              <span className="font-medium">{holiday.state_name}</span>
+                              <span className="text-gray-500 ml-1">({holiday.scope})</span>
                             </>
                           ) : (
                             <span className="text-blue-600 font-medium">
@@ -460,17 +544,29 @@ export default function CalendarMaintenancePage() {
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                         <div className="flex items-center gap-2">
                           <button
-                            onClick={() => handleEdit(holiday as any)}
+                            onClick={() => handleEdit(holiday)}
                             className="text-blue-600 hover:text-blue-900"
+                            title="Edit"
                           >
                             <Edit className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleDelete(holiday.id)}
                             className="text-red-600 hover:text-red-900"
+                            title="Delete"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
+                          {/* Add Replacement Button - Only for weekend holidays */}
+                          {holiday.is_weekend && (
+                            <button
+                              onClick={() => handleAddReplacement(holiday)}
+                              className="text-amber-600 hover:text-amber-900"
+                              title="Add Replacement Holiday"
+                            >
+                              <Plus className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -489,6 +585,7 @@ export default function CalendarMaintenancePage() {
         </div>
       </div>
 
+      {/* Form Modal */}
       {showForm && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="w-full max-w-2xl bg-white rounded-lg shadow-lg max-h-[90vh] overflow-y-auto">
@@ -496,9 +593,15 @@ export default function CalendarMaintenancePage() {
               <h3 className="text-lg font-semibold">
                 {editingHoliday ? 'Edit Holiday' : 'Add Holiday'}
               </h3>
+              {!editingHoliday && (
+                <p className="text-sm text-gray-500 mt-1">
+                  Create holiday for Federal (all states) or specific states
+                </p>
+              )}
             </div>
             <div className="p-4">
               <form onSubmit={handleSubmit} className="space-y-4">
+                {/* Holiday Name & Date */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="holiday_name">Holiday Name *</Label>
@@ -508,10 +611,7 @@ export default function CalendarMaintenancePage() {
                       required
                       value={formData.holiday_name}
                       onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          holiday_name: e.target.value,
-                        })
+                        setFormData({ ...formData, holiday_name: e.target.value })
                       }
                       className="w-full h-8 text-sm px-3"
                       placeholder="e.g., Hari Raya Aidilfitri"
@@ -525,26 +625,21 @@ export default function CalendarMaintenancePage() {
                       required
                       value={formData.holiday_date}
                       onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          holiday_date: e.target.value,
-                        })
+                        setFormData({ ...formData, holiday_date: e.target.value })
                       }
                       className="w-full h-8 text-sm px-3"
                     />
                   </div>
                 </div>
 
+                {/* Holiday Type & Country */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="holiday_type_id">Holiday Type *</Label>
                     <Select
                       value={formData.holiday_type_id.toString()}
                       onValueChange={(value) =>
-                        setFormData({
-                          ...formData,
-                          holiday_type_id: parseInt(value),
-                        })
+                        setFormData({ ...formData, holiday_type_id: parseInt(value) })
                       }
                     >
                       <SelectTrigger className="h-8 text-sm">
@@ -564,23 +659,21 @@ export default function CalendarMaintenancePage() {
                     <Label htmlFor="country_id">Country *</Label>
                     <Select
                       value={formData.country_id.toString()}
-                      onValueChange={(value) =>
+                      onValueChange={(value) => {
                         setFormData({
                           ...formData,
                           country_id: parseInt(value),
-                          state_id: null, // Reset state when country changes
-                        })
-                      }
+                          state_id: null,
+                        });
+                        setSelectedStateIds([]);
+                      }}
                     >
                       <SelectTrigger className="h-8 text-sm">
                         <SelectValue placeholder="Select country" />
                       </SelectTrigger>
                       <SelectContent>
                         {countries.map((country) => (
-                          <SelectItem
-                            key={country.id}
-                            value={country.id.toString()}
-                          >
+                          <SelectItem key={country.id} value={country.id.toString()}>
                             {country.name}
                           </SelectItem>
                         ))}
@@ -589,94 +682,183 @@ export default function CalendarMaintenancePage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="state_id">
-                      State (Optional - Leave empty for Federal)
-                    </Label>
-                    <Select
-                      value={formData.state_id?.toString() || 'federal'}
-                      onValueChange={(value) =>
-                        setFormData({
-                          ...formData,
-                          state_id:
-                            value === 'federal' ? null : parseInt(value),
-                          branch_id: null, // Reset branch when state changes
-                        })
-                      }
-                    >
-                      <SelectTrigger className="h-8 text-sm">
-                        <SelectValue placeholder="Federal (All States)" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="federal">
-                          Federal (All States)
-                        </SelectItem>
-                        {states
-                          .filter(
-                            (state) => state.country_id === formData.country_id
-                          )
-                          .map((state) => (
-                            <SelectItem
-                              key={state.id}
-                              value={state.id.toString()}
-                            >
+                {/* State Selection - Different UI for Create vs Edit */}
+                {editingHoliday ? (
+                  // EDIT MODE - Single state dropdown (with branch)
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="state_id">State</Label>
+                      <Select
+                        value={formData.state_id?.toString() || 'federal'}
+                        onValueChange={(value) =>
+                          setFormData({
+                            ...formData,
+                            state_id: value === 'federal' ? null : parseInt(value),
+                            branch_id: null,
+                          })
+                        }
+                      >
+                        <SelectTrigger className="h-8 text-sm">
+                          <SelectValue placeholder="Federal (All States)" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="federal">Federal (All States)</SelectItem>
+                          {filteredStates.map((state) => (
+                            <SelectItem key={state.id} value={state.id.toString()}>
                               {state.name}
                             </SelectItem>
                           ))}
-                      </SelectContent>
-                    </Select>
-                    <p className="text-xs text-gray-500">
-                      Select state for state-specific holidays
-                    </p>
-                  </div>
+                        </SelectContent>
+                      </Select>
+                    </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="branch_id">Branch (Optional)</Label>
-                    <Select
-                      value={formData.branch_id?.toString() || 'all'}
-                      onValueChange={(value) =>
-                        setFormData({
-                          ...formData,
-                          branch_id: value === 'all' ? null : parseInt(value),
-                        })
-                      }
-                      disabled={formData.state_id === null} // Disable branch selection when Federal is selected
-                    >
-                      <SelectTrigger className="h-8 text-sm">
-                        <SelectValue placeholder="All Branches" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Branches</SelectItem>
-                        {branches
-                          .filter((branch: any) => {
-                            if (formData.state_id === null) return false;
-                            const selectedState = states.find(
-                              (s) => s.id === formData.state_id
-                            );
-                            return (
-                              selectedState &&
-                              branch.state_code === selectedState.code
-                            );
+                    <div className="space-y-2">
+                      <Label htmlFor="branch_id">Branch (Optional)</Label>
+                      <Select
+                        value={formData.branch_id?.toString() || 'all'}
+                        onValueChange={(value) =>
+                          setFormData({
+                            ...formData,
+                            branch_id: value === 'all' ? null : parseInt(value),
                           })
-                          .map((branch) => (
-                            <SelectItem
-                              key={branch.id}
-                              value={branch.id.toString()}
-                            >
-                              {branch.name}
-                            </SelectItem>
-                          ))}
-                      </SelectContent>
-                    </Select>
-                    {formData.state_id === null && (
-                      <p className="text-xs text-amber-600">
-                        Select a state first to enable branch selection
-                      </p>
+                        }
+                        disabled={formData.state_id === null}
+                      >
+                        <SelectTrigger className="h-8 text-sm">
+                          <SelectValue placeholder="All Branches" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Branches</SelectItem>
+                          {branches
+                            .filter((branch: any) => {
+                              if (formData.state_id === null) return false;
+                              const selectedState = states.find(
+                                (s) => s.id === formData.state_id
+                              );
+                              return (
+                                selectedState && branch.state_code === selectedState.code
+                              );
+                            })
+                            .map((branch) => (
+                              <SelectItem key={branch.id} value={branch.id.toString()}>
+                                {branch.name}
+                              </SelectItem>
+                            ))}
+                        </SelectContent>
+                      </Select>
+                      {formData.state_id === null && (
+                        <p className="text-xs text-amber-600">
+                          Select a state first to enable branch selection
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  // CREATE MODE - Radio selection between Federal and States
+                  <div className="space-y-3">
+                    <Label>Apply to *</Label>
+
+                    {/* Selection Mode Toggle */}
+                    <div className="flex gap-4">
+                      <label className="flex items-center space-x-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="selectionMode"
+                          value="federal"
+                          checked={selectionMode === 'federal'}
+                          onChange={() => {
+                            setSelectionMode('federal');
+                            setSelectedStateIds([]);
+                          }}
+                          className="w-4 h-4 text-blue-600"
+                        />
+                        <span className="text-sm font-medium">Federal (All States)</span>
+                      </label>
+
+                      <label className="flex items-center space-x-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="selectionMode"
+                          value="states"
+                          checked={selectionMode === 'states'}
+                          onChange={() => setSelectionMode('states')}
+                          className="w-4 h-4 text-blue-600"
+                        />
+                        <span className="text-sm font-medium">Specific States</span>
+                      </label>
+                    </div>
+
+                    {/* Federal Info */}
+                    {selectionMode === 'federal' && (
+                      <div className="border rounded-lg p-3 bg-blue-50">
+                        <p className="text-sm text-blue-700">
+                          <strong>Federal Holiday:</strong> This holiday will apply to all states automatically.
+                        </p>
+                      </div>
+                    )}
+
+                    {/* State Checkboxes */}
+                    {selectionMode === 'states' && (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-gray-500">
+                            Select states for this holiday
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={handleSelectAllStates}
+                            className="text-xs h-6"
+                          >
+                            {selectedStateIds.length === filteredStates.length
+                              ? 'Deselect All'
+                              : 'Select All'}
+                          </Button>
+                        </div>
+
+                        <div className="border rounded-lg p-3 bg-gray-50 max-h-48 overflow-y-auto">
+                          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                            {filteredStates.map((state) => (
+                              <div key={state.id} className="flex items-center space-x-2">
+                                <Checkbox
+                                  id={`state-${state.id}`}
+                                  checked={selectedStateIds.includes(state.id)}
+                                  onCheckedChange={() => handleStateToggle(state.id)}
+                                />
+                                <label
+                                  htmlFor={`state-${state.id}`}
+                                  className="text-sm cursor-pointer"
+                                >
+                                  {state.name}
+                                </label>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Selection Summary */}
+                        <p className="text-xs text-gray-500">
+                          {selectedStateIds.length === 0 ? (
+                            <span className="text-amber-600">
+                              Please select at least one state
+                            </span>
+                          ) : (
+                            <span>
+                              {selectedStateIds.length} state
+                              {selectedStateIds.length > 1 ? 's' : ''} selected
+                              {' → '}
+                              {selectedStateIds.length} holiday
+                              {selectedStateIds.length > 1 ? 's' : ''} will be created
+                            </span>
+                          )}
+                        </p>
+                      </div>
                     )}
                   </div>
-                </div>
+                )}
 
+                {/* Description */}
                 <div className="space-y-2">
                   <Label htmlFor="description">Description</Label>
                   <Textarea
@@ -691,6 +873,7 @@ export default function CalendarMaintenancePage() {
                   />
                 </div>
 
+                {/* Recurring & Pattern */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <div className="flex items-center space-x-2">
@@ -719,9 +902,7 @@ export default function CalendarMaintenancePage() {
 
                   {formData.is_recurring && (
                     <div className="space-y-2">
-                      <Label htmlFor="recurrence_pattern_id">
-                        Recurrence Pattern *
-                      </Label>
+                      <Label htmlFor="recurrence_pattern_id">Recurrence Pattern *</Label>
                       <Select
                         value={formData.recurrence_pattern_id?.toString() || ''}
                         onValueChange={(value) =>
@@ -736,10 +917,7 @@ export default function CalendarMaintenancePage() {
                         </SelectTrigger>
                         <SelectContent>
                           {recurrencePatterns.map((pattern) => (
-                            <SelectItem
-                              key={pattern.id}
-                              value={pattern.id.toString()}
-                            >
+                            <SelectItem key={pattern.id} value={pattern.id.toString()}>
                               {pattern.description}
                             </SelectItem>
                           ))}
@@ -749,6 +927,7 @@ export default function CalendarMaintenancePage() {
                   )}
                 </div>
 
+                {/* Active Status */}
                 <div className="space-y-2">
                   <div className="flex items-center space-x-2">
                     <Switch
@@ -766,6 +945,7 @@ export default function CalendarMaintenancePage() {
                   </p>
                 </div>
 
+                {/* Form Actions */}
                 <div className="flex justify-end gap-3 pt-4">
                   <Button
                     type="button"
@@ -775,14 +955,27 @@ export default function CalendarMaintenancePage() {
                       setEditingHoliday(null);
                       resetForm();
                     }}
+                    disabled={isSubmitting}
                   >
                     Cancel
                   </Button>
                   <Button
                     type="submit"
                     className="bg-blue-600 hover:bg-blue-700"
+                    disabled={isSubmitting || (!editingHoliday && selectionMode === 'states' && selectedStateIds.length === 0)}
                   >
-                    {editingHoliday ? 'Update' : 'Create'}
+                    {isSubmitting ? (
+                      <>
+                        <span className="animate-spin mr-2">⏳</span>
+                        {editingHoliday ? 'Updating...' : 'Creating...'}
+                      </>
+                    ) : editingHoliday ? (
+                      'Update'
+                    ) : selectionMode === 'federal' ? (
+                      'Create Federal Holiday'
+                    ) : (
+                      `Create ${selectedStateIds.length} Holiday${selectedStateIds.length > 1 ? 's' : ''}`
+                    )}
                   </Button>
                 </div>
               </form>

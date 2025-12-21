@@ -12,7 +12,7 @@ const api = create({
 // Logout user when receive 401 / error
 api.addResponseTransform((response) => {
   if (response.status === 401) {
-    window.location.href = 'https://sso.jurunilai.com/';
+    window.location.href =  process.env.NEXT_PUBLIC_SIGNOUT_URL || '/login';
     useAuthStore.getState().logout();
   }
 });
@@ -203,5 +203,25 @@ export const getRefHolidayTypes = async () => {
   const response = await api.get(
     '/hr/calendar-maintenance/reference/holiday_types'
   );
+  return response;
+};
+
+// Bulk create holidays
+export const bulkCreateHolidays = async (data: {
+  holiday_date: string;
+  holiday_name: string;
+  holiday_type_id: number;
+  description?: string;
+  state_ids: (number | null)[];  // [null] for Federal, [1,2,3] for states
+  is_recurring?: boolean;
+  recurrence_pattern_id?: number | null;
+  is_active?: boolean;
+}) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  
+  // Always set country_id to Malaysia (1)
+  const payload = { ...data, country_id: MALAYSIA_COUNTRY_ID };
+  const response = await api.post('/hr/calendar-maintenance/bulk', payload);
   return response;
 };

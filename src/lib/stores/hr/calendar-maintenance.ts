@@ -13,13 +13,18 @@ import {
   getBranches,
   getRefRecurrencePattern,
   getRefHolidayTypes,
+  bulkCreateHolidays,
 } from '@/services/api/calendar-maintenance';
 import type { ApiResponse } from 'apisauce';
 import { create } from 'zustand';
 
-interface Holiday {
+export interface Holiday {
   id: number;
   holiday_date: string;
+  holiday_year: number;
+  holiday_day_of_week: number;  
+  holiday_day_name: string;        
+  is_weekend: boolean;           
   holiday_name: string;
   holiday_type_id: number;
   holiday_type_code: string;
@@ -45,14 +50,14 @@ interface Holiday {
   updated_by_name?: string;
 }
 
-interface Country {
+export interface Country {
   id: number;
   name: string;
   code: string;
   is_active: boolean;
 }
 
-interface State {
+export interface State {
   id: number;
   name: string;
   code: string;
@@ -60,13 +65,28 @@ interface State {
   is_active: boolean;
 }
 
-interface Branch {
+export interface Branch {
   id: number;
   name: string;
   code: string;
   is_active: boolean;
 }
 
+export interface RecurrencePattern {
+  id: number;
+  code: string;
+  description: string;
+  is_active: boolean;
+}
+
+export interface HolidayType {
+  id: number;
+  code: string;
+  description: string;
+  is_active: boolean;
+}
+
+// Internal interfaces (not exported)
 interface HolidayListObject {
   status: string;
   message: string;
@@ -108,20 +128,6 @@ interface BranchListObject {
   data: {
     branches: Branch[];
   };
-}
-
-interface RecurrencePattern {
-  id: number;
-  code: string;
-  description: string;
-  is_active: boolean;
-}
-
-interface HolidayType {
-  id: number;
-  code: string;
-  description: string;
-  is_active: boolean;
 }
 
 interface RecurrencePatternListObject {
@@ -172,6 +178,17 @@ interface WorkingDaysPayload {
   branch_id?: number | null;
 }
 
+interface BulkCreateHolidayPayload {
+  holiday_date: string;
+  holiday_name: string;
+  holiday_type_id: number;
+  description?: string;
+  state_ids: (number | null)[];
+  is_recurring?: boolean;
+  recurrence_pattern_id?: number | null;
+  is_active?: boolean;
+}
+
 interface CalendarMaintenanceState {
   holidays: Holiday[];
   selectedHoliday: Holiday | null;
@@ -200,6 +217,7 @@ interface CalendarMaintenanceState {
     data: UpdateHolidayPayload
   ) => Promise<ApiResponse<any>>;
   deleteHoliday: (id: number) => Promise<ApiResponse<any>>;
+  bulkCreateHolidays: (data: BulkCreateHolidayPayload) => Promise<ApiResponse<any>>;
 
   // Reference Data Actions
   getCountries: () => Promise<void>;
@@ -312,7 +330,6 @@ export const useCalendarMaintenanceStore = create<CalendarMaintenanceState>(
       try {
         const response = await createHoliday(data);
         if (response.ok) {
-          // Refresh the holidays list
           get().getAllHolidays();
         }
         set({ loading: false });
@@ -340,9 +357,7 @@ export const useCalendarMaintenanceStore = create<CalendarMaintenanceState>(
       try {
         const response = await updateHoliday(id, data);
         if (response.ok) {
-          // Refresh the holidays list
           get().getAllHolidays();
-          // Update selected holiday if it's the one being updated
           if (get().selectedHoliday?.id === id) {
             get().getHolidayById(id);
           }
@@ -372,9 +387,7 @@ export const useCalendarMaintenanceStore = create<CalendarMaintenanceState>(
       try {
         const response = await deleteHoliday(id);
         if (response.ok) {
-          // Refresh the holidays list
           get().getAllHolidays();
-          // Clear selected holiday if it's the one being deleted
           if (get().selectedHoliday?.id === id) {
             set({ selectedHoliday: null });
           }
@@ -398,7 +411,33 @@ export const useCalendarMaintenanceStore = create<CalendarMaintenanceState>(
       }
     },
 
-    // Get countries (Malaysia only)
+    // Bulk create holidays
+    bulkCreateHolidays: async (data: BulkCreateHolidayPayload) => {
+      set({ loading: true, error: null });
+      try {
+        const response = await bulkCreateHolidays(data);
+        if (response.ok) {
+          get().getAllHolidays();
+        }
+        set({ loading: false });
+        return response;
+      } catch (error) {
+        set({
+          error: error instanceof Error ? error.message : 'Unknown error occurred',
+          loading: false,
+        });
+        return {
+          ok: false,
+          status: 500,
+          data: {
+            status: 'error',
+            message: 'An unexpected error occurred while creating holidays.',
+          },
+        } as ApiResponse<any>;
+      }
+    },
+
+    // Get countries
     getCountries: async () => {
       try {
         const response = await getCountries();
@@ -411,7 +450,7 @@ export const useCalendarMaintenanceStore = create<CalendarMaintenanceState>(
       }
     },
 
-    // Get states for Malaysia
+    // Get states
     getStates: async () => {
       try {
         const response = await getStates();
@@ -528,7 +567,7 @@ export const useCalendarMaintenanceStore = create<CalendarMaintenanceState>(
       }
     },
 
-    // Calculate working days (country_id automatically set to 1)
+    // Calculate working days
     calculateWorkingDays: async (data: WorkingDaysPayload) => {
       try {
         const response = await calculateWorkingDays(data);
