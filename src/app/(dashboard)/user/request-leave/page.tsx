@@ -84,6 +84,19 @@ export default function LeaveRequestPage() {
   const [isUploading, setIsUploading] = useState(false);
   const [generatedDocumentNo, setGeneratedDocumentNo] = useState<string>('');
 
+  // Leave types that use consecutive calendar days (including weekends/holidays)
+  const LEAVE_TYPES_CONSECUTIVE_DAYS = [3, 5, 6, 8, 10, 11];
+  // 3: Compassionate Leave
+  // 5: Hajj Leave
+  // 6: Hospitalization Leave
+  // 8: Marriage Leave
+  // 10: Maternity Leave
+  // 11: Paternity Leave
+
+  const usesConsecutiveDays = (leaveTypeId: number): boolean => {
+    return LEAVE_TYPES_CONSECUTIVE_DAYS.includes(leaveTypeId);
+  };
+
   // Leave types that require document attachment
   const LEAVE_TYPES_REQUIRING_DOCUMENT = [3, 5, 6, 7, 8, 9, 10, 11];
   // 3: Compassionate Leave
@@ -191,7 +204,7 @@ export default function LeaveRequestPage() {
       setDayTypes([]);
       setWorkingDays(0);
     }
-  }, [startDate, endDate, leaveDuration]);
+  }, [startDate, endDate, leaveDuration, selectedLeaveTypeId]); // Added selectedLeaveTypeId
 
   const handleBack = () => {
     router.push('/user');
@@ -346,6 +359,21 @@ export default function LeaveRequestPage() {
 
   const calculateDays = async () => {
     if (startDate && endDate) {
+      const start = new Date(startDate);
+      const end = new Date(endDate);
+      const diffTime = Math.abs(end.getTime() - start.getTime());
+      let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+
+      // If leave type uses consecutive days, skip API call
+      if (usesConsecutiveDays(selectedLeaveTypeId)) {
+        if (leaveDuration === 'half_day_am' || leaveDuration === 'half_day_pm') {
+          diffDays = diffDays * 0.5;
+        }
+        setWorkingDays(diffDays);
+        return;
+      }
+
+      // Otherwise, calculate working days via API
       try {
         const payload = {
           startDate,
@@ -359,39 +387,22 @@ export default function LeaveRequestPage() {
         if (response.ok && response.data?.data?.workingDays !== undefined) {
           let days = response.data.data.workingDays;
 
-          if (
-            leaveDuration === 'half_day_am' ||
-            leaveDuration === 'half_day_pm'
-          ) {
+          if (leaveDuration === 'half_day_am' || leaveDuration === 'half_day_pm') {
             days = days * 0.5;
           }
 
           setWorkingDays(days);
         } else {
-          const start = new Date(startDate);
-          const end = new Date(endDate);
-          const diffTime = Math.abs(end.getTime() - start.getTime());
-          let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-
-          if (
-            leaveDuration === 'half_day_am' ||
-            leaveDuration === 'half_day_pm'
-          ) {
+          // Fallback to calendar days
+          if (leaveDuration === 'half_day_am' || leaveDuration === 'half_day_pm') {
             diffDays = diffDays * 0.5;
           }
           setWorkingDays(diffDays);
         }
       } catch (error) {
         console.error('Error calculating working days:', error);
-        const start = new Date(startDate);
-        const end = new Date(endDate);
-        const diffTime = Math.abs(end.getTime() - start.getTime());
-        let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-
-        if (
-          leaveDuration === 'half_day_am' ||
-          leaveDuration === 'half_day_pm'
-        ) {
+        // Fallback to calendar days
+        if (leaveDuration === 'half_day_am' || leaveDuration === 'half_day_pm') {
           diffDays = diffDays * 0.5;
         }
         setWorkingDays(diffDays);
@@ -622,6 +633,11 @@ export default function LeaveRequestPage() {
                     readOnly
                     className="bg-gray-50"
                   />
+                  {usesConsecutiveDays(selectedLeaveTypeId) && (
+                    <p className="text-xs text-muted-foreground">
+                      * Includes weekends and public holidays (consecutive days)
+                    </p>
+                  )}
                 </div>
               )}
 
