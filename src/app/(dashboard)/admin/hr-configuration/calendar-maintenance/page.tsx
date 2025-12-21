@@ -265,7 +265,7 @@ export default function CalendarMaintenancePage() {
   const handleAddReplacement = (holiday: Holiday) => {
     // Calculate next working day (skip weekends)
     const holidayDate = new Date(holiday.holiday_date);
-    let nextWorkingDay = new Date(holidayDate);
+    const nextWorkingDay = new Date(holidayDate);
 
     // Move to next day
     nextWorkingDay.setDate(nextWorkingDay.getDate() + 1);
