@@ -84,6 +84,82 @@ export default function LeaveRequestPage() {
   const [isUploading, setIsUploading] = useState(false);
   const [generatedDocumentNo, setGeneratedDocumentNo] = useState<string>('');
 
+  // Leave types that require document attachment
+  const LEAVE_TYPES_REQUIRING_DOCUMENT = [3, 5, 6, 7, 8, 9, 10, 11];
+  // 3: Compassionate Leave
+  // 5: Hajj Leave
+  // 6: Hospitalization Leave
+  // 7: Medical Leave
+  // 8: Marriage Leave
+  // 9: Meeting/Seminar
+  // 10: Maternity Leave
+  // 11: Paternity Leave
+
+  // Leave type to document type mapping
+  const LEAVE_DOCUMENT_CONFIG: Record<number, {
+    documentCode: string;
+    documentLabel: string;
+    noteTemplate: (startDate: string, endDate: string) => string;
+    tags: string[];
+  }> = {
+    3: { // Compassionate Leave
+      documentCode: 'COMPASSIONATE_DOC',
+      documentLabel: 'compassionate leave document',
+      noteTemplate: (start, end) => `Compassionate leave supporting document from ${start} to ${end}`,
+      tags: ['leave', 'compassionate'],
+    },
+    5: { // Hajj Leave
+      documentCode: 'OTHER',
+      documentLabel: 'Hajj travel/booking document',
+      noteTemplate: (start, end) => `Hajj leave supporting document from ${start} to ${end}`,
+      tags: ['leave', 'hajj'],
+    },
+    6: { // Hospitalization Leave
+      documentCode: 'MEDICAL_CERT',
+      documentLabel: 'hospitalization certificate',
+      noteTemplate: (start, end) => `Hospitalization certificate from ${start} to ${end}`,
+      tags: ['leave', 'hospitalization', 'medical'],
+    },
+    7: { // Medical Leave
+      documentCode: 'MEDICAL_CERT',
+      documentLabel: 'medical certificate',
+      noteTemplate: (start, end) => `Medical certificate for leave from ${start} to ${end}`,
+      tags: ['leave', 'medical'],
+    },
+    8: { // Marriage Leave
+      documentCode: 'MARRIAGE_CERT',
+      documentLabel: 'marriage certificate',
+      noteTemplate: (start, end) => `Marriage certificate for leave from ${start} to ${end}`,
+      tags: ['leave', 'marriage'],
+    },
+    9: { // Meeting/Seminar
+      documentCode: 'TRAINING_CERT',
+      documentLabel: 'meeting/seminar invitation or confirmation',
+      noteTemplate: (start, end) => `Meeting/Seminar document from ${start} to ${end}`,
+      tags: ['leave', 'meeting', 'seminar'],
+    },
+    10: { // Maternity Leave
+      documentCode: 'MATERNITY_CERT',
+      documentLabel: 'maternity certificate',
+      noteTemplate: (start, end) => `Maternity certificate for leave from ${start} to ${end}`,
+      tags: ['leave', 'maternity'],
+    },
+    11: { // Paternity Leave
+      documentCode: 'PATERNITY_CERT',
+      documentLabel: 'paternity certificate (child birth certificate)',
+      noteTemplate: (start, end) => `Paternity certificate for leave from ${start} to ${end}`,
+      tags: ['leave', 'paternity'],
+    },
+  };
+
+  const isDocumentRequired = (leaveTypeId: number): boolean => {
+    return leaveTypeId in LEAVE_DOCUMENT_CONFIG;
+  };
+
+  const getDocumentConfig = (leaveTypeId: number) => {
+    return LEAVE_DOCUMENT_CONFIG[leaveTypeId] || null;
+  };
+
   useEffect(() => {
     if (userDetails?.employee_id) {
       getAllEmployees();
@@ -138,14 +214,23 @@ export default function LeaveRequestPage() {
       setIsUploading(true);
 
       try {
-        const medicalCertType = documentTypes.find(
-          (dt) => dt.code === 'MEDICAL_CERT'
+        const docConfig = getDocumentConfig(selectedLeaveTypeId);
+
+        if (!docConfig) {
+          toast.error('Error', {
+            description: 'Document configuration not found for this leave type.',
+          });
+          setIsUploading(false);
+          return;
+        }
+
+        const requiredDocType = documentTypes.find(
+          (dt) => dt.code === docConfig.documentCode
         );
 
-        if (!medicalCertType) {
+        if (!requiredDocType) {
           toast.error('Error', {
-            description:
-              'Medical certificate document type not found. Please contact administrator.',
+            description: `Required document type (${docConfig.documentCode}) not found. Please contact administrator.`,
           });
           setIsUploading(false);
           return;
@@ -155,12 +240,12 @@ export default function LeaveRequestPage() {
 
         const uploadPayload = {
           document: file,
-          document_type: medicalCertType.code,
+          document_type: requiredDocType.code,
           document_no: documentNo,
           issue_date: startDate,
           expiry_date: endDate,
-          notes: `Medical certificate for leave from ${startDate} to ${endDate}`,
-          tags: ['leave', 'medical'],
+          notes: docConfig.noteTemplate(startDate, endDate),
+          tags: docConfig.tags,
         };
 
         const uploadResponse = await uploadEmployeeDocument(
@@ -170,8 +255,7 @@ export default function LeaveRequestPage() {
 
         if (!uploadResponse.ok) {
           toast.error('Error', {
-            description:
-              uploadResponse.data?.message || 'Failed to upload document',
+            description: uploadResponse.data?.message || 'Failed to upload document',
           });
           setIsUploading(false);
           return;
@@ -187,31 +271,6 @@ export default function LeaveRequestPage() {
           return;
         }
 
-        // const downloadResponse = await getDocumentDownloadUrl(
-        //   Number(userDetails.employee_id),
-        //   documentId
-        // );
-
-        // if (!downloadResponse.ok) {
-        //   toast.error('Error', {
-        //     description:
-        //       downloadResponse.data?.message || 'Failed to get document URL',
-        //   });
-        //   setIsUploading(false);
-        //   return;
-        // }
-
-        // documentUrl = downloadResponse.data?.data?.downloadUrl;
-
-        // if (!documentUrl) {
-        //   toast.error('Error', {
-        //     description: 'Download URL not found',
-        //   });
-        //   setIsUploading(false);
-        //   return;
-        // }
-
-        // setUploadedDocumentUrl(documentUrl);
         toast.success('Success', {
           description: 'Document uploaded successfully',
         });
@@ -227,9 +286,9 @@ export default function LeaveRequestPage() {
       }
     }
 
-    if (selectedLeaveTypeId === 7 && !documentId) {
+    if (isDocumentRequired(selectedLeaveTypeId) && !documentId) {
       toast.error('Error', {
-        description: 'Medical certificate is required for sick leave.',
+        description: `Supporting document is required for ${selectedLeaveType}.`,
       });
       return;
     }
@@ -509,11 +568,10 @@ export default function LeaveRequestPage() {
                     variant={
                       leaveDuration === 'full_day' ? 'default' : 'outline'
                     }
-                    className={`flex-1 ${
-                      leaveDuration === 'full_day'
-                        ? 'bg-cyan-500 hover:bg-cyan-600'
-                        : ''
-                    }`}
+                    className={`flex-1 ${leaveDuration === 'full_day'
+                      ? 'bg-cyan-500 hover:bg-cyan-600'
+                      : ''
+                      }`}
                     onClick={() => setLeaveDuration('full_day')}
                   >
                     Full Day
@@ -523,11 +581,10 @@ export default function LeaveRequestPage() {
                     variant={
                       leaveDuration === 'half_day_am' ? 'default' : 'outline'
                     }
-                    className={`flex-1 ${
-                      leaveDuration === 'half_day_am'
-                        ? 'bg-cyan-500 hover:bg-cyan-600'
-                        : ''
-                    }`}
+                    className={`flex-1 ${leaveDuration === 'half_day_am'
+                      ? 'bg-cyan-500 hover:bg-cyan-600'
+                      : ''
+                      }`}
                     onClick={() => setLeaveDuration('half_day_am')}
                     disabled={!startDate || !endDate || startDate !== endDate}
                   >
@@ -538,11 +595,10 @@ export default function LeaveRequestPage() {
                     variant={
                       leaveDuration === 'half_day_pm' ? 'default' : 'outline'
                     }
-                    className={`flex-1 ${
-                      leaveDuration === 'half_day_pm'
-                        ? 'bg-cyan-500 hover:bg-cyan-600'
-                        : ''
-                    }`}
+                    className={`flex-1 ${leaveDuration === 'half_day_pm'
+                      ? 'bg-cyan-500 hover:bg-cyan-600'
+                      : ''
+                      }`}
                     onClick={() => setLeaveDuration('half_day_pm')}
                     disabled={!startDate || !endDate || startDate !== endDate}
                   >
@@ -662,13 +718,13 @@ export default function LeaveRequestPage() {
               <div className="space-y-2">
                 <Label htmlFor="attachment">
                   Attachment{' '}
-                  {selectedLeaveTypeId === 7 && (
+                  {isDocumentRequired(selectedLeaveTypeId) && (
                     <span className="text-red-500">*</span>
                   )}
                 </Label>
-                {selectedLeaveTypeId === 7 && (
+                {isDocumentRequired(selectedLeaveTypeId) && (
                   <p className="text-sm text-muted-foreground">
-                    Medical certificate is required for sick leave
+                    Please upload {getDocumentConfig(selectedLeaveTypeId)?.documentLabel || 'supporting document'}
                   </p>
                 )}
                 <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 hover:border-gray-400 transition-colors">
@@ -755,7 +811,7 @@ export default function LeaveRequestPage() {
                     !reason ||
                     loading ||
                     isUploading ||
-                    (selectedLeaveTypeId === 7 && !file)
+                    (isDocumentRequired(selectedLeaveTypeId) && !file)
                   }
                 >
                   {loading ? 'Submitting...' : 'Submit Request'}
