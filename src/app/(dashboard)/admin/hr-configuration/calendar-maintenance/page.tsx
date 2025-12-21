@@ -74,6 +74,8 @@ interface HolidayType {
   description: string;
 }
 
+const currentYear = new Date().getFullYear();
+
 export default function CalendarMaintenancePage() {
   const router = useRouter();
   const {
@@ -99,9 +101,7 @@ export default function CalendarMaintenancePage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editingHoliday, setEditingHoliday] = useState<Holiday | null>(null);
-  const [filterYear, setFilterYear] = useState<string>(
-    new Date().getFullYear().toString()
-  );
+  const [filterYear, setFilterYear] = useState<string>(currentYear.toString());
   const [filterType, setFilterType] = useState<string>('all');
   const [filterCountry, setFilterCountry] = useState<string>('1'); // Default Malaysia
 
@@ -329,7 +329,7 @@ export default function CalendarMaintenancePage() {
                 <SelectValue placeholder="Select year" />
               </SelectTrigger>
               <SelectContent>
-                {[2024, 2025, 2026, 2027].map((year) => (
+                {[currentYear, currentYear + 1].map((year) => (
                   <SelectItem key={year} value={year.toString()}>
                     {year}
                   </SelectItem>
@@ -449,11 +449,10 @@ export default function CalendarMaintenancePage() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span
-                          className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                            holiday.is_active
-                              ? 'bg-green-100 text-green-700'
-                              : 'bg-red-100 text-red-800'
-                          }`}
+                          className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${holiday.is_active
+                            ? 'bg-green-100 text-green-700'
+                            : 'bg-red-100 text-red-800'
+                            }`}
                         >
                           {holiday.is_active ? 'Active' : 'Inactive'}
                         </span>
