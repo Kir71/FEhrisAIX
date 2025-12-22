@@ -12,7 +12,7 @@ const api = create({
 // Logout user when receive 401 / error
 api.addResponseTransform((response) => {
   if (response.status === 401) {
-    window.location.href = 'https://sso.jurunilai.com/';
+    window.location.href = process.env.NEXT_PUBLIC_SIGNOUT_URL || '/login';
     useAuthStore.getState().logout();
   }
 });
@@ -21,5 +21,12 @@ export const getStaffStatus = async (branch_id: number) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
   const response = await api.get(`/hr/staff-status?branch_id=${branch_id}`);
+  return response;
+};
+
+export const getAllStaffStatus = async () => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.get(`/hr/staff-status`);
   return response;
 };

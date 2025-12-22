@@ -1,4 +1,4 @@
-import { getStaffStatus } from '@/services/api/staff-status';
+import { getStaffStatus, getAllStaffStatus } from '@/services/api/staff-status';
 import { create } from 'zustand';
 
 export interface LeaveRecord {
@@ -73,6 +73,7 @@ interface StaffStatusState {
 
   // Actions
   getStaffStatus: (branch_id: number) => Promise<void>;
+  getAllStaffStatus: () => Promise<void>;
   clearError: () => void;
   resetStaffStatus: () => void;
 }
@@ -95,6 +96,31 @@ export const useStaffStatusStore = create<StaffStatusState>((set) => ({
       } else {
         set({
           error: 'Failed to fetch staff status',
+          loading: false,
+        });
+      }
+    } catch (error) {
+      set({
+        error:
+          error instanceof Error ? error.message : 'Unknown error occurred',
+        loading: false,
+      });
+    }
+  },
+
+  getAllStaffStatus: async () => {
+    set({ loading: true, error: null });
+    try {
+      const response = await getAllStaffStatus();
+      if (response.ok) {
+        const fullResponse = response.data as StaffStatusResponse;
+        set({
+          staffStatus: fullResponse.data,
+          loading: false,
+        });
+      } else {
+        set({
+          error: 'Failed to fetch all staff status',
           loading: false,
         });
       }

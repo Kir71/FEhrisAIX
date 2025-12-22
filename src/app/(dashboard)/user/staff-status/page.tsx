@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -17,10 +17,10 @@ import {
   Search,
   Users,
   ArrowLeft,
-  User,
   Filter,
   UserCheck,
   Calendar,
+  Building2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
@@ -36,19 +36,50 @@ import {
 } from '@/components/ui/select';
 import useAuthStore from '@/lib/stores/global/user';
 
+// Role IDs that can view all staff status
+const ADMIN_ROLE_IDS = [1, 4];
+
 export default function StaffStatusPage() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDepartmentId, setSelectedDepartmentId] =
     useState<string>('all');
+  const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
   const [departmentOptions, setDepartmentOptions] = useState<
     { id: number; name: string }[]
   >([]);
 
-  const { staffStatus, loading, getStaffStatus } = useStaffStatusStore();
+  const { staffStatus, loading, getStaffStatus, getAllStaffStatus } =
+    useStaffStatusStore();
   const { completeProfile, getEmployeeCompleteProfile } = useEmployeeStore();
   const { getDepartmentById } = useDepartmentStore();
   const { userDetails } = useAuthStore();
+
+  // Check if user has admin role (role_id 1 or 4)
+  const isAdminRole = useMemo(() => {
+    const roleId = completeProfile?.systemAccess?.role_id;
+    return roleId !== undefined && ADMIN_ROLE_IDS.includes(roleId);
+  }, [completeProfile?.systemAccess?.role_id]);
+
+  // Get unique branches from leave records for admin filter
+  const branchOptions = useMemo(() => {
+    if (!isAdminRole || !staffStatus) return [];
+
+    const allLeaves = [
+      ...(staffStatus?.leave_breakdown?.on_leave_today?.records || []),
+      ...(staffStatus?.leave_breakdown?.upcoming_leave?.records || []),
+    ];
+
+    const uniqueBranches = Array.from(
+      new Map(
+        allLeaves
+          .filter((leave) => leave.branch_id && leave.branch)
+          .map((leave) => [leave.branch_id, { id: leave.branch_id, name: leave.branch }])
+      ).values()
+    );
+
+    return uniqueBranches;
+  }, [isAdminRole, staffStatus]);
 
   useEffect(() => {
     if (userDetails?.employee_id) {
@@ -57,10 +88,22 @@ export default function StaffStatusPage() {
   }, [userDetails?.employee_id, getEmployeeCompleteProfile]);
 
   useEffect(() => {
-    if (completeProfile?.employmentInfo?.branch_id) {
-      getStaffStatus(completeProfile.employmentInfo.branch_id);
+    if (completeProfile?.systemAccess?.role_id !== undefined) {
+      if (isAdminRole) {
+        // For admin roles (1 or 4), fetch all staff status
+        getAllStaffStatus();
+      } else if (completeProfile?.employmentInfo?.branch_id) {
+        // For other roles, fetch branch-specific staff status
+        getStaffStatus(completeProfile.employmentInfo.branch_id);
+      }
     }
-  }, [completeProfile?.employmentInfo?.branch_id, getStaffStatus]);
+  }, [
+    completeProfile?.systemAccess?.role_id,
+    completeProfile?.employmentInfo?.branch_id,
+    isAdminRole,
+    getStaffStatus,
+    getAllStaffStatus,
+  ]);
 
   useEffect(() => {
     const fetchDepartmentNames = async () => {
@@ -109,27 +152,19 @@ export default function StaffStatusPage() {
     const matchesSearch =
       staff.employee_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       staff.department.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      staff.leave_type.toLowerCase().includes(searchQuery.toLowerCase());
+      staff.leave_type.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      staff.branch.toLowerCase().includes(searchQuery.toLowerCase());
 
     const matchesDepartment =
       selectedDepartmentId === 'all' ||
       staff.department_id.toString() === selectedDepartmentId;
 
-    return matchesSearch && matchesDepartment;
-  });
+    const matchesBranch =
+      selectedBranchId === 'all' ||
+      staff.branch_id.toString() === selectedBranchId;
 
-  const getStatusColor = (statusType: string) => {
-    switch (statusType) {
-      case 'on_leave':
-        return 'bg-red-100 text-red-800';
-      case 'upcoming':
-        return 'bg-blue-100 text-blue-800';
-      case 'past':
-        return 'bg-green-100 text-green-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
-    }
-  };
+    return matchesSearch && matchesDepartment && matchesBranch;
+  });
 
   const getLeaveTypeColor = (leaveType: string) => {
     switch (leaveType) {
@@ -157,12 +192,12 @@ export default function StaffStatusPage() {
   const onLeaveCount = staffStatus?.summary?.staff_on_leave_today || 0;
   const upcomingCount = staffStatus?.summary?.staff_upcoming_leave || 0;
   const availableToday = staffStatus?.summary?.staff_available_today || 0;
-  const branchName =
-    completeProfile?.employmentInfo?.branch_name || 'Loading...';
 
-  const availableStaff = totalStaff - onLeaveCount;
-  const availablePercentage =
-    totalStaff > 0 ? Math.round((availableStaff / totalStaff) * 100) : 0;
+  // Dynamic title and subtitle based on role
+  const pageTitle = isAdminRole ? 'Organization Staff Status' : 'Branch Staff Status';
+  const pageSubtitle = isAdminRole
+    ? 'All Branches Overview'
+    : completeProfile?.employmentInfo?.branch_name || 'Loading...';
 
   if (loading) {
     return (
@@ -188,6 +223,11 @@ export default function StaffStatusPage() {
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back
               </Button>
+              {isAdminRole && (
+                <Badge variant="secondary" className="bg-blue-100 text-blue-800">
+                  Admin View
+                </Badge>
+              )}
             </div>
           </div>
         </div>
@@ -196,10 +236,8 @@ export default function StaffStatusPage() {
       <div className="px-4 py-8 sm:px-6 lg:px-8">
         <div className="mx-auto">
           <div className="mb-8">
-            <h1 className="text-3xl font-bold tracking-tight">
-              Branch Staff Status
-            </h1>
-            <p className="text-muted-foreground mt-1">{branchName}</p>
+            <h1 className="text-3xl font-bold tracking-tight">{pageTitle}</h1>
+            <p className="text-muted-foreground mt-1">{pageSubtitle}</p>
           </div>
 
           <div className="mb-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -222,7 +260,7 @@ export default function StaffStatusPage() {
                     {totalStaff}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    In this branch
+                    {isAdminRole ? 'Across all branches' : 'In this branch'}
                   </p>
                 </div>
               </CardContent>
@@ -322,6 +360,29 @@ export default function StaffStatusPage() {
                       className="pl-9"
                     />
                   </div>
+                  {/* Branch filter - only visible for admin roles */}
+                  {isAdminRole && branchOptions.length > 0 && (
+                    <Select
+                      value={selectedBranchId}
+                      onValueChange={setSelectedBranchId}
+                    >
+                      <SelectTrigger className="w-full sm:w-48">
+                        <Building2 className="h-4 w-4 mr-2" />
+                        <SelectValue placeholder="All Branches" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Branches</SelectItem>
+                        {branchOptions.map((branch) => (
+                          <SelectItem
+                            key={branch.id}
+                            value={branch.id.toString()}
+                          >
+                            {branch.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
                   <Select
                     value={selectedDepartmentId}
                     onValueChange={setSelectedDepartmentId}
@@ -348,6 +409,7 @@ export default function StaffStatusPage() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Staff Member</TableHead>
+                      {isAdminRole && <TableHead>Branch</TableHead>}
                       <TableHead>Department</TableHead>
                       <TableHead>Leave Type</TableHead>
                       <TableHead>Start Date</TableHead>
@@ -358,7 +420,7 @@ export default function StaffStatusPage() {
                     {filteredStaff.length === 0 ? (
                       <TableRow>
                         <TableCell
-                          colSpan={5}
+                          colSpan={isAdminRole ? 6 : 5}
                           className="text-center text-muted-foreground"
                         >
                           No staff members found
@@ -383,11 +445,16 @@ export default function StaffStatusPage() {
                                   {staff.employee_name}
                                 </p>
                                 <p className="text-sm text-muted-foreground">
-                                  {staff.branch}
+                                  {staff.employee_no}
                                 </p>
                               </div>
                             </div>
                           </TableCell>
+                          {isAdminRole && (
+                            <TableCell>
+                              <Badge variant="outline">{staff.branch}</Badge>
+                            </TableCell>
+                          )}
                           <TableCell>{staff.department}</TableCell>
                           <TableCell>
                             <Badge
