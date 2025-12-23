@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import {
   useParams,
   usePathname,
@@ -62,6 +62,7 @@ import {
   ArrowUpDown,
   FileText,
   Download,
+  Filter,
 } from 'lucide-react';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import { useEmployeeImageStore } from '@/lib/stores/employee/employee-image-store';
@@ -97,6 +98,9 @@ import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useDocumentStore } from '@/lib/stores/hr/document';
+
+// Constants
+const DOCUMENTS_PER_PAGE = 10;
 
 interface LeaveHistoryItem {
   id: number;
@@ -154,6 +158,7 @@ export default function EmployeeDetailPage() {
     getDocumentTypes,
     getDocumentDownloadUrl,
     uploadEmployeeDocument,
+    deleteEmployeeDocument,
   } = useDocumentStore();
 
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
@@ -165,6 +170,8 @@ export default function EmployeeDetailPage() {
   const [deleteFamilyDialogOpen, setDeleteFamilyDialogOpen] = useState(false);
   const [deleteWorkModelDialogOpen, setDeleteWorkModelDialogOpen] =
     useState(false);
+  const [deleteDocumentDialogOpen, setDeleteDocumentDialogOpen] =
+    useState(false);
   const [selectedEducationId, setSelectedEducationId] = useState<number | null>(
     null
   );
@@ -173,6 +180,10 @@ export default function EmployeeDetailPage() {
   const [selectedWorkModelId, setSelectedWorkModelId] = useState<number | null>(
     null
   );
+  const [selectedDocumentId, setSelectedDocumentId] = useState<number | null>(
+    null
+  );
+  const [isDeletingDocument, setIsDeletingDocument] = useState(false);
 
   const [leaveDetailsDialogOpen, setLeaveDetailsDialogOpen] = useState(false);
   const [selectedLeave, setSelectedLeave] = useState<any>(null);
@@ -199,6 +210,11 @@ export default function EmployeeDetailPage() {
   const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
 
   const [documentSearchQuery, setDocumentSearchQuery] = useState('');
+
+  // Document pagination and filter state
+  const [documentCurrentPage, setDocumentCurrentPage] = useState(1);
+  const [selectedDocumentTypeFilter, setSelectedDocumentTypeFilter] =
+    useState<string>('all');
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
@@ -422,6 +438,39 @@ export default function EmployeeDetailPage() {
     }
   };
 
+  const handleDeleteDocument = async () => {
+    if (!selectedDocumentId || !params.id) return;
+
+    setIsDeletingDocument(true);
+    try {
+      const response = await deleteEmployeeDocument(
+        Number(params.id),
+        selectedDocumentId
+      );
+
+      if (response.ok) {
+        toast.success('Success', {
+          description: 'Document deleted successfully',
+        });
+        // Refresh documents list
+        getEmployeeDocuments(Number(params.id));
+        setDeleteDocumentDialogOpen(false);
+        setSelectedDocumentId(null);
+      } else {
+        toast.error('Error', {
+          description: 'Failed to delete document',
+        });
+      }
+    } catch (error) {
+      console.error('Delete error:', error);
+      toast.error('Error', {
+        description: 'Failed to delete document',
+      });
+    } finally {
+      setIsDeletingDocument(false);
+    }
+  };
+
   const handleUploadDocument = async () => {
     if (!selectedFile || !selectedDocumentType || !params.id) {
       toast.error('Error', {
@@ -472,6 +521,60 @@ export default function EmployeeDetailPage() {
     }
   };
 
+  // Get unique document types for filter
+  const uniqueDocumentTypes = useMemo(() => {
+    const types = new Set(employeeDocuments.map((doc) => doc.document_type));
+    return Array.from(types).sort();
+  }, [employeeDocuments]);
+
+  // Filter documents by type and search query
+  const filteredEmploymentDocuments = useMemo(() => {
+    let filtered = employeeDocuments;
+
+    // Apply document type filter
+    if (selectedDocumentTypeFilter !== 'all') {
+      filtered = filtered.filter(
+        (doc) => doc.document_type === selectedDocumentTypeFilter
+      );
+    }
+
+    // Apply search query filter
+    if (documentSearchQuery) {
+      const searchLower = documentSearchQuery.toLowerCase();
+      filtered = filtered.filter((doc) => {
+        const typeMatch = doc.document_type.toLowerCase().includes(searchLower);
+        const fileNameMatch = doc.file_name.toLowerCase().includes(searchLower);
+        return typeMatch || fileNameMatch;
+      });
+    }
+
+    return filtered;
+  }, [employeeDocuments, selectedDocumentTypeFilter, documentSearchQuery]);
+
+  // Pagination calculations for documents
+  const totalDocumentPages = Math.ceil(
+    filteredEmploymentDocuments.length / DOCUMENTS_PER_PAGE
+  );
+
+  const paginatedDocuments = useMemo(() => {
+    const startIndex = (documentCurrentPage - 1) * DOCUMENTS_PER_PAGE;
+    const endIndex = startIndex + DOCUMENTS_PER_PAGE;
+    return filteredEmploymentDocuments.slice(startIndex, endIndex);
+  }, [filteredEmploymentDocuments, documentCurrentPage]);
+
+  // Reset to page 1 when filter changes
+  useEffect(() => {
+    setDocumentCurrentPage(1);
+  }, [selectedDocumentTypeFilter, documentSearchQuery]);
+
+  const handleDocumentPageChange = (page: number) => {
+    setDocumentCurrentPage(page);
+  };
+
+  const handleDocumentTypeFilterChange = (value: string) => {
+    setSelectedDocumentTypeFilter(value);
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -512,22 +615,7 @@ export default function EmployeeDetailPage() {
 
   const hasImage = personalInfo?.img_url;
 
-  const employmentDocuments = employeeDocuments.filter(
-    (doc) => doc.document_category === 'EMPLOYMENT'
-  );
-  const employmentDocumentTypes = documentTypes.filter(
-    (type) => type.category === 'EMPLOYMENT'
-  );
-
-  const filteredEmploymentDocuments = employmentDocuments.filter((doc) => {
-    if (!documentSearchQuery) return true;
-
-    const searchLower = documentSearchQuery.toLowerCase();
-    const typeMatch = doc.document_type.toLowerCase().includes(searchLower);
-    const fileNameMatch = doc.file_name.toLowerCase().includes(searchLower);
-
-    return typeMatch || fileNameMatch;
-  });
+  const employmentDocumentTypes = documentTypes;
 
   return (
     <div className="min-h-screen bg-background">
@@ -1943,17 +2031,9 @@ export default function EmployeeDetailPage() {
 
           <TabsContent value="documents" className="space-y-6 mt-6">
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-                <CardTitle>Documents</CardTitle>
-                <div className="flex items-center gap-2">
-                  <div className="relative">
-                    <Input
-                      placeholder="Search by type or file name..."
-                      value={documentSearchQuery}
-                      onChange={(e) => setDocumentSearchQuery(e.target.value)}
-                      className="w-[300px]"
-                    />
-                  </div>
+              <CardHeader className="flex flex-col gap-4 space-y-0 pb-4">
+                <div className="flex flex-row items-center justify-between">
+                  <CardTitle>Documents</CardTitle>
                   <Button
                     size="sm"
                     className="bg-blue-600 hover:bg-blue-700"
@@ -1962,6 +2042,37 @@ export default function EmployeeDetailPage() {
                     <Upload className="h-4 w-4 mr-2" />
                     Upload Document
                   </Button>
+                </div>
+
+                {/* Filter and Search Row */}
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-2">
+                    <Filter className="h-4 w-4 text-muted-foreground" />
+                    <Select
+                      value={selectedDocumentTypeFilter}
+                      onValueChange={handleDocumentTypeFilterChange}
+                    >
+                      <SelectTrigger className="w-[200px]">
+                        <SelectValue placeholder="Filter by type" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Types</SelectItem>
+                        {uniqueDocumentTypes.map((type) => (
+                          <SelectItem key={type} value={type}>
+                            {type}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="relative">
+                    <Input
+                      placeholder="Search by type or file name..."
+                      value={documentSearchQuery}
+                      onChange={(e) => setDocumentSearchQuery(e.target.value)}
+                      className="w-full sm:w-[300px]"
+                    />
+                  </div>
                 </div>
               </CardHeader>
               <CardContent>
@@ -1974,117 +2085,197 @@ export default function EmployeeDetailPage() {
                       </p>
                     </div>
                   </div>
-                ) : filteredEmploymentDocuments.length > 0 ? (
-                  <TooltipProvider>
-                    <div className="rounded-lg border overflow-hidden">
-                      <Table>
-                        <TableHeader>
-                          <TableRow className="bg-muted/50">
-                            <TableHead className="font-semibold">
-                              Type
-                            </TableHead>
-                            <TableHead className="font-semibold">
-                              Document No
-                            </TableHead>
-                            <TableHead className="font-semibold">
-                              File Name
-                            </TableHead>
-                            <TableHead className="font-semibold">
-                              Uploaded
-                            </TableHead>
-                            <TableHead className="text-right font-semibold">
-                              Actions
-                            </TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {filteredEmploymentDocuments.map((doc) => (
-                            <TableRow
-                              key={doc.id}
-                              className="hover:bg-muted/30 transition-colors"
-                            >
-                              <TableCell>
-                                <Badge
-                                  variant="secondary"
-                                  className="font-medium"
-                                >
-                                  {doc.document_type}
-                                </Badge>
-                              </TableCell>
-                              <TableCell className="font-mono text-sm">
-                                {doc.document_no || (
-                                  <span className="text-muted-foreground">
-                                    N/A
-                                  </span>
-                                )}
-                              </TableCell>
-                              <TableCell className="max-w-[250px]">
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <div className="truncate cursor-help text-sm">
-                                      {doc.file_name}
-                                    </div>
-                                  </TooltipTrigger>
-                                  <TooltipContent
-                                    side="top"
-                                    className="max-w-md"
-                                  >
-                                    <p className="break-all">{doc.file_name}</p>
-                                  </TooltipContent>
-                                </Tooltip>
-                              </TableCell>
-                              <TableCell className="text-sm text-muted-foreground">
-                                {formatDate(doc.uploaded_at)}
-                              </TableCell>
-                              <TableCell className="text-right">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="hover:bg-primary/10 hover:text-primary"
-                                  onClick={() => handleDownloadDocument(doc.id)}
-                                  disabled={downloadingDocId === doc.id}
-                                >
-                                  {downloadingDocId === doc.id ? (
-                                    <>
-                                      <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-                                      <span className="text-xs">
-                                        Downloading...
-                                      </span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Download className="h-4 w-4 mr-1" />
-                                      <span className="text-xs">Download</span>
-                                    </>
-                                  )}
-                                </Button>
-                              </TableCell>
+                ) : paginatedDocuments.length > 0 ? (
+                  <div className="space-y-4">
+                    <TooltipProvider>
+                      <div className="rounded-lg border overflow-hidden">
+                        <Table>
+                          <TableHeader>
+                            <TableRow className="bg-muted/50">
+                              <TableHead className="font-semibold">
+                                Type
+                              </TableHead>
+                              <TableHead className="font-semibold">
+                                Document No
+                              </TableHead>
+                              <TableHead className="font-semibold">
+                                File Name
+                              </TableHead>
+                              <TableHead className="font-semibold">
+                                Uploaded
+                              </TableHead>
+                              <TableHead className="text-right font-semibold">
+                                Actions
+                              </TableHead>
                             </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </div>
-                  </TooltipProvider>
+                          </TableHeader>
+                          <TableBody>
+                            {paginatedDocuments.map((doc) => (
+                              <TableRow
+                                key={doc.id}
+                                className="hover:bg-muted/30 transition-colors"
+                              >
+                                <TableCell>
+                                  <Badge
+                                    variant="secondary"
+                                    className="font-medium"
+                                  >
+                                    {doc.document_type}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="font-mono text-sm">
+                                  {doc.document_no || (
+                                    <span className="text-muted-foreground">
+                                      N/A
+                                    </span>
+                                  )}
+                                </TableCell>
+                                <TableCell className="max-w-[250px]">
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <div className="truncate cursor-help text-sm">
+                                        {doc.file_name}
+                                      </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent
+                                      side="top"
+                                      className="max-w-md"
+                                    >
+                                      <p className="break-all">
+                                        {doc.file_name}
+                                      </p>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </TableCell>
+                                <TableCell className="text-sm text-muted-foreground">
+                                  {formatDate(doc.uploaded_at)}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="hover:bg-primary/10 hover:text-primary"
+                                      onClick={() =>
+                                        handleDownloadDocument(doc.id)
+                                      }
+                                      disabled={downloadingDocId === doc.id}
+                                    >
+                                      {downloadingDocId === doc.id ? (
+                                        <>
+                                          <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                                          <span className="text-xs">
+                                            Downloading...
+                                          </span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Download className="h-4 w-4 mr-1" />
+                                          <span className="text-xs">
+                                            Download
+                                          </span>
+                                        </>
+                                      )}
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="hover:bg-red-100 hover:text-red-600"
+                                      onClick={() => {
+                                        setSelectedDocumentId(doc.id);
+                                        setDeleteDocumentDialogOpen(true);
+                                      }}
+                                    >
+                                      <Trash2 className="h-4 w-4 mr-1" />
+                                      <span className="text-xs">Delete</span>
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </TooltipProvider>
+
+                    {/* Pagination Controls */}
+                    {totalDocumentPages > 1 && (
+                      <div className="flex items-center justify-between border-t pt-4">
+                        <p className="text-sm text-muted-foreground">
+                          Showing{' '}
+                          {(documentCurrentPage - 1) * DOCUMENTS_PER_PAGE + 1} to{' '}
+                          {Math.min(
+                            documentCurrentPage * DOCUMENTS_PER_PAGE,
+                            filteredEmploymentDocuments.length
+                          )}{' '}
+                          of {filteredEmploymentDocuments.length} documents
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              handleDocumentPageChange(documentCurrentPage - 1)
+                            }
+                            disabled={documentCurrentPage === 1}
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                            Previous
+                          </Button>
+                          <div className="flex items-center gap-1">
+                            {Array.from(
+                              { length: totalDocumentPages },
+                              (_, i) => i + 1
+                            ).map((page) => (
+                              <Button
+                                key={page}
+                                variant={
+                                  documentCurrentPage === page
+                                    ? 'default'
+                                    : 'outline'
+                                }
+                                size="sm"
+                                className="w-8 h-8 p-0"
+                                onClick={() => handleDocumentPageChange(page)}
+                              >
+                                {page}
+                              </Button>
+                            ))}
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              handleDocumentPageChange(documentCurrentPage + 1)
+                            }
+                            disabled={
+                              documentCurrentPage === totalDocumentPages
+                            }
+                          >
+                            Next
+                            <ChevronRight className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : filteredEmploymentDocuments.length === 0 &&
+                  (selectedDocumentTypeFilter !== 'all' ||
+                    documentSearchQuery) ? (
+                  <div className="text-center py-12">
+                    <Filter className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
+                    <p className="text-muted-foreground">No Documents Found</p>
+                    <p className="text-sm text-muted-foreground">
+                      Try adjusting your filter or search query
+                    </p>
+                  </div>
                 ) : (
                   <div className="text-center py-12">
                     <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
-                    {documentSearchQuery ? (
-                      <>
-                        <p className="text-muted-foreground">
-                          No documents found
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          Try adjusting your search query
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        <p className="text-muted-foreground">No Documents</p>
-                        <p className="text-sm text-muted-foreground">
-                          Employee documents will appear here once uploaded.
-                        </p>
-                      </>
-                    )}
+                    <p className="text-muted-foreground">No Documents</p>
+                    <p className="text-sm text-muted-foreground">
+                      Employee documents will appear here once uploaded.
+                    </p>
                   </div>
                 )}
               </CardContent>
@@ -2225,6 +2416,41 @@ export default function EmployeeDetailPage() {
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* Delete Document Dialog */}
+      <AlertDialog
+        open={deleteDocumentDialogOpen}
+        onOpenChange={setDeleteDocumentDialogOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Document</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this document? This action cannot
+              be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeletingDocument}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteDocument}
+              disabled={isDeletingDocument}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              {isDeletingDocument ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                'Delete'
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <Dialog
         open={leaveDetailsDialogOpen}
         onOpenChange={setLeaveDetailsDialogOpen}
@@ -2332,8 +2558,8 @@ export default function EmployeeDetailPage() {
                           {day.day_type === 'full_day'
                             ? 'Full Day'
                             : day.day_type === 'half_day_am'
-                            ? 'Half Day A.M.'
-                            : 'Half Day P.M.'}
+                              ? 'Half Day A.M.'
+                              : 'Half Day P.M.'}
                         </Badge>
                       </div>
                     ))}
