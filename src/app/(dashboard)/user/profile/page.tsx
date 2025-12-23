@@ -23,10 +23,13 @@ import {
   ArrowLeft,
   CheckCircle2,
   Download,
+  ChevronLeft,
+  ChevronRight,
+  Filter,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import useAuthStore from '@/lib/stores/global/user';
 import {
@@ -43,8 +46,18 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { toast } from 'sonner';
 import { useDocumentStore } from '@/lib/stores/hr/document';
+
+// Constants
+const DOCUMENTS_PER_PAGE = 10;
 
 // Helper Components
 function InfoRow({
@@ -104,6 +117,10 @@ export default function ProfilePage() {
   const [urlPrefix, setUrlPrefix] = useState('');
   const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState('overview');
+
+  // Document pagination and filter state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [selectedDocumentType, setSelectedDocumentType] = useState<string>('all');
 
   const { completeProfile, loading, error, getEmployeeCompleteProfile } =
     useEmployeeStore();
@@ -182,6 +199,43 @@ export default function ProfilePage() {
     }
   };
 
+  // Get unique document types for filter
+  const documentTypes = useMemo(() => {
+    const types = new Set(employeeDocuments.map((doc) => doc.document_type));
+    return Array.from(types).sort();
+  }, [employeeDocuments]);
+
+  // Filter and paginate documents
+  const filteredDocuments = useMemo(() => {
+    if (selectedDocumentType === 'all') {
+      return employeeDocuments;
+    }
+    return employeeDocuments.filter(
+      (doc) => doc.document_type === selectedDocumentType
+    );
+  }, [employeeDocuments, selectedDocumentType]);
+
+  const totalPages = Math.ceil(filteredDocuments.length / DOCUMENTS_PER_PAGE);
+
+  const paginatedDocuments = useMemo(() => {
+    const startIndex = (currentPage - 1) * DOCUMENTS_PER_PAGE;
+    const endIndex = startIndex + DOCUMENTS_PER_PAGE;
+    return filteredDocuments.slice(startIndex, endIndex);
+  }, [filteredDocuments, currentPage]);
+
+  // Reset to page 1 when filter changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedDocumentType]);
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
+
+  const handleDocumentTypeChange = (value: string) => {
+    setSelectedDocumentType(value);
+  };
+
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -227,11 +281,6 @@ export default function ProfilePage() {
     emergencyContacts,
   } = completeProfile;
   const fullName = `${basicInfo.first_name} ${basicInfo.last_name}`;
-  const employmentDocuments = employeeDocuments.filter(
-    (doc) =>
-      doc.document_category === 'EMPLOYMENT' ||
-      doc.document_category === 'STATUTORY'
-  );
 
   return (
     <div className="min-h-screen bg-background">
@@ -788,12 +837,37 @@ export default function ProfilePage() {
               <TabsContent value="documents" className="space-y-6">
                 <Card className="shadow-sm">
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <div className="rounded-lg bg-indigo-100 p-2 text-indigo-600">
-                        <FileText className="h-5 w-5" />
-                      </div>
-                      Documents
-                    </CardTitle>
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                      <CardTitle className="flex items-center gap-2">
+                        <div className="rounded-lg bg-indigo-100 p-2 text-indigo-600">
+                          <FileText className="h-5 w-5" />
+                        </div>
+                        Documents
+                      </CardTitle>
+
+                      {/* Filter Section */}
+                      {employeeDocuments.length > 0 && (
+                        <div className="flex items-center gap-2">
+                          <Filter className="h-4 w-4 text-muted-foreground" />
+                          <Select
+                            value={selectedDocumentType}
+                            onValueChange={handleDocumentTypeChange}
+                          >
+                            <SelectTrigger className="w-[180px]">
+                              <SelectValue placeholder="Filter by type" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="all">All Types</SelectItem>
+                              {documentTypes.map((type) => (
+                                <SelectItem key={type} value={type}>
+                                  {type}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+                    </div>
                   </CardHeader>
                   <CardContent>
                     {documentsLoading ? (
@@ -805,103 +879,167 @@ export default function ProfilePage() {
                           </p>
                         </div>
                       </div>
-                    ) : employmentDocuments.length > 0 ? (
-                      <TooltipProvider>
-                        <div className="rounded-lg border overflow-hidden">
-                          <Table>
-                            <TableHeader>
-                              <TableRow className="bg-muted/50">
-                                <TableHead className="font-semibold">
-                                  Type
-                                </TableHead>
-                                <TableHead className="font-semibold">
-                                  Document No
-                                </TableHead>
-                                <TableHead className="font-semibold">
-                                  File Name
-                                </TableHead>
-                                <TableHead className="font-semibold">
-                                  Uploaded
-                                </TableHead>
-                                <TableHead className="text-right font-semibold">
-                                  Actions
-                                </TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {employmentDocuments.map((doc, index) => (
-                                <TableRow
-                                  key={doc.id}
-                                  className="hover:bg-muted/30 transition-colors"
-                                >
-                                  <TableCell>
-                                    <Badge
-                                      variant="secondary"
-                                      className="font-medium"
-                                    >
-                                      {doc.document_type}
-                                    </Badge>
-                                  </TableCell>
-                                  <TableCell className="font-mono text-sm">
-                                    {doc.document_no || (
-                                      <span className="text-muted-foreground">
-                                        N/A
-                                      </span>
-                                    )}
-                                  </TableCell>
-                                  <TableCell className="max-w-[250px]">
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <div className="truncate cursor-help text-sm">
-                                          {doc.file_name}
-                                        </div>
-                                      </TooltipTrigger>
-                                      <TooltipContent
-                                        side="top"
-                                        className="max-w-md"
-                                      >
-                                        <p className="break-all">
-                                          {doc.file_name}
-                                        </p>
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  </TableCell>
-                                  <TableCell className="text-sm text-muted-foreground">
-                                    {formatDate(doc.uploaded_at)}
-                                  </TableCell>
-                                  <TableCell className="text-right">
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      className="hover:bg-primary/10 hover:text-primary"
-                                      onClick={() =>
-                                        handleDownloadDocument(doc.id)
-                                      }
-                                      disabled={downloadingDocId === doc.id}
-                                    >
-                                      {downloadingDocId === doc.id ? (
-                                        <>
-                                          <div className="h-4 w-4 mr-1 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                                          <span className="text-xs">
-                                            Downloading...
-                                          </span>
-                                        </>
-                                      ) : (
-                                        <>
-                                          <Download className="h-4 w-4 mr-1" />
-                                          <span className="text-xs">
-                                            Download
-                                          </span>
-                                        </>
-                                      )}
-                                    </Button>
-                                  </TableCell>
+                    ) : paginatedDocuments.length > 0 ? (
+                      <div className="space-y-4">
+                        <TooltipProvider>
+                          <div className="rounded-lg border overflow-hidden">
+                            <Table>
+                              <TableHeader>
+                                <TableRow className="bg-muted/50">
+                                  <TableHead className="font-semibold">
+                                    Type
+                                  </TableHead>
+                                  <TableHead className="font-semibold">
+                                    Document No
+                                  </TableHead>
+                                  <TableHead className="font-semibold">
+                                    File Name
+                                  </TableHead>
+                                  <TableHead className="font-semibold">
+                                    Uploaded
+                                  </TableHead>
+                                  <TableHead className="text-right font-semibold">
+                                    Actions
+                                  </TableHead>
                                 </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </div>
-                      </TooltipProvider>
+                              </TableHeader>
+                              <TableBody>
+                                {paginatedDocuments.map((doc) => (
+                                  <TableRow
+                                    key={doc.id}
+                                    className="hover:bg-muted/30 transition-colors"
+                                  >
+                                    <TableCell>
+                                      <Badge
+                                        variant="secondary"
+                                        className="font-medium"
+                                      >
+                                        {doc.document_type}
+                                      </Badge>
+                                    </TableCell>
+                                    <TableCell className="font-mono text-sm">
+                                      {doc.document_no || (
+                                        <span className="text-muted-foreground">
+                                          N/A
+                                        </span>
+                                      )}
+                                    </TableCell>
+                                    <TableCell className="max-w-[250px]">
+                                      <Tooltip>
+                                        <TooltipTrigger asChild>
+                                          <div className="truncate cursor-help text-sm">
+                                            {doc.file_name}
+                                          </div>
+                                        </TooltipTrigger>
+                                        <TooltipContent
+                                          side="top"
+                                          className="max-w-md"
+                                        >
+                                          <p className="break-all">
+                                            {doc.file_name}
+                                          </p>
+                                        </TooltipContent>
+                                      </Tooltip>
+                                    </TableCell>
+                                    <TableCell className="text-sm text-muted-foreground">
+                                      {formatDate(doc.uploaded_at)}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="hover:bg-primary/10 hover:text-primary"
+                                        onClick={() =>
+                                          handleDownloadDocument(doc.id)
+                                        }
+                                        disabled={downloadingDocId === doc.id}
+                                      >
+                                        {downloadingDocId === doc.id ? (
+                                          <>
+                                            <div className="h-4 w-4 mr-1 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                                            <span className="text-xs">
+                                              Downloading...
+                                            </span>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <Download className="h-4 w-4 mr-1" />
+                                            <span className="text-xs">
+                                              Download
+                                            </span>
+                                          </>
+                                        )}
+                                      </Button>
+                                    </TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        </TooltipProvider>
+
+                        {/* Pagination Controls */}
+                        {totalPages > 1 && (
+                          <div className="flex items-center justify-between border-t pt-4">
+                            <p className="text-sm text-muted-foreground">
+                              Showing{' '}
+                              {(currentPage - 1) * DOCUMENTS_PER_PAGE + 1} to{' '}
+                              {Math.min(
+                                currentPage * DOCUMENTS_PER_PAGE,
+                                filteredDocuments.length
+                              )}{' '}
+                              of {filteredDocuments.length} documents
+                            </p>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handlePageChange(currentPage - 1)}
+                                disabled={currentPage === 1}
+                              >
+                                <ChevronLeft className="h-4 w-4" />
+                                Previous
+                              </Button>
+                              <div className="flex items-center gap-1">
+                                {Array.from(
+                                  { length: totalPages },
+                                  (_, i) => i + 1
+                                ).map((page) => (
+                                  <Button
+                                    key={page}
+                                    variant={
+                                      currentPage === page
+                                        ? 'default'
+                                        : 'outline'
+                                    }
+                                    size="sm"
+                                    className="w-8 h-8 p-0"
+                                    onClick={() => handlePageChange(page)}
+                                  >
+                                    {page}
+                                  </Button>
+                                ))}
+                              </div>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handlePageChange(currentPage + 1)}
+                                disabled={currentPage === totalPages}
+                              >
+                                Next
+                                <ChevronRight className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ) : filteredDocuments.length === 0 &&
+                      selectedDocumentType !== 'all' ? (
+                      <EmptyState
+                        icon={<Filter className="h-8 w-8" />}
+                        title="No Documents Found"
+                        description={`No documents found for type "${selectedDocumentType}". Try selecting a different filter.`}
+                      />
                     ) : (
                       <EmptyState
                         icon={<FileText className="h-8 w-8" />}
