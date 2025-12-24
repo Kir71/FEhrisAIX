@@ -13,6 +13,7 @@ import {
   updateEmergencyContact,
   getManagersList,
   updateEmployeeEmployement,
+  getAllActiveEmployees
 } from '@/services/api/employee';
 
 export interface Employee {
@@ -557,6 +558,7 @@ interface EmployeeState {
   loading: boolean;
   error: string | null;
   getAllEmployees: () => Promise<void>;
+  getAllActiveEmployees: () => Promise<void>;
   getEmployeeById: (id: number) => Promise<ApiResponse<any>>;
   getEmployeeCompleteProfile: (id: number) => Promise<ApiResponse<any>>;
   getEmployeePersonal: (id: number) => Promise<ApiResponse<any>>;
@@ -601,6 +603,31 @@ export const useEmployeeStore = create<EmployeeState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const response = await getAllEmployees();
+      if (response.ok) {
+        const fullResponse = response.data as EmployeeListObject;
+        set({
+          employees: fullResponse.data.employees,
+          loading: false,
+        });
+      } else {
+        set({
+          error: 'Failed to fetch employees',
+          loading: false,
+        });
+      }
+    } catch (error) {
+      set({
+        error:
+          error instanceof Error ? error.message : 'Unknown error occurred',
+        loading: false,
+      });
+    }
+  },
+
+  getAllActiveEmployees: async () => {
+    set({ loading: true, error: null });
+    try {
+      const response = await getAllActiveEmployees();
       if (response.ok) {
         const fullResponse = response.data as EmployeeListObject;
         set({

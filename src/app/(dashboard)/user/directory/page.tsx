@@ -54,7 +54,7 @@ type Employee = {
 
 export default function DirectoryPage() {
   const router = useRouter();
-  const { employees, loading, getAllEmployees } = useEmployeeStore();
+  const { employees, loading, getAllActiveEmployees } = useEmployeeStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [view, setView] = useState<'card' | 'table'>('card');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -63,7 +63,7 @@ export default function DirectoryPage() {
     useState<Employee | null>(null);
 
   useEffect(() => {
-    getAllEmployees();
+    getAllActiveEmployees();
   }, []);
 
   useEffect(() => {

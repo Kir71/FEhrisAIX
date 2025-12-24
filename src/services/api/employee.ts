@@ -36,6 +36,13 @@ export const getAllEmployees = async () => {
   return response;
 };
 
+export const getAllActiveEmployees = async () => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.get(`/hr/employees/active`);
+  return response;
+};
+
 export const getEmployeeById = async (id: number) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
