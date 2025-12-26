@@ -328,7 +328,7 @@ export default function LeaveTypePage() {
                       className="rounded"
                     />
                     <Label htmlFor="requires_medical_cert">
-                      Requires Medical Certificate
+                      Requires Supporting Document
                     </Label>
                   </div>
                 </div>

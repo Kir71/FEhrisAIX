@@ -229,21 +229,21 @@ export default function LeaveRequestPage() {
       try {
         const docConfig = getDocumentConfig(selectedLeaveTypeId);
 
-        if (!docConfig) {
-          toast.error('Error', {
-            description: 'Document configuration not found for this leave type.',
-          });
-          setIsUploading(false);
-          return;
-        }
+        // If no config exists for this leave type, use a generic "OTHER" document type
+        const effectiveDocConfig = docConfig || {
+          documentCode: 'OTHER',
+          documentLabel: 'supporting document',
+          noteTemplate: (start: string, end: string) => `Leave supporting document from ${start} to ${end}`,
+          tags: ['leave'],
+        };
 
         const requiredDocType = documentTypes.find(
-          (dt) => dt.code === docConfig.documentCode
+          (dt) => dt.code === effectiveDocConfig.documentCode
         );
 
         if (!requiredDocType) {
           toast.error('Error', {
-            description: `Required document type (${docConfig.documentCode}) not found. Please contact administrator.`,
+            description: `Required document type (${effectiveDocConfig.documentCode}) not found. Please contact administrator.`,
           });
           setIsUploading(false);
           return;
@@ -257,8 +257,8 @@ export default function LeaveRequestPage() {
           document_no: documentNo,
           issue_date: startDate,
           expiry_date: endDate,
-          notes: docConfig.noteTemplate(startDate, endDate),
-          tags: docConfig.tags,
+          notes: effectiveDocConfig.noteTemplate(startDate, endDate),
+          tags: effectiveDocConfig.tags,
         };
 
         const uploadResponse = await uploadEmployeeDocument(

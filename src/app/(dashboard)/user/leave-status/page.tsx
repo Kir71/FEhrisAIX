@@ -860,7 +860,7 @@ export default function LeaveStatusPage() {
                         </div>
                         <div>
                           <p className="text-sm font-medium text-blue-900">
-                            Medical Certificate
+                            Supporting Document
                           </p>
                           <p className="text-xs text-blue-700">
                             Click to view or download
