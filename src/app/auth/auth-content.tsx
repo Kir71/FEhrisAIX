@@ -96,41 +96,6 @@ export default function AuthContent() {
 
         }, 500);
 
-        //----------------------------------
-        
-        // storage.removeItem('sso_token');
-        // clearUserData();
-        // const token: string | null = searchParams.get('token');
-
-        // if (!token) {
-        //   window.location.href =
-        //     process.env.NEXT_PUBLIC_SIGNOUT_URL || '/login';
-        //   return;
-        // }
-        // storage.setItem('sso_token', token);
-        // storage.setItem('loggedIn', '1');
-        // getJWTProfile(token);
-
-        // const currentUserProfile = useAuthStore.getState().userProfile;
-
-        // if (currentUserProfile && currentUserProfile[0]?.username) {
-        //   const usernameLowerCases =
-        //     currentUserProfile[0].username.toLowerCase();
-        //   await getFnUserDetails(usernameLowerCases);
-
-        //   setIsLoading(false);
-        //   setAuthComplete(true);
-
-        //   // Fetch role AFTER auth completes with new token
-        //   const userDetailsState = useAuthStore.getState().userDetails;
-        //   if (userDetailsState?.employee_id) {
-        //     await getEmployeeRole(Number(userDetailsState.employee_id));
-        //   }
-        // } else {
-        //   setError('Unable to extract user information from token');
-        //   setIsLoading(false);
-        // }
-
       } catch {
         setError('Authentication failed');
         setIsLoading(false);
