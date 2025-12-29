@@ -465,43 +465,38 @@ export default function CalendarPage() {
                 return (
                   <div
                     key={index}
-                    className={`min-h-[130px] border-b border-r p-3 last:border-r-0 transition-colors hover:bg-muted/30 ${
-                      !dayInfo.isCurrentMonth ? 'bg-muted/10' : 'bg-background'
-                    } ${index >= days.length - 7 ? 'border-b-0' : ''}`}
+                    className={`min-h-[130px] border-b border-r p-3 last:border-r-0 transition-colors hover:bg-muted/30 ${!dayInfo.isCurrentMonth ? 'bg-muted/10' : 'bg-background'
+                      } ${index >= days.length - 7 ? 'border-b-0' : ''}`}
                   >
                     <div
-                      className={`mb-2 flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium transition-all ${
-                        isToday
+                      className={`mb-2 flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium transition-all ${isToday
                           ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white font-bold shadow-md shadow-blue-500/30'
                           : ''
-                      } ${
-                        !dayInfo.isCurrentMonth
+                        } ${!dayInfo.isCurrentMonth
                           ? 'text-muted-foreground/50'
                           : 'text-foreground'
-                      }`}
+                        }`}
                     >
                       {dayInfo.day}
                     </div>
                     <div
-                      className={`space-y-1.5 ${
-                        dayEvents.length > 3
+                      className={`space-y-1.5 ${dayEvents.length > 3
                           ? 'max-h-[85px] overflow-y-auto pr-1'
                           : ''
-                      }`}
+                        }`}
                     >
                       {dayEvents.map((event) => (
                         <button
                           key={`${event.type}-${event.id}-${event.date}`}
                           onClick={() => handleEventClick(event)}
-                          className={`w-full rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-all hover:scale-[1.02] hover:shadow-md ${
-                            event.type === 'leave'
+                          className={`w-full rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-all hover:scale-[1.02] hover:shadow-md ${event.type === 'leave'
                               ? 'bg-gradient-to-r from-emerald-50 to-emerald-100 border border-emerald-200 text-emerald-900 hover:from-emerald-100 hover:to-emerald-200 hover:shadow-emerald-200/50'
                               : event.type === 'birthday'
-                              ? 'bg-gradient-to-r from-pink-50 to-pink-100 border border-pink-200 text-pink-900 hover:from-pink-100 hover:to-pink-200 hover:shadow-pink-200/50'
-                              : event.type === 'anniversary'
-                              ? 'bg-gradient-to-r from-amber-50 to-amber-100 border border-amber-200 text-amber-900 hover:from-amber-100 hover:to-amber-200 hover:shadow-amber-200/50'
-                              : 'bg-gradient-to-r from-purple-50 to-purple-100 border border-purple-200 text-purple-900 hover:from-purple-100 hover:to-purple-200 hover:shadow-purple-200/50'
-                          }`}
+                                ? 'bg-gradient-to-r from-pink-50 to-pink-100 border border-pink-200 text-pink-900 hover:from-pink-100 hover:to-pink-200 hover:shadow-pink-200/50'
+                                : event.type === 'anniversary'
+                                  ? 'bg-gradient-to-r from-amber-50 to-amber-100 border border-amber-200 text-amber-900 hover:from-amber-100 hover:to-amber-200 hover:shadow-amber-200/50'
+                                  : 'bg-gradient-to-r from-purple-50 to-purple-100 border border-purple-200 text-purple-900 hover:from-purple-100 hover:to-purple-200 hover:shadow-purple-200/50'
+                            }`}
                         >
                           <div className="truncate font-semibold">
                             {event.title}
@@ -528,8 +523,8 @@ export default function CalendarPage() {
                 ? selectedEvent.leaveData?.employee_name
                 : selectedEvent?.type === 'birthday' ||
                   selectedEvent?.type === 'anniversary'
-                ? selectedEvent.celebrationData?.name
-                : selectedHoliday?.holiday_name || selectedEvent?.title}
+                  ? selectedEvent.celebrationData?.name
+                  : selectedHoliday?.holiday_name || selectedEvent?.title}
             </DialogTitle>
             <DialogDescription className="text-base">
               {selectedEvent?.type === 'leave' && selectedEvent.leaveData ? (
@@ -565,7 +560,7 @@ export default function CalendarPage() {
           <div className="space-y-4 py-4">
             {(selectedEvent?.type === 'birthday' ||
               selectedEvent?.type === 'anniversary') &&
-            selectedEvent.celebrationData ? (
+              selectedEvent.celebrationData ? (
               <>
                 <div className="flex items-center gap-4 pb-4 border-b">
                   <Avatar className="h-14 w-14 ring-2 ring-primary/20 ring-offset-2">
@@ -633,7 +628,9 @@ export default function CalendarPage() {
                       )}
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground font-medium">
-                        Birthday Date:
+                        {selectedEvent.type === 'birthday'
+                          ? 'Birthday Date:'
+                          : 'Anniversary Date:'}
                       </span>
                       <span className="font-semibold">
                         {formatDateWithoutYear(
@@ -709,11 +706,11 @@ export default function CalendarPage() {
 
                     {(selectedHoliday?.description ||
                       selectedEvent.description) && (
-                      <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
-                        {selectedHoliday?.description ||
-                          selectedEvent.description}
-                      </p>
-                    )}
+                        <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+                          {selectedHoliday?.description ||
+                            selectedEvent.description}
+                        </p>
+                      )}
 
                     {selectedHoliday && (
                       <div className="space-y-3 border-t pt-4">
