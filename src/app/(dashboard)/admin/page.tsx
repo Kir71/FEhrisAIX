@@ -61,6 +61,7 @@ type TableEmployee = {
   name: string;
   avatar: string;
   jobTitle: string;
+  branch: string;
   department: string;
   employmentType: string;
   workModel: string;
@@ -77,6 +78,7 @@ const HomePage = () => {
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('all');
+  const [branchFilter, setBranchFilter] = useState('all');
 
   const { stats, getDashboardStats } = useDashboardStore();
   const { employees, getAllEmployees } = useEmployeeStore();
@@ -128,6 +130,7 @@ const HomePage = () => {
         avatar: employee.img_url || '/placeholder.svg',
         jobTitle: employee.job_title || 'N/A',
         department: employee.department_name || 'N/A',
+        branch: employee.branch_name || 'N/A',
         employmentType: employmentType,
         workModel: 'On-Site',
         joinDate: joinDate,
@@ -145,6 +148,17 @@ const HomePage = () => {
       )
     );
     return uniqueDepts.sort();
+  }, [transformedEmployees]);
+
+  const branches = useMemo(() => {
+    const uniqueBranches = Array.from(
+      new Set(
+        transformedEmployees
+          .map((emp) => emp.branch)
+          .filter((branch) => branch !== 'N/A')
+      )
+    );
+    return uniqueBranches.sort();
   }, [transformedEmployees]);
 
   const columns = useMemo<ColumnDef<TableEmployee>[]>(
@@ -199,6 +213,14 @@ const HomePage = () => {
         ),
       },
       {
+        accessorKey: 'branch',
+        header: 'Branch',
+        cell: ({ row }) => (
+          <span className="text-gray-700">{row.getValue('branch')}</span>
+        ),
+      },
+
+      {
         accessorKey: 'department',
         header: 'Department',
         cell: ({ row }) => (
@@ -233,11 +255,18 @@ const HomePage = () => {
   );
 
   const filteredData = useMemo(() => {
-    if (departmentFilter === 'all') return transformedEmployees;
-    return transformedEmployees.filter(
-      (emp) => emp.department === departmentFilter
-    );
-  }, [departmentFilter, transformedEmployees]);
+    let data = transformedEmployees;
+
+    if (departmentFilter !== 'all') {
+      data = data.filter((emp) => emp.department === departmentFilter);
+    }
+
+    if (branchFilter !== 'all') {
+      data = data.filter((emp) => emp.branch === branchFilter);
+    }
+
+    return data;
+  }, [departmentFilter, branchFilter, transformedEmployees]);
 
   const table = useReactTable({
     data: filteredData,
@@ -429,32 +458,67 @@ const HomePage = () => {
                         className="flex items-center gap-2 border-gray-300 bg-transparent"
                       >
                         <Filter className="h-4 w-4" />
-                        Filter
+                        Branch
+                        {branchFilter !== 'all' && (
+                          <Badge variant="secondary" className="ml-1 px-1.5 py-0.5 text-xs">
+                            {branchFilter}
+                          </Badge>
+                        )}
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
                       <DropdownMenuItem
-                        onClick={() => setDepartmentFilter('all')}
+                        onClick={() => setBranchFilter('all')}
                         className="flex items-center justify-between"
                       >
-                        All Departments
-                        {departmentFilter === 'all' && (
-                          <Check className="h-4 w-4" />
-                        )}
+                        All Branches
+                        {branchFilter === 'all' && <Check className="h-4 w-4" />}
                       </DropdownMenuItem>
-                      {departments.map((dept) => (
+                      {branches.map((branch) => (
                         <DropdownMenuItem
-                          key={dept}
-                          onClick={() => setDepartmentFilter(dept)}
+                          key={branch}
+                          onClick={() => setBranchFilter(branch)}
                           className="flex items-center justify-between"
                         >
-                          {dept}
-                          {departmentFilter === dept && (
-                            <Check className="h-4 w-4" />
-                          )}
+                          {branch}
+                          {branchFilter === branch && <Check className="h-4 w-4" />}
                         </DropdownMenuItem>
                       ))}
                     </DropdownMenuContent>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className="flex items-center gap-2 border-gray-300 bg-transparent"
+                        >
+                          <Filter className="h-4 w-4" />
+                          Department
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                        <DropdownMenuItem
+                          onClick={() => setDepartmentFilter('all')}
+                          className="flex items-center justify-between"
+                        >
+                          All Departments
+                          {departmentFilter === 'all' && (
+                            <Check className="h-4 w-4" />
+                          )}
+                        </DropdownMenuItem>
+                        {departments.map((dept) => (
+                          <DropdownMenuItem
+                            key={dept}
+                            onClick={() => setDepartmentFilter(dept)}
+                            className="flex items-center justify-between"
+                          >
+                            {dept}
+                            {departmentFilter === dept && (
+                              <Check className="h-4 w-4" />
+                            )}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </DropdownMenu>
                   <div className="flex items-center gap-2 text-sm text-gray-600">
                     <span>Sort by:</span>
