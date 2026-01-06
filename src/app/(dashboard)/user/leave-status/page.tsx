@@ -310,7 +310,7 @@ export default function LeaveStatusPage() {
 
     setIsCancelling(true);
     try {
-      const response = await withdrawLeaveApplication(selectedRequest.id);
+      const response = await withdrawLeaveApplication(selectedRequest.id,'Withdrawn by employee');
 
       if (response.ok) {
         toast.success('Success', {
