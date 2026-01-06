@@ -322,6 +322,29 @@ export interface Anniversary {
   next_anniversary_date: string;
 }
 
+export interface AvailableLeaveTypeItem {
+  id: number;
+  leave_type_id: number;
+  leave_type_code: string;
+  leave_type_name: string;
+  is_paid: boolean;
+  max_consecutive_days: number;
+  requires_medical_cert: boolean;
+  entitled_days: number;
+  used_days: number;
+  balance_days: number;
+  last_calculated_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface AvailableLeaveTypes {
+  year: number;
+  leave_types: Record<string, Omit<AvailableLeaveTypeItem, 'leave_type_code' | 'last_calculated_at' | 'created_at' | 'updated_at'>>;
+  leave_types_array: AvailableLeaveTypeItem[];
+  total_balance_days: number;
+}
+
 export interface CompleteEmployeeProfile {
   basicInfo: BasicInfo;
   personalInfo: PersonalInfo | null;
@@ -335,6 +358,7 @@ export interface CompleteEmployeeProfile {
   workModelAssignments: WorkModelAssignment[];
   leaveEntitlements: LeaveEntitlement[];
   leaveBalances: LeaveBalance[];
+  availableLeaveTypes: AvailableLeaveTypes | null; 
   teamMembersOnLeave: {
     count: number;
     data: TeamMemberOnLeave[];

@@ -84,6 +84,14 @@ export default function LeaveRequestPage() {
   const [isUploading, setIsUploading] = useState(false);
   const [generatedDocumentNo, setGeneratedDocumentNo] = useState<string>('');
 
+  // Add a helper to get the selected leave type code
+  const getSelectedLeaveTypeCode = () => {
+    const selectedLeave = availableLeaveTypes.find(
+      (leave) => leave.leave_type_name === selectedLeaveType
+    );
+    return selectedLeave?.leave_type_code || '';
+  };
+
   // Leave types that use consecutive calendar days (including weekends/holidays)
   const LEAVE_TYPES_CONSECUTIVE_DAYS = [3, 5, 6, 8, 10, 11];
   // 3: Compassionate Leave
@@ -410,16 +418,26 @@ export default function LeaveRequestPage() {
     }
   };
 
-  const leaveBalances =
-    completeProfile?.leaveBalances?.[0]?.balances_array || [];
+  // const leaveBalances =
+  //   completeProfile?.leaveBalances?.[0]?.balances_array || [];
+
+  const availableLeaveTypes =
+    completeProfile?.availableLeaveTypes?.leave_types_array || [];
 
   const backupPersonOptions = employees.map((emp) => ({
     value: emp.id,
     label: `${emp.first_name} ${emp.last_name}`,
   }));
 
+  // const getAvailableBalance = () => {
+  //   const selectedLeave = leaveBalances.find(
+  //     (leave) => leave.leave_type_name === selectedLeaveType
+  //   );
+  //   return selectedLeave ? selectedLeave.balance_days : 0;
+  // };
+
   const getAvailableBalance = () => {
-    const selectedLeave = leaveBalances.find(
+    const selectedLeave = availableLeaveTypes.find(
       (leave) => leave.leave_type_name === selectedLeaveType
     );
     return selectedLeave ? selectedLeave.balance_days : 0;
@@ -491,7 +509,7 @@ export default function LeaveRequestPage() {
                       <CommandList>
                         <CommandEmpty>No leave type found.</CommandEmpty>
                         <CommandGroup>
-                          {leaveBalances.map((leave) => (
+                          {availableLeaveTypes.map((leave) => (
                             <CommandItem
                               key={leave.leave_type_id}
                               value={leave.leave_type_name}
@@ -511,9 +529,9 @@ export default function LeaveRequestPage() {
                               />
                               <div className="flex flex-col">
                                 <span>{leave.leave_type_name}</span>
-                                <span className="text-xs text-muted-foreground">
+                                {/* <span className="text-xs text-muted-foreground">
                                   {leave.balance_days} days available
-                                </span>
+                                </span> */}
                               </div>
                             </CommandItem>
                           ))}
@@ -524,7 +542,7 @@ export default function LeaveRequestPage() {
                 </Popover>
               </div>
 
-              {selectedLeaveType && (
+              {selectedLeaveType && getSelectedLeaveTypeCode() !== 'ELL' && (
                 <div className="space-y-2">
                   <Label htmlFor="availableBalance">
                     Available Leave Balance
