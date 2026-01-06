@@ -20,6 +20,8 @@ import {
   Download,
   Trash2,
   PencilIcon,
+  Filter,
+  RotateCcw,
 } from 'lucide-react';
 import {
   Table,
@@ -110,6 +112,8 @@ export default function LeaveApprovalPage() {
   const [approvalComments, setApprovalComments] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<string>('pending');
+  const [employeeFilter, setEmployeeFilter] = useState<string>('all');
+  const [leaveTypeFilter, setLeaveTypeFilter] = useState<string>('all');
   const [rowsPerPage, setRowsPerPage] = useState(30);
   const [submittedDate, setSubmittedDate] = useState<Date | undefined>(
     undefined
@@ -127,6 +131,61 @@ export default function LeaveApprovalPage() {
     rejectLeaveApplication: rejectLeave,
     withdrawLeaveApplication,
   } = useSubordinateLeaveApplicationsStore();
+
+  // Get unique employees from leave applications for filter dropdown
+  const uniqueEmployees = useMemo(() => {
+    const employeeMap = new Map<string, { id: string; name: string }>();
+    leaveApplications.forEach((app) => {
+      if (!employeeMap.has(app.employee_no)) {
+        employeeMap.set(app.employee_no, {
+          id: app.employee_no,
+          name: app.employee_name,
+        });
+      }
+    });
+    return Array.from(employeeMap.values()).sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
+  }, [leaveApplications]);
+
+  // Get unique leave types from leave applications for filter dropdown
+  const uniqueLeaveTypes = useMemo(() => {
+    const leaveTypeMap = new Map<
+      number,
+      { id: number; name: string; code?: string }
+    >();
+    leaveApplications.forEach((app) => {
+      if (!leaveTypeMap.has(app.leave_type_id)) {
+        leaveTypeMap.set(app.leave_type_id, {
+          id: app.leave_type_id,
+          name: app.leave_type_name,
+          code: app.leave_type_code,
+        });
+      }
+    });
+    return Array.from(leaveTypeMap.values()).sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
+  }, [leaveApplications]);
+
+  // Check if any filter is active (for showing reset button)
+  const hasActiveFilters = useMemo(() => {
+    return (
+      statusFilter !== 'pending' ||
+      employeeFilter !== 'all' ||
+      leaveTypeFilter !== 'all' ||
+      submittedDate !== undefined
+    );
+  }, [statusFilter, employeeFilter, leaveTypeFilter, submittedDate]);
+
+  // Reset all filters to default
+  const resetFilters = () => {
+    setStatusFilter('pending');
+    setEmployeeFilter('all');
+    setLeaveTypeFilter('all');
+    setSubmittedDate(undefined);
+    setCurrentPage(1);
+  };
 
   const handleBack = () => {
     router.back();
@@ -346,6 +405,7 @@ export default function LeaveApprovalPage() {
 
   const filteredRequests = useMemo(() => {
     return leaveApplications.filter((request) => {
+      // Status filter
       if (statusFilter !== 'all') {
         const statusCode = request.status_code?.toLowerCase();
         const filterLower = statusFilter.toLowerCase();
@@ -364,6 +424,21 @@ export default function LeaveApprovalPage() {
         }
       }
 
+      // Employee filter
+      if (employeeFilter !== 'all') {
+        if (request.employee_no !== employeeFilter) {
+          return false;
+        }
+      }
+
+      // Leave type filter
+      if (leaveTypeFilter !== 'all') {
+        if (request.leave_type_id.toString() !== leaveTypeFilter) {
+          return false;
+        }
+      }
+
+      // Submitted date filter
       if (submittedDate) {
         const requestSubmittedDate = new Date(request.applied_at);
         requestSubmittedDate.setHours(0, 0, 0, 0);
@@ -378,7 +453,7 @@ export default function LeaveApprovalPage() {
 
       return true;
     });
-  }, [statusFilter, submittedDate, leaveApplications]);
+  }, [statusFilter, employeeFilter, leaveTypeFilter, submittedDate, leaveApplications]);
 
   const sortedRequests = useMemo(() => {
     return [...filteredRequests].sort((a, b) => {
@@ -396,6 +471,16 @@ export default function LeaveApprovalPage() {
 
   const handleStatusFilterChange = (value: string) => {
     setStatusFilter(value);
+    setCurrentPage(1);
+  };
+
+  const handleEmployeeFilterChange = (value: string) => {
+    setEmployeeFilter(value);
+    setCurrentPage(1);
+  };
+
+  const handleLeaveTypeFilterChange = (value: string) => {
+    setLeaveTypeFilter(value);
     setCurrentPage(1);
   };
 
@@ -500,75 +585,198 @@ export default function LeaveApprovalPage() {
       {/* Main Content */}
       <div className="px-4 py-8 sm:px-6 lg:px-8 mx-auto">
         <div className="space-y-4">
-          {/* Filter Section */}
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">
-              Filter by status:
-            </span>
-            <Select
-              value={statusFilter}
-              onValueChange={handleStatusFilterChange}
-            >
-              <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="All Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="approved">Approved</SelectItem>
-                <SelectItem value="rejected">Rejected</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Date Filter */}
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">
-                Submitted on:
-              </span>
-              <Popover>
-                <PopoverTrigger asChild>
+          {/* Filter Section - Enhanced UI */}
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-2 mb-4">
+                <Filter className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm font-medium">Filters</span>
+                {hasActiveFilters && (
                   <Button
-                    variant="outline"
-                    className={cn(
-                      'w-[180px] justify-start text-left font-normal',
-                      !submittedDate && 'text-muted-foreground'
-                    )}
+                    variant="ghost"
+                    size="sm"
+                    onClick={resetFilters}
+                    className="ml-auto text-muted-foreground hover:text-foreground"
                   >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {submittedDate
-                      ? format(submittedDate, 'dd MMM yyyy')
-                      : 'Select date'}
+                    <RotateCcw className="h-4 w-4 mr-1" />
+                    Reset Filters
                   </Button>
-                </PopoverTrigger>
-                <PopoverContent
-                  className="w-auto p-0"
-                  align="start"
-                  side="top"
-                  sideOffset={4}
-                >
-                  <CalendarComponent
-                    mode="single"
-                    selected={submittedDate}
-                    onSelect={setSubmittedDate}
-                    initialFocus
-                    className="w-[320px]"
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
+                )}
+              </div>
 
-            {submittedDate && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setSubmittedDate(undefined)}
-              >
-                Clear date
-              </Button>
-            )}
-          </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* Status Filter */}
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">
+                    Status
+                  </Label>
+                  <Select
+                    value={statusFilter}
+                    onValueChange={handleStatusFilterChange}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="All Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Status</SelectItem>
+                      <SelectItem value="pending">Pending</SelectItem>
+                      <SelectItem value="approved">Approved</SelectItem>
+                      <SelectItem value="rejected">Rejected</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Employee Filter */}
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">
+                    Employee
+                  </Label>
+                  <Select
+                    value={employeeFilter}
+                    onValueChange={handleEmployeeFilterChange}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="All Employees" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Employees</SelectItem>
+                      {uniqueEmployees.map((employee) => (
+                        <SelectItem key={employee.id} value={employee.id}>
+                          {employee.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Leave Type Filter */}
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">
+                    Leave Type
+                  </Label>
+                  <Select
+                    value={leaveTypeFilter}
+                    onValueChange={handleLeaveTypeFilterChange}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="All Leave Types" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Leave Types</SelectItem>
+                      {uniqueLeaveTypes.map((leaveType) => (
+                        <SelectItem
+                          key={leaveType.id}
+                          value={leaveType.id.toString()}
+                        >
+                          {leaveType.name}
+                          {leaveType.code && (
+                            <span className="text-muted-foreground ml-1">
+                              ({leaveType.code})
+                            </span>
+                          )}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Submitted Date Filter */}
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">
+                    Submitted On
+                  </Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className={cn(
+                          'w-full justify-start text-left font-normal',
+                          !submittedDate && 'text-muted-foreground'
+                        )}
+                      >
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {submittedDate
+                          ? format(submittedDate, 'dd MMM yyyy')
+                          : 'Select date'}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      className="w-auto p-0"
+                      align="start"
+                      side="top"
+                      sideOffset={4}
+                    >
+                      <CalendarComponent
+                        mode="single"
+                        selected={submittedDate}
+                        onSelect={setSubmittedDate}
+                        initialFocus
+                        className="w-[320px]"
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+              </div>
+
+              {/* Active Filters Summary */}
+              {hasActiveFilters && (
+                <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t">
+                  <span className="text-xs text-muted-foreground">
+                    Active filters:
+                  </span>
+                  {statusFilter !== 'pending' && (
+                    <Badge variant="secondary" className="text-xs">
+                      Status: {statusFilter === 'all' ? 'All' : statusFilter}
+                      <button
+                        onClick={() => setStatusFilter('pending')}
+                        className="ml-1 hover:text-destructive"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  )}
+                  {employeeFilter !== 'all' && (
+                    <Badge variant="secondary" className="text-xs">
+                      Employee:{' '}
+                      {uniqueEmployees.find((e) => e.id === employeeFilter)
+                        ?.name || employeeFilter}
+                      <button
+                        onClick={() => setEmployeeFilter('all')}
+                        className="ml-1 hover:text-destructive"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  )}
+                  {leaveTypeFilter !== 'all' && (
+                    <Badge variant="secondary" className="text-xs">
+                      Leave Type:{' '}
+                      {uniqueLeaveTypes.find(
+                        (lt) => lt.id.toString() === leaveTypeFilter
+                      )?.name || leaveTypeFilter}
+                      <button
+                        onClick={() => setLeaveTypeFilter('all')}
+                        className="ml-1 hover:text-destructive"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  )}
+                  {submittedDate && (
+                    <Badge variant="secondary" className="text-xs">
+                      Date: {format(submittedDate, 'dd MMM yyyy')}
+                      <button
+                        onClick={() => setSubmittedDate(undefined)}
+                        className="ml-1 hover:text-destructive"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           {/* Table */}
           <div className="border rounded-lg overflow-hidden">
@@ -611,10 +819,12 @@ export default function LeaveApprovalPage() {
                     <TableCell colSpan={8} className="text-center py-12">
                       <FileText className="h-12 w-12 mx-auto mb-4 opacity-50 text-muted-foreground" />
                       <p className="text-muted-foreground">
-                        No pending leave approvals
+                        No leave applications found
                       </p>
                       <p className="text-sm text-muted-foreground mt-2">
-                        Leave requests requiring your approval will appear here
+                        {hasActiveFilters
+                          ? 'Try adjusting your filters to see more results'
+                          : 'Leave requests requiring your approval will appear here'}
                       </p>
                     </TableCell>
                   </TableRow>
