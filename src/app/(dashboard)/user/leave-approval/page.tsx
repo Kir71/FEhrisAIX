@@ -100,6 +100,7 @@ export default function LeaveApprovalPage() {
   const [isRejectDialogOpen, setIsRejectDialogOpen] = useState(false);
   const [isWithdrawDialogOpen, setIsWithdrawDialogOpen] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [withdrawRemark, setWithdrawRemark] = useState('');
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedLeaveTypeId, setSelectedLeaveTypeId] = useState<number | null>(
     null
@@ -274,9 +275,17 @@ export default function LeaveApprovalPage() {
       return;
     }
 
+    if (!withdrawRemark.trim()) {
+      toast.error('Please provide a remark for withdrawal');
+      return;
+    }
+
     setIsWithdrawing(true);
     try {
-      const response = await withdrawLeaveApplication(selectedRequest.id);
+      const response = await withdrawLeaveApplication(
+        selectedRequest.id,
+        withdrawRemark
+      );
 
       if (response.ok) {
         toast.success('Success', {
@@ -290,6 +299,7 @@ export default function LeaveApprovalPage() {
         }
         setIsWithdrawDialogOpen(false);
         setIsDialogOpen(false);
+        setWithdrawRemark('');
       } else {
         toast.error('Error', {
           description:
@@ -636,6 +646,24 @@ export default function LeaveApprovalPage() {
                             <Eye className="h-4 w-4 mr-1" />
                             View
                           </Button>
+                          {/* Withdraw button for HR on fully approved leaves */}
+                          {isHrOfficer &&
+                            request.status_code?.toLowerCase() ===
+                              'fully_approved' && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedRequest(request);
+                                  setWithdrawRemark('');
+                                  setIsWithdrawDialogOpen(true);
+                                }}
+                                className="text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                              >
+                                <Trash2 className="h-4 w-4 mr-1" />
+                                Withdraw
+                              </Button>
+                            )}
                           {(() => {
                             const isPending =
                               request.status_code?.toLowerCase() ===
@@ -1202,6 +1230,12 @@ export default function LeaveApprovalPage() {
                 const canApprove =
                   isPending && hasNextApprovers && isCurrentUserNextApprover;
 
+                // Check if HR can withdraw fully approved leave
+                const canWithdraw =
+                  isHrOfficer &&
+                  selectedRequest.status_code?.toLowerCase() ===
+                    'fully_approved';
+
                 return canApprove ? (
                   <div className="flex items-center justify-end gap-2 border-t pt-4">
                     <Button
@@ -1230,6 +1264,26 @@ export default function LeaveApprovalPage() {
                     >
                       <Check className="h-4 w-4 mr-2" />
                       Approve
+                    </Button>
+                  </div>
+                ) : canWithdraw ? (
+                  <div className="flex items-center justify-end gap-2 border-t pt-4">
+                    <Button
+                      variant="outline"
+                      onClick={() => setIsDialogOpen(false)}
+                    >
+                      Close
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setWithdrawRemark('');
+                        setIsWithdrawDialogOpen(true);
+                      }}
+                      className="text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Withdraw
                     </Button>
                   </div>
                 ) : null;
@@ -1490,7 +1544,12 @@ export default function LeaveApprovalPage() {
       {/* Withdraw Confirmation Dialog */}
       <AlertDialog
         open={isWithdrawDialogOpen}
-        onOpenChange={setIsWithdrawDialogOpen}
+        onOpenChange={(open) => {
+          setIsWithdrawDialogOpen(open);
+          if (!open) {
+            setWithdrawRemark('');
+          }
+        }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -1504,6 +1563,14 @@ export default function LeaveApprovalPage() {
           {selectedRequest && (
             <div className="space-y-4 py-4">
               <div className="bg-gray-50 p-4 rounded-lg space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">
+                    Employee:
+                  </span>
+                  <span className="text-sm font-medium">
+                    {selectedRequest.employee_name}
+                  </span>
+                </div>
                 <div className="flex justify-between">
                   <span className="text-sm text-muted-foreground">
                     Leave Type:
@@ -1529,17 +1596,29 @@ export default function LeaveApprovalPage() {
                   </span>
                 </div>
               </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="withdraw-remark">Withdrawal Remark *</Label>
+                <Textarea
+                  id="withdraw-remark"
+                  placeholder="Please provide a reason for withdrawing this leave application..."
+                  value={withdrawRemark}
+                  onChange={(e) => setWithdrawRemark(e.target.value)}
+                  rows={4}
+                  className="resize-none"
+                />
+              </div>
             </div>
           )}
 
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isWithdrawing}>
-              Keep Leave
+              Cancel
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={handleWithdrawLeave}
-              disabled={isWithdrawing}
-              className="bg-red-600 hover:bg-red-700"
+              disabled={isWithdrawing || !withdrawRemark.trim()}
+              className="bg-orange-600 hover:bg-orange-700"
             >
               {isWithdrawing ? 'Withdrawing...' : 'Withdraw Leave'}
             </AlertDialogAction>

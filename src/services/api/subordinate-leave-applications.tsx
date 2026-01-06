@@ -12,7 +12,7 @@ const api = create({
 // Logout user when receive 401 / error
 api.addResponseTransform((response) => {
   if (response.status === 401) {
-    window.location.href = 'https://sso.jurunilai.com/';
+    window.location.href = process.env.NEXT_PUBLIC_SIGNOUT_URL || '/login';
     useAuthStore.getState().logout();
   }
 });
@@ -26,6 +26,10 @@ export interface ReviewLeavePayload {
 }
 
 export interface CancelLeavePayload {
+  reason: string;
+}
+
+export interface WithdrawLeavePayload {
   reason: string;
 }
 
@@ -81,10 +85,19 @@ export const rejectLeaveApplication = async (
   return response;
 };
 
-export const withdrawLeaveApplication = async (leaveId: number) => {
+export const withdrawLeaveApplication = async (
+  leaveId: number,
+  reason: string
+) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
-  const response = await api.put(`/hr/leave-applications/${leaveId}/withdraw`);
+  const payload: WithdrawLeavePayload = {
+    reason,
+  };
+  const response = await api.put(
+    `/hr/leave-applications/${leaveId}/withdraw`,
+    payload
+  );
   return response;
 };
 

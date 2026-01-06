@@ -68,7 +68,10 @@ interface SubordinateLeaveApplicationsState {
     leaveId: number,
     comments: string
   ) => Promise<ApiResponse<any>>;
-  withdrawLeaveApplication: (leaveId: number) => Promise<ApiResponse<any>>;
+  withdrawLeaveApplication: (
+    leaveId: number,
+    reason: string
+  ) => Promise<ApiResponse<any>>;
   cancelLeaveApplication: (
     leaveId: number,
     reason: string
@@ -210,10 +213,10 @@ export const useSubordinateLeaveApplicationsStore =
       }
     },
 
-    withdrawLeaveApplication: async (leaveId: number) => {
+    withdrawLeaveApplication: async (leaveId: number, reason: string) => {
       set({ loading: true, error: null });
       try {
-        const response = await withdrawLeaveApplication(leaveId);
+        const response = await withdrawLeaveApplication(leaveId, reason);
         if (response.ok) {
           const managerId = get().managerId;
           if (managerId) {
