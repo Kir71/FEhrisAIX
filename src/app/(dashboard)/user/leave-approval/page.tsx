@@ -22,6 +22,8 @@ import {
   PencilIcon,
   Filter,
   RotateCcw,
+  ChevronsUpDown,
+  Search,
 } from 'lucide-react';
 import {
   Table,
@@ -51,6 +53,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -113,6 +123,7 @@ export default function LeaveApprovalPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<string>('pending');
   const [employeeFilter, setEmployeeFilter] = useState<string>('all');
+  const [employeeFilterOpen, setEmployeeFilterOpen] = useState(false);
   const [leaveTypeFilter, setLeaveTypeFilter] = useState<string>('all');
   const [rowsPerPage, setRowsPerPage] = useState(30);
   const [submittedDate, setSubmittedDate] = useState<Date | undefined>(
@@ -186,6 +197,13 @@ export default function LeaveApprovalPage() {
     setSubmittedDate(undefined);
     setCurrentPage(1);
   };
+
+  // Get selected employee name for display
+  const selectedEmployeeName = useMemo(() => {
+    if (employeeFilter === 'all') return 'All Employees';
+    const employee = uniqueEmployees.find((e) => e.id === employeeFilter);
+    return employee?.name || 'All Employees';
+  }, [employeeFilter, uniqueEmployees]);
 
   const handleBack = () => {
     router.back();
@@ -476,6 +494,7 @@ export default function LeaveApprovalPage() {
 
   const handleEmployeeFilterChange = (value: string) => {
     setEmployeeFilter(value);
+    setEmployeeFilterOpen(false);
     setCurrentPage(1);
   };
 
@@ -627,27 +646,66 @@ export default function LeaveApprovalPage() {
                   </Select>
                 </div>
 
-                {/* Employee Filter */}
+                {/* Employee Filter - Searchable Combobox */}
                 <div className="space-y-1.5">
                   <Label className="text-xs text-muted-foreground">
                     Employee
                   </Label>
-                  <Select
-                    value={employeeFilter}
-                    onValueChange={handleEmployeeFilterChange}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="All Employees" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Employees</SelectItem>
-                      {uniqueEmployees.map((employee) => (
-                        <SelectItem key={employee.id} value={employee.id}>
-                          {employee.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Popover open={employeeFilterOpen} onOpenChange={setEmployeeFilterOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={employeeFilterOpen}
+                        className="w-full justify-between font-normal"
+                      >
+                        <span className="truncate">{selectedEmployeeName}</span>
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[280px] p-0" align="start">
+                      <Command>
+                        <CommandInput placeholder="Search employee..." />
+                        <CommandList>
+                          <CommandEmpty>No employee found.</CommandEmpty>
+                          <CommandGroup>
+                            <CommandItem
+                              value="all"
+                              onSelect={() => handleEmployeeFilterChange('all')}
+                            >
+                              <Check
+                                className={cn(
+                                  'mr-2 h-4 w-4',
+                                  employeeFilter === 'all' ? 'opacity-100' : 'opacity-0'
+                                )}
+                              />
+                              All Employees
+                            </CommandItem>
+                            {uniqueEmployees.map((employee) => (
+                              <CommandItem
+                                key={employee.id}
+                                value={employee.name}
+                                onSelect={() => handleEmployeeFilterChange(employee.id)}
+                              >
+                                <Check
+                                  className={cn(
+                                    'mr-2 h-4 w-4',
+                                    employeeFilter === employee.id ? 'opacity-100' : 'opacity-0'
+                                  )}
+                                />
+                                <div className="flex flex-col">
+                                  <span>{employee.name}</span>
+                                  <span className="text-xs text-muted-foreground">
+                                    {employee.id}
+                                  </span>
+                                </div>
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
                 </div>
 
                 {/* Leave Type Filter */}
