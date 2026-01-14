@@ -297,7 +297,13 @@ const HomePage = () => {
     },
     globalFilterFn: (row, columnId, value) => {
       const name = row.getValue('name') as string;
-      return name.toLowerCase().includes(value.toLowerCase());
+      const employeeId = row.getValue('id_employee_no') as string;
+      const searchValue = value.toLowerCase();
+
+      return (
+        name.toLowerCase().includes(searchValue) ||
+        employeeId.toLowerCase().includes(searchValue)
+      );
     },
     initialState: {
       pagination: {
@@ -457,7 +463,7 @@ const HomePage = () => {
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
                     <Input
-                      placeholder="Search employee"
+                      placeholder="Search by name or employee ID"
                       className="pl-10 w-64 border-gray-300"
                       value={globalFilter ?? ''}
                       onChange={(e) => setGlobalFilter(e.target.value)}
@@ -666,9 +672,9 @@ const HomePage = () => {
                             {header.isPlaceholder
                               ? null
                               : flexRender(
-                                  header.column.columnDef.header,
-                                  header.getContext()
-                                )}
+                                header.column.columnDef.header,
+                                header.getContext()
+                              )}
                           </TableHead>
                         ))}
                       </TableRow>
