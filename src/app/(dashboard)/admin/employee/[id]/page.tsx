@@ -63,6 +63,7 @@ import {
   FileText,
   Download,
   Filter,
+  TrendingUp,
 } from 'lucide-react';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import { useEmployeeImageStore } from '@/lib/stores/employee/employee-image-store';
@@ -1679,37 +1680,42 @@ export default function EmployeeDetailPage() {
             </Card>
           </TabsContent>
 
+          {/* Enhanced Leave Tab Content - Single Card with Sub-tabs */}
           <TabsContent value="leave" className="space-y-6 mt-6">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Leave History Table */}
-              <div className="lg:col-span-2">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Leave History</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm text-muted-foreground">
-                          Filter by status:
-                        </span>
-                        <Select
-                          value={leaveStatusFilter}
-                          onValueChange={setLeaveStatusFilter}
-                        >
-                          <SelectTrigger className="w-[180px]">
-                            <SelectValue placeholder="All Status" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">All Status</SelectItem>
-                            <SelectItem value="approved">Approved</SelectItem>
-                            <SelectItem value="pending">Pending</SelectItem>
-                            <SelectItem value="rejected">Rejected</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
+            <Card>
+              <CardContent className="pt-6">
+                <Tabs defaultValue="history" className="w-full">
+                  <TabsList className="grid w-full grid-cols-4 mb-6">
+                    <TabsTrigger value="history">Leave History</TabsTrigger>
+                    <TabsTrigger value="entitlement">Leave Entitlement</TabsTrigger>
+                    <TabsTrigger value="balance">Leave Balance</TabsTrigger>
+                    <TabsTrigger value="earned">Earned Leave</TabsTrigger>
+                  </TabsList>
 
+                  {/* Leave History Sub-tab */}
+                  <TabsContent value="history" className="space-y-4">
+                    <div className="space-y-4">
                       <div className="flex flex-wrap items-center gap-4">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-muted-foreground">
+                            Filter by status:
+                          </span>
+                          <Select
+                            value={leaveStatusFilter}
+                            onValueChange={setLeaveStatusFilter}
+                          >
+                            <SelectTrigger className="w-[180px]">
+                              <SelectValue placeholder="All Status" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="all">All Status</SelectItem>
+                              <SelectItem value="approved">Approved</SelectItem>
+                              <SelectItem value="pending">Pending</SelectItem>
+                              <SelectItem value="rejected">Rejected</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
                         <div className="flex items-center gap-2">
                           <span className="text-sm text-muted-foreground">
                             Submitted on:
@@ -1939,47 +1945,44 @@ export default function EmployeeDetailPage() {
                         </div>
                       </div>
                     </div>
-                  </CardContent>
-                </Card>
-              </div>
+                  </TabsContent>
 
-              <div className="lg:col-span-1">
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-                    <div>
-                      <CardTitle>Leave Entitlement</CardTitle>
-                      {completeProfile.leaveEntitlements &&
-                        completeProfile.leaveEntitlements.length > 0 &&
-                        completeProfile.leaveEntitlements[0].year && (
-                          <p className="text-sm font-semibold mt-1">
-                            Year: {completeProfile.leaveEntitlements[0].year}
-                          </p>
-                        )}
+                  {/* Leave Entitlement Sub-tab */}
+                  <TabsContent value="entitlement" className="space-y-4">
+                    <div className="flex items-center justify-between mb-4">
+                      <div>
+                        {completeProfile.leaveEntitlements &&
+                          completeProfile.leaveEntitlements.length > 0 &&
+                          completeProfile.leaveEntitlements[0].year && (
+                            <p className="text-sm font-semibold">
+                              Year: {completeProfile.leaveEntitlements[0].year}
+                            </p>
+                          )}
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          router.push(
+                            `${urlPrefix}/employee/${params.id}/edit/leave-entitlements`
+                          )
+                        }
+                      >
+                        <Edit className="h-4 w-4 mr-2 text-blue-600" />
+                        Edit Entitlements
+                      </Button>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      onClick={() =>
-                        router.push(
-                          `${urlPrefix}/employee/${params.id}/edit/leave-entitlements`
-                        )
-                      }
-                    >
-                      <Edit className="h-4 w-4 text-blue-600" />
-                    </Button>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
+
                     {completeProfile.leaveEntitlements &&
                     completeProfile.leaveEntitlements.length > 0 ? (
-                      <>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {Object.entries(
                           completeProfile.leaveEntitlements[0].entitlements
                         ).map(([code, entitlement]) => (
-                          <Card key={code}>
-                            <CardContent className="pt-6 space-y-3">
+                          <Card key={code} className="border">
+                            <CardContent className="pt-4 pb-4 space-y-2">
                               <div className="flex items-start justify-between">
-                                <h4 className="font-semibold">
+                                <h4 className="font-semibold text-sm">
                                   {entitlement.leave_type_name}
                                 </h4>
                                 {entitlement.is_paid && (
@@ -1991,7 +1994,7 @@ export default function EmployeeDetailPage() {
                                   </Badge>
                                 )}
                               </div>
-                              <div className="space-y-2 text-sm">
+                              <div className="space-y-1 text-sm">
                                 <div className="flex justify-between items-center">
                                   <span className="text-muted-foreground">
                                     Total Entitlement:
@@ -2000,20 +2003,218 @@ export default function EmployeeDetailPage() {
                                     {entitlement.entitled_days} days
                                   </span>
                                 </div>
+                                {entitlement.max_consecutive_days > 0 && (
+                                  <div className="flex justify-between items-center">
+                                    <span className="text-muted-foreground">
+                                      Max Consecutive:
+                                    </span>
+                                    <span className="font-medium">
+                                      {entitlement.max_consecutive_days} days
+                                    </span>
+                                  </div>
+                                )}
                               </div>
                             </CardContent>
                           </Card>
                         ))}
-                      </>
+                      </div>
                     ) : (
-                      <p className="text-muted-foreground text-sm">
-                        No leave entitlement data available
-                      </p>
+                      <div className="text-center py-12">
+                        <CalendarIcon className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
+                        <p className="text-muted-foreground">
+                          No leave entitlement data available
+                        </p>
+                      </div>
                     )}
-                  </CardContent>
-                </Card>
-              </div>
-            </div>
+                  </TabsContent>
+
+                  {/* Leave Balance Sub-tab */}
+                  <TabsContent value="balance" className="space-y-4">
+                    <div className="mb-4">
+                      {completeProfile.leaveBalances &&
+                        completeProfile.leaveBalances.length > 0 &&
+                        completeProfile.leaveBalances[0].year && (
+                          <p className="text-sm font-semibold">
+                            Year: {completeProfile.leaveBalances[0].year}
+                          </p>
+                        )}
+                    </div>
+
+                    {completeProfile.leaveBalances &&
+                    completeProfile.leaveBalances.length > 0 &&
+                    completeProfile.leaveBalances[0].balances_array &&
+                    completeProfile.leaveBalances[0].balances_array.length > 0 ? (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {completeProfile.leaveBalances[0].balances_array.map((balance) => (
+                          <Card key={balance.id} className="border">
+                            <CardContent className="pt-4 pb-4 space-y-3">
+                              <div className="flex items-start justify-between">
+                                <div className="flex-1">
+                                  <h4 className="font-semibold text-sm">
+                                    {balance.leave_type_name}
+                                  </h4>
+                                  <p className="text-xs text-muted-foreground">
+                                    {balance.leave_type_code}
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  {balance.is_paid && (
+                                    <Badge
+                                      variant="secondary"
+                                      className="text-xs bg-blue-100 text-blue-700"
+                                    >
+                                      Paid
+                                    </Badge>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Progress Bar */}
+                              <div className="space-y-1">
+                                <div className="flex justify-between text-xs text-muted-foreground">
+                                  <span>Used: {balance.used_days} days</span>
+                                  <span>Entitled: {balance.entitled_days} days</span>
+                                </div>
+                                <div className="w-full bg-gray-200 rounded-full h-2">
+                                  <div
+                                    className={cn(
+                                      'h-2 rounded-full transition-all',
+                                      balance.used_days > balance.entitled_days
+                                        ? 'bg-red-500'
+                                        : balance.used_days >= balance.entitled_days * 0.8
+                                          ? 'bg-orange-500'
+                                          : 'bg-blue-500'
+                                    )}
+                                    style={{
+                                      width: `${Math.min(
+                                        (balance.used_days / Math.max(balance.entitled_days, 1)) * 100,
+                                        100
+                                      )}%`,
+                                    }}
+                                  />
+                                </div>
+                              </div>
+
+                              {/* Balance Display */}
+                              <div className="flex justify-between items-center pt-1">
+                                <span className="text-sm text-muted-foreground">Balance:</span>
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    'text-sm font-semibold',
+                                    balance.balance_days > 0
+                                      ? 'border-green-500 text-green-700'
+                                      : balance.balance_days < 0
+                                        ? 'border-red-500 text-red-700'
+                                        : 'border-gray-400 text-gray-600'
+                                  )}
+                                >
+                                  {balance.balance_days} days
+                                </Badge>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-12">
+                        <CalendarIcon className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
+                        <p className="text-muted-foreground">
+                          No leave balance data available
+                        </p>
+                      </div>
+                    )}
+                  </TabsContent>
+
+                  {/* Earned Leave Sub-tab - Placeholder */}
+                  <TabsContent value="earned" className="space-y-4">
+                    <div className="flex items-center justify-between mb-4">
+                      <p className="text-sm font-semibold">
+                        Year: {new Date().getFullYear()}
+                      </p>
+                      <Badge variant="outline" className="text-xs bg-gray-100">
+                        Coming Soon
+                      </Badge>
+                    </div>
+
+                    <div className="border border-dashed rounded-lg p-6 bg-gray-50/50">
+                      <div className="text-center mb-6">
+                        <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                          <TrendingUp className="h-6 w-6 text-gray-400" />
+                        </div>
+                        <p className="text-sm font-medium text-muted-foreground">
+                          Monthly Leave Accrual Tracking
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Leave is earned monthly based on entitlement. For example, 12 days Annual Leave = 1 day earned per month.
+                        </p>
+                      </div>
+
+                      {/* Monthly Accrual Table Placeholder */}
+                      <div className="rounded-lg border overflow-hidden bg-white">
+                        <Table>
+                          <TableHeader>
+                            <TableRow className="bg-muted/50">
+                              <TableHead className="font-semibold">Month</TableHead>
+                              <TableHead className="font-semibold">Annual Leave</TableHead>
+                              <TableHead className="font-semibold">Sick Leave</TableHead>
+                              <TableHead className="font-semibold">Status</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((month, index) => {
+                              const currentMonth = new Date().getMonth();
+                              const isPast = index < currentMonth;
+                              const isCurrent = index === currentMonth;
+                              return (
+                                <TableRow key={month} className={isCurrent ? 'bg-blue-50/50' : ''}>
+                                  <TableCell className="font-medium">{month}</TableCell>
+                                  <TableCell className="text-muted-foreground">-- day</TableCell>
+                                  <TableCell className="text-muted-foreground">-- day</TableCell>
+                                  <TableCell>
+                                    {isPast ? (
+                                      <Badge variant="secondary" className="text-xs bg-green-100 text-green-700">
+                                        Earned
+                                      </Badge>
+                                    ) : isCurrent ? (
+                                      <Badge variant="secondary" className="text-xs bg-blue-100 text-blue-700">
+                                        Current
+                                      </Badge>
+                                    ) : (
+                                      <Badge variant="outline" className="text-xs text-gray-500">
+                                        Upcoming
+                                      </Badge>
+                                    )}
+                                  </TableCell>
+                                </TableRow>
+                              );
+                            })}
+                          </TableBody>
+                        </Table>
+                      </div>
+
+                      {/* Summary */}
+                      <div className="mt-4 p-4 bg-white rounded-lg border">
+                        <div className="grid grid-cols-3 gap-4 text-center">
+                          <div>
+                            <p className="text-xs text-muted-foreground">Total Earned YTD</p>
+                            <p className="text-lg font-bold text-gray-400">-- days</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground">Remaining to Earn</p>
+                            <p className="text-lg font-bold text-gray-400">-- days</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground">Full Year Entitlement</p>
+                            <p className="text-lg font-bold text-gray-400">-- days</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </TabsContent>
+                </Tabs>
+              </CardContent>
+            </Card>
           </TabsContent>
 
           <TabsContent value="medical" className="space-y-6 mt-6">
