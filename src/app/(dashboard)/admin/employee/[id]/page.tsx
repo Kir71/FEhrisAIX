@@ -2137,7 +2137,7 @@ export default function EmployeeDetailPage() {
                       </Badge>
                     </div>
 
-                    <div className="border border-dashed rounded-lg p-6 bg-gray-50/50">
+                    {/* <div className="border border-dashed rounded-lg p-6 bg-gray-50/50">
                       <div className="text-center mb-6">
                         <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
                           <TrendingUp className="h-6 w-6 text-gray-400" />
@@ -2150,7 +2150,7 @@ export default function EmployeeDetailPage() {
                         </p>
                       </div>
 
-                      {/* Monthly Accrual Table Placeholder */}
+
                       <div className="rounded-lg border overflow-hidden bg-white">
                         <Table>
                           <TableHeader>
@@ -2193,7 +2193,6 @@ export default function EmployeeDetailPage() {
                         </Table>
                       </div>
 
-                      {/* Summary */}
                       <div className="mt-4 p-4 bg-white rounded-lg border">
                         <div className="grid grid-cols-3 gap-4 text-center">
                           <div>
@@ -2210,7 +2209,7 @@ export default function EmployeeDetailPage() {
                           </div>
                         </div>
                       </div>
-                    </div>
+                    </div> */}
                   </TabsContent>
                 </Tabs>
               </CardContent>
