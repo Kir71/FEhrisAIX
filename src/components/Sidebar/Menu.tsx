@@ -179,75 +179,75 @@ const menuItems: MenuItem[] = [
           },
         ],
       },
-      {
-        title: 'Settings',
-        href: '/settings',
-        icon: Settings,
-        children: [
-          {
-            title: 'Application',
-            href: '/application',
-            icon: LayoutDashboard,
-          },
-          {
-            title: 'Security & Access Control',
-            href: '/security-access-control',
-            icon: Shield,
-          },
-          {
-            title: 'Notifications & Communications',
-            href: '/notifications-communications',
-            icon: Bell,
-          },
-          {
-            title: 'Company Configuration',
-            href: '/company-configuration',
-            icon: Building2,
-          },
-          {
-            title: 'Data Management',
-            href: '/data-management',
-            icon: Database,
-          },
-          {
-            title: 'Integration Settings',
-            href: '/integration-settings',
-            icon: Plug,
-          },
-        ],
-      },
-      {
-        title: 'Reports and Analytics',
-        href: '/reports-analytics',
-        icon: BarChart3,
-        children: [
-          {
-            title: 'Dashboard (Quick Stats)',
-            href: '/dashboard',
-            icon: LayoutDashboard,
-          },
-          {
-            title: 'Employee Management',
-            href: '/employee-management',
-            icon: Users,
-          },
-          {
-            title: 'Workforce Analytics',
-            href: '/workforce-analytics',
-            icon: TrendingUp,
-          },
-          {
-            title: 'Time & Attendance',
-            href: '/time-attendance',
-            icon: Clock,
-          },
-          {
-            title: 'System Performance',
-            href: '/system-performance',
-            icon: Monitor,
-          },
-        ],
-      },
+      // {
+      //   title: 'Settings',
+      //   href: '/settings',
+      //   icon: Settings,
+      //   children: [
+      //     {
+      //       title: 'Application',
+      //       href: '/application',
+      //       icon: LayoutDashboard,
+      //     },
+      //     {
+      //       title: 'Security & Access Control',
+      //       href: '/security-access-control',
+      //       icon: Shield,
+      //     },
+      //     {
+      //       title: 'Notifications & Communications',
+      //       href: '/notifications-communications',
+      //       icon: Bell,
+      //     },
+      //     {
+      //       title: 'Company Configuration',
+      //       href: '/company-configuration',
+      //       icon: Building2,
+      //     },
+      //     {
+      //       title: 'Data Management',
+      //       href: '/data-management',
+      //       icon: Database,
+      //     },
+      //     {
+      //       title: 'Integration Settings',
+      //       href: '/integration-settings',
+      //       icon: Plug,
+      //     },
+      //   ],
+      // },
+      // {
+      //   title: 'Reports and Analytics',
+      //   href: '/reports-analytics',
+      //   icon: BarChart3,
+      //   children: [
+      //     {
+      //       title: 'Dashboard (Quick Stats)',
+      //       href: '/dashboard',
+      //       icon: LayoutDashboard,
+      //     },
+      //     {
+      //       title: 'Employee Management',
+      //       href: '/employee-management',
+      //       icon: Users,
+      //     },
+      //     {
+      //       title: 'Workforce Analytics',
+      //       href: '/workforce-analytics',
+      //       icon: TrendingUp,
+      //     },
+      //     {
+      //       title: 'Time & Attendance',
+      //       href: '/time-attendance',
+      //       icon: Clock,
+      //     },
+      //     {
+      //       title: 'System Performance',
+      //       href: '/system-performance',
+      //       icon: Monitor,
+      //     },
+      //   ],
+      // },
     ],
   },
 ];
