@@ -114,7 +114,8 @@ export default function DirectoryPage() {
     (employee) =>
       employee.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       employee.position.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      employee.department.toLowerCase().includes(searchQuery.toLowerCase())
+      employee.department.toLowerCase().includes(searchQuery.toLowerCase()) || 
+      employee.employeeId.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const itemsPerPage = view === 'card' ? 9 : 10;
