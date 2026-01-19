@@ -197,6 +197,7 @@ export default function HRISHomepage() {
 
   const leaveBalances =
     completeProfile?.leaveBalances?.[0]?.balances_array?.slice(0, 1) || [];
+  //console.log("leaveBalances",leaveBalances[0].leave_type_id)
 
   const recentLeaveApplications = (leaveApplications || [])
     .sort(
@@ -348,7 +349,7 @@ export default function HRISHomepage() {
                 </Link>
               </div>
               <div className="grid gap-4 sm:grid-cols-1">
-                {leaveBalances.length > 0 ? (
+                {leaveBalances.length > 0 && leaveBalances[0].leave_type_id == 2 ? (
                   leaveBalances.map((balance, index) => {
                     const Icon = getLeaveIcon(balance.leave_type_name);
 
