@@ -72,7 +72,7 @@ export default function HRISHomepage() {
     getAllHolidays,
   ]);
 
-  useEffect(() => {}, [leaveApplications]);
+  useEffect(() => { }, [leaveApplications]);
 
   const upcomingEvents = holidays
     .filter((holiday) => {
@@ -196,7 +196,7 @@ export default function HRISHomepage() {
     completeProfile?.celebrations?.anniversaries?.data || [];
 
   const leaveBalances =
-    completeProfile?.leaveBalances?.[0]?.balances_array?.slice(0, 3) || [];
+    completeProfile?.leaveBalances?.[0]?.balances_array?.slice(0, 1) || [];
 
   const recentLeaveApplications = (leaveApplications || [])
     .sort(
@@ -347,7 +347,7 @@ export default function HRISHomepage() {
                   </Button>
                 </Link>
               </div>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-1">
                 {leaveBalances.length > 0 ? (
                   leaveBalances.map((balance, index) => {
                     const Icon = getLeaveIcon(balance.leave_type_name);
@@ -436,16 +436,16 @@ export default function HRISHomepage() {
                       <CardContent>
                         <div className="space-y-1">
                           <div className="text-4xl font-bold tracking-tight text-blue-900">
-                            -
+                            0
                           </div>
                           <p className="text-xs text-blue-700">
-                            of - days available
+                            of 0 days available
                           </p>
                         </div>
                       </CardContent>
                     </Card>
 
-                    <Card className="relative overflow-hidden border-none shadow-md hover:shadow-lg transition-shadow bg-gradient-to-br from-purple-50 to-white">
+                    {/* <Card className="relative overflow-hidden border-none shadow-md hover:shadow-lg transition-shadow bg-gradient-to-br from-purple-50 to-white">
                       <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-purple-500/10 to-transparent rounded-full -mr-16 -mt-16" />
                       <CardHeader className="pb-3">
                         <div className="flex items-center justify-between">
@@ -491,7 +491,7 @@ export default function HRISHomepage() {
                           </p>
                         </div>
                       </CardContent>
-                    </Card>
+                    </Card> */}
                   </>
                 )}
               </div>
@@ -697,15 +697,14 @@ export default function HRISHomepage() {
                   announcements.slice(0, 3).map((announcement) => {
                     const isNew = announcement.seconds_since_release
                       ? Number(announcement.seconds_since_release) <
-                        7 * 24 * 60 * 60
+                      7 * 24 * 60 * 60
                       : false;
 
                     return (
                       <div
                         key={announcement.id}
-                        className={`space-y-2 rounded-lg border-l-4 ${
-                          isNew ? 'border-l-info' : 'border-l-muted'
-                        } bg-muted/30 p-3`}
+                        className={`space-y-2 rounded-lg border-l-4 ${isNew ? 'border-l-info' : 'border-l-muted'
+                          } bg-muted/30 p-3`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-sm font-medium">
@@ -878,15 +877,14 @@ export default function HRISHomepage() {
               allAnnouncements.map((announcement) => {
                 const isNew = announcement.seconds_since_release
                   ? Number(announcement.seconds_since_release) <
-                    7 * 24 * 60 * 60
+                  7 * 24 * 60 * 60
                   : false;
 
                 return (
                   <div
                     key={announcement.id}
-                    className={`space-y-3 rounded-lg border-l-4 ${
-                      isNew ? 'border-l-info' : 'border-l-muted'
-                    } bg-muted/30 p-4 hover:bg-muted/50 transition-colors`}
+                    className={`space-y-3 rounded-lg border-l-4 ${isNew ? 'border-l-info' : 'border-l-muted'
+                      } bg-muted/30 p-4 hover:bg-muted/50 transition-colors`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="text-base font-semibold">

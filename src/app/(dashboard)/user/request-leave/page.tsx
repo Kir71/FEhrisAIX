@@ -542,7 +542,7 @@ export default function LeaveRequestPage() {
                 </Popover>
               </div>
 
-              {selectedLeaveType && getSelectedLeaveTypeCode() !== 'ELL' && (
+              {/* {selectedLeaveType && getSelectedLeaveTypeCode() !== 'ELL' && (
                 <div className="space-y-2">
                   <Label htmlFor="availableBalance">
                     Available Leave Balance
@@ -555,7 +555,7 @@ export default function LeaveRequestPage() {
                     className="bg-gray-50"
                   />
                 </div>
-              )}
+              )} */}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">

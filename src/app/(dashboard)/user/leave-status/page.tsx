@@ -635,18 +635,20 @@ export default function LeaveStatusPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {Object.entries(
                       completeProfile.leaveEntitlements[0].entitlements
-                    ).map(([code, entitlement]) => (
+                    )
+                    .filter(([code, entitlement]) => entitlement.leave_type_id !== 3 && entitlement.leave_type_id !== 7)
+                    .map(([code, entitlement]) => (
                       <Card key={code}>
                         <CardContent className="pt-6 space-y-3">
                           <div className="flex items-start justify-between">
                             <h4 className="font-semibold text-lg">
                               {entitlement.leave_type_name}
                             </h4>
-                            {entitlement.is_paid && (
+                            {/* {entitlement.is_paid && (
                               <Badge variant="secondary" className="text-xs">
                                 Paid
                               </Badge>
-                            )}
+                            )} */}
                           </div>
                           <div className="space-y-2">
                             <div className="flex justify-between items-center">
@@ -691,7 +693,9 @@ export default function LeaveStatusPage() {
                 completeProfile.leaveBalances.length > 0 &&
                 completeProfile.leaveBalances[0]?.balances_array ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {completeProfile.leaveBalances[0].balances_array.map(
+                    {completeProfile.leaveBalances[0].balances_array
+                    .filter((balance) => balance.leave_type_id !== 3 && balance.leave_type_id !== 7)
+                    .map(
                       (balance) => (
                         <Card key={balance.leave_type_id}>
                           <CardContent className="pt-6 space-y-4">
@@ -699,21 +703,21 @@ export default function LeaveStatusPage() {
                               <h4 className="font-semibold text-lg">
                                 {balance.leave_type_name}
                               </h4>
-                              {balance.is_paid && (
+                              {/* {balance.is_paid && (
                                 <Badge variant="secondary" className="text-xs">
                                   Paid
                                 </Badge>
-                              )}
+                              )} */}
                             </div>
                             <div className="space-y-3">
-                              <div className="flex justify-between items-center">
+                              {/* <div className="flex justify-between items-center">
                                 <span className="text-sm text-muted-foreground">
                                   Entitled:
                                 </span>
                                 <span className="font-semibold">
                                   {balance.entitled_days} days
                                 </span>
-                              </div>
+                              </div> */}
                               <div className="flex justify-between items-center">
                                 <span className="text-sm text-muted-foreground">
                                   Used:
@@ -722,14 +726,14 @@ export default function LeaveStatusPage() {
                                   {balance.used_days} days
                                 </span>
                               </div>
-                              <div className="flex justify-between items-center pt-2 border-t">
+                              {/* <div className="flex justify-between items-center pt-2 border-t">
                                 <span className="text-sm font-medium">
                                   Remaining:
                                 </span>
                                 <span className="font-bold text-green-600 text-lg">
                                   {balance.balance_days} days
                                 </span>
-                              </div>
+                              </div> */}
                             </div>
                           </CardContent>
                         </Card>
