@@ -64,6 +64,8 @@ import {
   Download,
   Filter,
   TrendingUp,
+  Check,
+  ChevronsUpDown,
 } from 'lucide-react';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import { useEmployeeImageStore } from '@/lib/stores/employee/employee-image-store';
@@ -85,6 +87,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
 import { Calendar } from '@/components/ui/calendar';
 import { CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
@@ -203,6 +213,7 @@ export default function EmployeeDetailPage() {
   // Document upload state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [selectedDocumentType, setSelectedDocumentType] = useState('');
+  const [documentTypeOpen, setDocumentTypeOpen] = useState(false);
   const [documentNo, setDocumentNo] = useState('');
   const [issueDate, setIssueDate] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
@@ -575,6 +586,13 @@ export default function EmployeeDetailPage() {
   const handleDocumentTypeFilterChange = (value: string) => {
     setSelectedDocumentTypeFilter(value);
   };
+
+  // Get selected document type name for display in upload dialog
+  const selectedDocumentTypeName = useMemo(() => {
+    if (!selectedDocumentType) return '';
+    const docType = documentTypes.find((dt) => dt.code === selectedDocumentType);
+    return docType?.name || selectedDocumentType;
+  }, [selectedDocumentType, documentTypes]);
 
   if (loading) {
     return (
@@ -2783,21 +2801,58 @@ export default function EmployeeDetailPage() {
           <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="document-type">Document Type *</Label>
-              <Select
-                value={selectedDocumentType}
-                onValueChange={setSelectedDocumentType}
-              >
-                <SelectTrigger id="document-type">
-                  <SelectValue placeholder="Select document type" />
-                </SelectTrigger>
-                <SelectContent>
-                  {employmentDocumentTypes.map((type) => (
-                    <SelectItem key={type.id} value={type.code}>
-                      {type.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Popover open={documentTypeOpen} onOpenChange={setDocumentTypeOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={documentTypeOpen}
+                    className="w-full justify-between font-normal"
+                  >
+                    <span className="truncate">
+                      {selectedDocumentType
+                        ? selectedDocumentTypeName
+                        : 'Select document type'}
+                    </span>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[350px] p-0" align="start">
+                  <Command>
+                    <CommandInput placeholder="Search document type..." />
+                    <CommandList>
+                      <CommandEmpty>No document type found.</CommandEmpty>
+                      <CommandGroup>
+                        {employmentDocumentTypes.map((type) => (
+                          <CommandItem
+                            key={type.id}
+                            value={type.name}
+                            onSelect={() => {
+                              setSelectedDocumentType(type.code);
+                              setDocumentTypeOpen(false);
+                            }}
+                          >
+                            <Check
+                              className={cn(
+                                'mr-2 h-4 w-4',
+                                selectedDocumentType === type.code
+                                  ? 'opacity-100'
+                                  : 'opacity-0'
+                              )}
+                            />
+                            <div className="flex flex-col">
+                              <span>{type.name}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {type.code}
+                              </span>
+                            </div>
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
             </div>
 
             <div className="space-y-2">
