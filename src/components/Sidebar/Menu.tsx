@@ -26,6 +26,7 @@ import {
   Plug,
   TrendingUp,
   Monitor,
+  CalendarDays,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -216,38 +217,43 @@ const menuItems: MenuItem[] = [
       //     },
       //   ],
       // },
-      // {
-      //   title: 'Reports and Analytics',
-      //   href: '/reports-analytics',
-      //   icon: BarChart3,
-      //   children: [
-      //     {
-      //       title: 'Dashboard (Quick Stats)',
-      //       href: '/dashboard',
-      //       icon: LayoutDashboard,
-      //     },
-      //     {
-      //       title: 'Employee Management',
-      //       href: '/employee-management',
-      //       icon: Users,
-      //     },
-      //     {
-      //       title: 'Workforce Analytics',
-      //       href: '/workforce-analytics',
-      //       icon: TrendingUp,
-      //     },
-      //     {
-      //       title: 'Time & Attendance',
-      //       href: '/time-attendance',
-      //       icon: Clock,
-      //     },
-      //     {
-      //       title: 'System Performance',
-      //       href: '/system-performance',
-      //       icon: Monitor,
-      //     },
-      //   ],
-      // },
+      {
+        title: 'Reports and Analytics',
+        href: '/reports-analytics',
+        icon: BarChart3,
+        children: [
+          // {
+          //   title: 'Dashboard (Quick Stats)',
+          //   href: '/dashboard',
+          //   icon: LayoutDashboard,
+          // },
+          // {
+          //   title: 'Employee Management',
+          //   href: '/employee-management',
+          //   icon: Users,
+          // },
+          // {
+          //   title: 'Workforce Analytics',
+          //   href: '/workforce-analytics',
+          //   icon: TrendingUp,
+          // },
+          // {
+          //   title: 'Time & Attendance',
+          //   href: '/time-attendance',
+          //   icon: Clock,
+          // },
+          {
+            title: 'Leave Management', 
+            href: '/leave-management',
+            icon: CalendarDays, 
+          },
+          // {
+          //   title: 'System Performance',
+          //   href: '/system-performance',
+          //   icon: Monitor,
+          // },
+        ],
+      },
     ],
   },
 ];
@@ -334,9 +340,8 @@ const Menu = () => {
           const hasActiveChild = item.children.some((child) => {
             if (child.children) {
               return child.children.some((grandchild) => {
-                const grandchildFullUrl = `${item.href}${child.href || ''}${
-                  grandchild.href
-                }`;
+                const grandchildFullUrl = `${item.href}${child.href || ''}${grandchild.href
+                  }`;
                 return pathName === grandchildFullUrl;
               });
             }
@@ -352,9 +357,8 @@ const Menu = () => {
           item.children.forEach((child) => {
             if (child.children) {
               const hasActiveGrandchild = child.children.some((grandchild) => {
-                const grandchildFullUrl = `${item.href}${child.href || ''}${
-                  grandchild.href
-                }`;
+                const grandchildFullUrl = `${item.href}${child.href || ''}${grandchild.href
+                  }`;
                 return pathName === grandchildFullUrl;
               });
 
@@ -513,9 +517,8 @@ const Menu = () => {
       return item.children.some((child) => {
         if (child.children) {
           return child.children.some((grandchild) => {
-            const grandchildFullUrl = `${item.href}${child.href || ''}${
-              grandchild.href
-            }`;
+            const grandchildFullUrl = `${item.href}${child.href || ''}${grandchild.href
+              }`;
             return pathName === grandchildFullUrl;
           });
         }
@@ -564,8 +567,8 @@ const Menu = () => {
             const fullUrl = item.absolutePath
               ? item.href
               : item.href === '/'
-              ? urlPrefix
-              : item.href;
+                ? urlPrefix
+                : item.href;
             const isActive = item.absolutePath
               ? pathName === item.href
               : activeMenu === item.href;
@@ -579,11 +582,10 @@ const Menu = () => {
                 {item.children ? (
                   <div
                     onClick={() => toggleMenu(item.href || '')}
-                    className={`flex items-center justify-between py-2.5 px-4 mx-2 cursor-pointer rounded-lg transition-all duration-200 ${
-                      isActive || hasActiveChild
+                    className={`flex items-center justify-between py-2.5 px-4 mx-2 cursor-pointer rounded-lg transition-all duration-200 ${isActive || hasActiveChild
                         ? 'bg-blue-50 text-blue-700'
                         : 'text-gray-700 hover:bg-gray-100'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center gap-3">
                       {item.icon && (
@@ -607,11 +609,10 @@ const Menu = () => {
                 ) : (
                   <Link
                     href={fullUrl || ''}
-                    className={`flex items-center gap-3 py-2.5 px-4 mx-2 rounded-lg transition-all duration-200 ${
-                      isActive
+                    className={`flex items-center gap-3 py-2.5 px-4 mx-2 rounded-lg transition-all duration-200 ${isActive
                         ? 'bg-blue-50 text-blue-700'
                         : 'text-gray-700 hover:bg-gray-100'
-                    }`}
+                      }`}
                   >
                     {item.icon && (
                       <item.icon
@@ -641,9 +642,9 @@ const Menu = () => {
                             expandedMenus.includes(childHref);
                           const hasActiveGrandchild = child.children
                             ? child.children.some((grandchild: MenuItem) => {
-                                const grandchildFullUrl = `${item.href}${childHref}${grandchild.href}`;
-                                return pathName === grandchildFullUrl;
-                              })
+                              const grandchildFullUrl = `${item.href}${childHref}${grandchild.href}`;
+                              return pathName === grandchildFullUrl;
+                            })
                             : false;
 
                           return (
@@ -653,11 +654,10 @@ const Menu = () => {
                                   onClick={() =>
                                     toggleMenu(childHref, item.href)
                                   }
-                                  className={`flex items-center justify-between py-2 px-3 mx-2 cursor-pointer rounded-md transition-all duration-200 ${
-                                    isChildActive || hasActiveGrandchild
+                                  className={`flex items-center justify-between py-2 px-3 mx-2 cursor-pointer rounded-md transition-all duration-200 ${isChildActive || hasActiveGrandchild
                                       ? 'bg-blue-50 text-blue-700'
                                       : 'text-gray-600 hover:bg-gray-50'
-                                  }`}
+                                    }`}
                                 >
                                   <div className="flex items-center gap-2.5">
                                     {child.icon && (
@@ -689,11 +689,10 @@ const Menu = () => {
                               ) : (
                                 <Link
                                   href={childFullUrl || ''}
-                                  className={`flex items-center gap-2.5 py-2 px-3 mx-2 rounded-md transition-all duration-200 ${
-                                    isChildActive
+                                  className={`flex items-center gap-2.5 py-2 px-3 mx-2 rounded-md transition-all duration-200 ${isChildActive
                                       ? 'bg-blue-50 text-blue-700'
                                       : 'text-gray-600 hover:bg-gray-50'
-                                  }`}
+                                    }`}
                                 >
                                   {child.icon && (
                                     <child.icon
@@ -728,11 +727,10 @@ const Menu = () => {
                                           <Link
                                             key={grandchildIndex}
                                             href={grandchildFullUrl || ''}
-                                            className={`flex items-center gap-2.5 py-1.5 px-3 mx-2 rounded-md transition-all duration-200 ${
-                                              isGrandchildActive
+                                            className={`flex items-center gap-2.5 py-1.5 px-3 mx-2 rounded-md transition-all duration-200 ${isGrandchildActive
                                                 ? 'bg-blue-100 text-blue-700'
                                                 : 'text-gray-600 hover:bg-gray-50'
-                                            }`}
+                                              }`}
                                           >
                                             {grandchild.icon && (
                                               <grandchild.icon
