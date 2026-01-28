@@ -675,7 +675,7 @@ export default function ProfilePage() {
                           <InfoRow
                             icon={<Building2 />}
                             label="Company"
-                            value={`${basicInfo.company_name} (${basicInfo.company_code})`}
+                            value={`${basicInfo.company_name}`}
                           />
                           <InfoRow
                             icon={<MapPin />}
