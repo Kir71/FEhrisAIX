@@ -1099,9 +1099,9 @@ export default function EmployeeDetailPage() {
                     <p className="font-medium">
                       {basicInfo.company_name || 'N/A'}
                     </p>
-                    <p className="text-sm text-muted-foreground">
+                    {/* <p className="text-sm text-muted-foreground">
                       {basicInfo.company_code || 'N/A'}
-                    </p>
+                    </p> */}
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">
