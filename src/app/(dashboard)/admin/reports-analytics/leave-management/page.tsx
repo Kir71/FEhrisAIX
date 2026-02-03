@@ -166,6 +166,9 @@ export default function LeaveManagementReportPage() {
   }, [selectedBranchId, clearReport]);
 
   // Handle generate report
+  // FIX: Changed parseInt(selectedDepartmentId) and parseInt(selectedDivisionId) 
+  // to use ternary operator to return undefined when empty string
+  // parseInt('') returns NaN which causes the filter to not work
   const handleGenerateReport = async () => {
     if (!selectedBranchId) {
       toast.error('Please select a branch');
@@ -176,8 +179,8 @@ export default function LeaveManagementReportPage() {
       year: selectedYear,
       month: selectedMonth,
       branch_id: parseInt(selectedBranchId),
-      department_id: parseInt(selectedDepartmentId),
-      division_id: parseInt(selectedDivisionId),
+      department_id: selectedDepartmentId ? parseInt(selectedDepartmentId) : undefined,
+      division_id: selectedDivisionId ? parseInt(selectedDivisionId) : undefined,
       employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
       leave_type_id: selectedLeaveTypeId ? parseInt(selectedLeaveTypeId) : undefined,
       status_id: selectedStatusId ? parseInt(selectedStatusId) : undefined,
@@ -187,6 +190,7 @@ export default function LeaveManagementReportPage() {
   };
 
   // Handle export
+  // FIX: Same fix applied here for department_id and division_id
   const handleExport = async () => {
     if (!selectedBranchId) {
       toast.error('Please select a branch');
@@ -197,8 +201,8 @@ export default function LeaveManagementReportPage() {
       year: selectedYear,
       month: selectedMonth,
       branch_id: parseInt(selectedBranchId),
-      department_id: parseInt(selectedDepartmentId),
-      division_id: parseInt(selectedDivisionId),
+      department_id: selectedDepartmentId ? parseInt(selectedDepartmentId) : undefined,
+      division_id: selectedDivisionId ? parseInt(selectedDivisionId) : undefined,
       employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
       leave_type_id: selectedLeaveTypeId ? parseInt(selectedLeaveTypeId) : undefined,
       status_id: selectedStatusId ? parseInt(selectedStatusId) : undefined,
