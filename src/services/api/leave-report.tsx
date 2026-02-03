@@ -21,6 +21,8 @@ export interface MonthlyLeaveReportParams {
   year: number;
   month: number;
   branch_id: number;
+  department_id: number;
+  division_id: number;
   employee_id?: number;
   leave_type_id?: number;
   status_id?: number;

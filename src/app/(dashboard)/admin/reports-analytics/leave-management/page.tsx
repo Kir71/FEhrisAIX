@@ -19,6 +19,8 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  Building2,
+  Layers,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -58,6 +60,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { useLeaveReportStore } from '@/lib/stores/hr/leave-report';
 import { useBranchStore } from '@/lib/stores/hr/branch';
+import { useDepartmentStore } from '@/lib/stores/hr/department';
+import { useDivisionStore } from '@/lib/stores/hr/division';
 
 // Leave Status Configuration
 const STATUS_CONFIG: Record<string, { color: string; bgColor: string; icon: React.ReactNode }> = {
@@ -124,12 +128,16 @@ export default function LeaveManagementReportPage() {
   } = useLeaveReportStore();
   
   const { branches, getAllBranches } = useBranchStore();
+  const { departments, getAllDepartments } = useDepartmentStore();
+  const { divisions, getAllDivisions } = useDivisionStore();
 
   // Filter states
   const currentDate = new Date();
   const [selectedYear, setSelectedYear] = useState<number>(currentDate.getFullYear());
   const [selectedMonth, setSelectedMonth] = useState<number>(currentDate.getMonth() + 1);
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState<string>('');
+  const [selectedDivisionId, setSelectedDivisionId] = useState<string>('');
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
   const [selectedLeaveTypeId, setSelectedLeaveTypeId] = useState<string>('');
   const [selectedStatusId, setSelectedStatusId] = useState<string>('');
@@ -141,12 +149,16 @@ export default function LeaveManagementReportPage() {
   
   // Popover states
   const [branchPopoverOpen, setBranchPopoverOpen] = useState(false);
+  const [departmentPopoverOpen, setDepartmentPopoverOpen] = useState(false);
+  const [divisionPopoverOpen, setDivisionPopoverOpen] = useState(false);
   const [employeePopoverOpen, setEmployeePopoverOpen] = useState(false);
 
-  // Fetch branches on mount
+  // Fetch branches, departments, and divisions on mount
   useEffect(() => {
     getAllBranches();
-  }, [getAllBranches]);
+    getAllDepartments();
+    getAllDivisions();
+  }, [getAllBranches, getAllDepartments, getAllDivisions]);
 
   // Clear report when filters change significantly
   useEffect(() => {
@@ -164,6 +176,8 @@ export default function LeaveManagementReportPage() {
       year: selectedYear,
       month: selectedMonth,
       branch_id: parseInt(selectedBranchId),
+      department_id: parseInt(selectedDepartmentId),
+      division_id: parseInt(selectedDivisionId),
       employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
       leave_type_id: selectedLeaveTypeId ? parseInt(selectedLeaveTypeId) : undefined,
       status_id: selectedStatusId ? parseInt(selectedStatusId) : undefined,
@@ -183,6 +197,8 @@ export default function LeaveManagementReportPage() {
       year: selectedYear,
       month: selectedMonth,
       branch_id: parseInt(selectedBranchId),
+      department_id: parseInt(selectedDepartmentId),
+      division_id: parseInt(selectedDivisionId),
       employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
       leave_type_id: selectedLeaveTypeId ? parseInt(selectedLeaveTypeId) : undefined,
       status_id: selectedStatusId ? parseInt(selectedStatusId) : undefined,
@@ -201,7 +217,9 @@ export default function LeaveManagementReportPage() {
         item.employee_name.toLowerCase().includes(searchLower) ||
         item.employee_no.toLowerCase().includes(searchLower) ||
         item.leave_type.toLowerCase().includes(searchLower) ||
-        item.status.toLowerCase().includes(searchLower)
+        item.status.toLowerCase().includes(searchLower) ||
+        (item.department_name && item.department_name.toLowerCase().includes(searchLower)) ||
+        (item.division_name && item.division_name.toLowerCase().includes(searchLower))
       );
     });
   }, [reportData?.details, searchTerm]);
@@ -421,6 +439,132 @@ export default function LeaveManagementReportPage() {
                   </SelectContent>
                 </Select>
               </div>
+
+              {/* Department */}
+              <div className="space-y-2">
+                <Label>Department</Label>
+                <Popover open={departmentPopoverOpen} onOpenChange={setDepartmentPopoverOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className="w-full justify-between h-9 font-normal"
+                    >
+                      <span className={selectedDepartmentId ? 'text-foreground' : 'text-muted-foreground'}>
+                        {selectedDepartmentId
+                          ? departments.find((d) => d.id.toString() === selectedDepartmentId)?.name
+                          : 'All Departments'}
+                      </span>
+                      <ChevronDown className="h-4 w-4 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+                    <Command>
+                      <CommandInput placeholder="Search department..." />
+                      <CommandList>
+                        <CommandEmpty>No department found.</CommandEmpty>
+                        <CommandGroup>
+                          <CommandItem
+                            value="all"
+                            onSelect={() => {
+                              setSelectedDepartmentId('');
+                              setDepartmentPopoverOpen(false);
+                            }}
+                          >
+                            <Check
+                              className={`mr-2 h-4 w-4 ${
+                                selectedDepartmentId === '' ? 'opacity-100' : 'opacity-0'
+                              }`}
+                            />
+                            All Departments
+                          </CommandItem>
+                          {departments.map((department) => (
+                            <CommandItem
+                              key={department.id}
+                              value={department.name}
+                              onSelect={() => {
+                                setSelectedDepartmentId(department.id.toString());
+                                setDepartmentPopoverOpen(false);
+                              }}
+                            >
+                              <Check
+                                className={`mr-2 h-4 w-4 ${
+                                  selectedDepartmentId === department.id.toString()
+                                    ? 'opacity-100'
+                                    : 'opacity-0'
+                                }`}
+                              />
+                              {department.name}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+              </div>
+
+              {/* Division */}
+              <div className="space-y-2">
+                <Label>Division</Label>
+                <Popover open={divisionPopoverOpen} onOpenChange={setDivisionPopoverOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className="w-full justify-between h-9 font-normal"
+                    >
+                      <span className={selectedDivisionId ? 'text-foreground' : 'text-muted-foreground'}>
+                        {selectedDivisionId
+                          ? divisions.find((d) => d.id.toString() === selectedDivisionId)?.name
+                          : 'All Divisions'}
+                      </span>
+                      <ChevronDown className="h-4 w-4 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+                    <Command>
+                      <CommandInput placeholder="Search division..." />
+                      <CommandList>
+                        <CommandEmpty>No division found.</CommandEmpty>
+                        <CommandGroup>
+                          <CommandItem
+                            value="all"
+                            onSelect={() => {
+                              setSelectedDivisionId('');
+                              setDivisionPopoverOpen(false);
+                            }}
+                          >
+                            <Check
+                              className={`mr-2 h-4 w-4 ${
+                                selectedDivisionId === '' ? 'opacity-100' : 'opacity-0'
+                              }`}
+                            />
+                            All Divisions
+                          </CommandItem>
+                          {divisions.map((division) => (
+                            <CommandItem
+                              key={division.id}
+                              value={division.name}
+                              onSelect={() => {
+                                setSelectedDivisionId(division.id.toString());
+                                setDivisionPopoverOpen(false);
+                              }}
+                            >
+                              <Check
+                                className={`mr-2 h-4 w-4 ${
+                                  selectedDivisionId === division.id.toString()
+                                    ? 'opacity-100'
+                                    : 'opacity-0'
+                                }`}
+                              />
+                              {division.name}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+              </div>
             </div>
 
             <div className="flex justify-end mt-4">
@@ -524,6 +668,8 @@ export default function LeaveManagementReportPage() {
                 <TabsTrigger value="details">Leave Details</TabsTrigger>
                 <TabsTrigger value="by-status">By Status</TabsTrigger>
                 <TabsTrigger value="by-leave-type">By Leave Type</TabsTrigger>
+                <TabsTrigger value="by-department">By Department</TabsTrigger>
+                <TabsTrigger value="by-division">By Division</TabsTrigger>
                 <TabsTrigger value="by-employee">By Employee</TabsTrigger>
               </TabsList>
 
@@ -557,6 +703,8 @@ export default function LeaveManagementReportPage() {
                           <TableRow>
                             <TableHead className="w-12">No</TableHead>
                             <TableHead>Employee</TableHead>
+                            <TableHead>Department</TableHead>
+                            <TableHead>Division</TableHead>
                             <TableHead>Leave Type</TableHead>
                             <TableHead>Duration</TableHead>
                             <TableHead className="text-center">Total Days</TableHead>
@@ -568,7 +716,7 @@ export default function LeaveManagementReportPage() {
                         <TableBody>
                           {paginatedDetails.length === 0 ? (
                             <TableRow>
-                              <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                              <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
                                 No leave applications found
                               </TableCell>
                             </TableRow>
@@ -583,6 +731,12 @@ export default function LeaveManagementReportPage() {
                                     <p className="font-medium">{item.employee_name}</p>
                                     <p className="text-xs text-muted-foreground">{item.employee_no}</p>
                                   </div>
+                                </TableCell>
+                                <TableCell>
+                                  <span className="text-sm">{item.department_name || '-'}</span>
+                                </TableCell>
+                                <TableCell>
+                                  <span className="text-sm">{item.division_name || '-'}</span>
                                 </TableCell>
                                 <TableCell>{item.leave_type}</TableCell>
                                 <TableCell>
@@ -756,6 +910,88 @@ export default function LeaveManagementReportPage() {
                 </Card>
               </TabsContent>
 
+              {/* By Department Tab */}
+              <TabsContent value="by-department">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">Summary by Department</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="rounded-md border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Department</TableHead>
+                            <TableHead className="text-center">Applications</TableHead>
+                            <TableHead className="text-center">Total Days</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {reportData.summary.by_department?.length === 0 ? (
+                            <TableRow>
+                              <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
+                                No department data available
+                              </TableCell>
+                            </TableRow>
+                          ) : (
+                            reportData.summary.by_department?.map((item, index) => (
+                              <TableRow key={item.department_id || `dept-${index}`}>
+                                <TableCell className="font-medium">
+                                  {item.department_name || 'Unassigned'}
+                                </TableCell>
+                                <TableCell className="text-center">{item.count}</TableCell>
+                                <TableCell className="text-center">{item.total_days}</TableCell>
+                              </TableRow>
+                            ))
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* By Division Tab */}
+              <TabsContent value="by-division">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">Summary by Division</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="rounded-md border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Division</TableHead>
+                            <TableHead className="text-center">Applications</TableHead>
+                            <TableHead className="text-center">Total Days</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {reportData.summary.by_division?.length === 0 ? (
+                            <TableRow>
+                              <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
+                                No division data available
+                              </TableCell>
+                            </TableRow>
+                          ) : (
+                            reportData.summary.by_division?.map((item, index) => (
+                              <TableRow key={item.division_id || `div-${index}`}>
+                                <TableCell className="font-medium">
+                                  {item.division_name || 'Unassigned'}
+                                </TableCell>
+                                <TableCell className="text-center">{item.count}</TableCell>
+                                <TableCell className="text-center">{item.total_days}</TableCell>
+                              </TableRow>
+                            ))
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
               {/* By Employee Tab */}
               <TabsContent value="by-employee">
                 <Card>
@@ -769,6 +1005,8 @@ export default function LeaveManagementReportPage() {
                           <TableRow>
                             <TableHead>Employee No</TableHead>
                             <TableHead>Employee Name</TableHead>
+                            <TableHead>Department</TableHead>
+                            <TableHead>Division</TableHead>
                             <TableHead className="text-center">Applications</TableHead>
                             <TableHead className="text-center">Total Days</TableHead>
                           </TableRow>
@@ -778,6 +1016,8 @@ export default function LeaveManagementReportPage() {
                             <TableRow key={item.employee_id}>
                               <TableCell className="font-medium">{item.employee_no}</TableCell>
                               <TableCell>{item.employee_name}</TableCell>
+                              <TableCell>{item.department_name || '-'}</TableCell>
+                              <TableCell>{item.division_name || '-'}</TableCell>
                               <TableCell className="text-center">{item.total_applications}</TableCell>
                               <TableCell className="text-center">{item.total_days}</TableCell>
                             </TableRow>

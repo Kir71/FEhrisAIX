@@ -36,10 +36,32 @@ interface LeaveTypeSummary {
   total_days: number;
 }
 
+interface DepartmentSummary {
+  department_id: number | null;
+  department_code: string | null;
+  department_name: string | null;
+  count: number;
+  total_days: number;
+}
+
+interface DivisionSummary {
+  division_id: number | null;
+  division_code: string | null;
+  division_name: string | null;
+  count: number;
+  total_days: number;
+}
+
 interface EmployeeSummary {
   employee_id: number;
   employee_no: string;
   employee_name: string;
+  department_id: number | null;
+  department_code: string | null;
+  department_name: string | null;
+  division_id: number | null;
+  division_code: string | null;
+  division_name: string | null;
   total_applications: number;
   total_days: number;
 }
@@ -49,6 +71,12 @@ interface LeaveDetail {
   employee_id: number;
   employee_no: string;
   employee_name: string;
+  department_id: number | null;
+  department_code: string | null;
+  department_name: string | null;
+  division_id: number | null;
+  division_code: string | null;
+  division_name: string | null;
   leave_type_id: number;
   leave_type_code: string;
   leave_type: string;
@@ -70,6 +98,8 @@ interface Summary {
   total_days: number;
   by_status: StatusSummary[];
   by_leave_type: LeaveTypeSummary[];
+  by_department: DepartmentSummary[];
+  by_division: DivisionSummary[];
   by_employee: EmployeeSummary[];
 }
 
