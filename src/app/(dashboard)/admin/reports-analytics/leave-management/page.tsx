@@ -116,7 +116,7 @@ const YEARS = generateYears();
 export default function LeaveManagementReportPage() {
   const router = useRouter();
   
-  //Stores
+  // Stores
   const {
     reportData,
     loading,
