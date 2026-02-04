@@ -37,6 +37,14 @@ export const getMonthlyLeaveReport = async (params: MonthlyLeaveReportParams) =>
   queryParams.append('month', params.month.toString());
   queryParams.append('branch_id', params.branch_id.toString());
   
+  // Add department_id if provided
+  if (params.department_id) {
+    queryParams.append('department_id', params.department_id.toString());
+  }
+  // Add division_id if provided
+  if (params.division_id) {
+    queryParams.append('division_id', params.division_id.toString());
+  }
   if (params.employee_id) {
     queryParams.append('employee_id', params.employee_id.toString());
   }
@@ -59,6 +67,14 @@ export const exportMonthlyLeaveReport = async (params: MonthlyLeaveReportParams)
   queryParams.append('month', params.month.toString());
   queryParams.append('branch_id', params.branch_id.toString());
   
+  // Add department_id if provided
+  if (params.department_id) {
+    queryParams.append('department_id', params.department_id.toString());
+  }
+  // Add division_id if provided
+  if (params.division_id) {
+    queryParams.append('division_id', params.division_id.toString());
+  }
   if (params.employee_id) {
     queryParams.append('employee_id', params.employee_id.toString());
   }
