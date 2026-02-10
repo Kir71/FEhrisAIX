@@ -1,0 +1,27 @@
+image: atlassian/default-image:latest
+
+pipelines:
+  branches:
+    master:
+      - step:
+          name: Deploy to Vercel Production
+          script:
+            - echo "Triggering Vercel production deployment..."
+            - curl -X POST $VERCEL_DEPLOY_HOOK_PRODUCTION
+            - echo "Production deployment triggered successfully"
+    
+    dev:
+      - step:
+          name: Deploy to Vercel Preview
+          script:
+            - echo "Triggering Vercel preview deployment..."
+            - curl -X POST $VERCEL_DEPLOY_HOOK_PREVIEW
+            - echo "Preview deployment triggered successfully"
+    
+    staging:
+      - step:
+          name: Deploy to Vercel Staging
+          script:
+            - echo "Triggering Vercel staging deployment..."
+            - curl -X POST $VERCEL_DEPLOY_HOOK_STAGING
+            - echo "Staging deployment triggered successfully"
