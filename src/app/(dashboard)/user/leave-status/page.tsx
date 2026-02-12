@@ -85,6 +85,24 @@ const formatDateLong = (dateString: string) => {
   });
 };
 
+const formatDateTime = (dateString: string) => {
+  //yyyy-mm-dd hh-MM-ss
+  
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kuala_Lumpur',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  })
+    .format(new Date(dateString))
+    .replace(',', '');
+};
+
+
 export default function LeaveStatusPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -944,7 +962,7 @@ export default function LeaveStatusPage() {
                         <span className="font-medium text-foreground">
                           Date:
                         </span>{' '}
-                        {formatDateLong(selectedRequest.applied_at)}
+                        {formatDateTime(selectedRequest.applied_at)}
                       </p>
                       <p className="text-sm text-muted-foreground mt-1">
                         <span className="font-medium text-foreground">
@@ -1027,7 +1045,7 @@ export default function LeaveStatusPage() {
                                     <span className="font-medium text-foreground">
                                       Date:
                                     </span>{' '}
-                                    {formatDateLong(history.action_at)}
+                                    {formatDateTime(history.action_at)}
                                   </p>
                                   {history.comments && (
                                     <div className="mt-2 p-2 bg-gray-50 rounded text-xs border">
