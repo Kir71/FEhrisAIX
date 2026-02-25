@@ -59,9 +59,9 @@ export default function DocumentTypePage() {
     is_active: true,
     sort_order: 0,
   });
-  // useEffect(() => {
-  //   getAll();
-  // }, [getAll]);
+  useEffect(() => {
+    getAll();
+  }, []);
 
   const resetForm = () => {
     setForm({
