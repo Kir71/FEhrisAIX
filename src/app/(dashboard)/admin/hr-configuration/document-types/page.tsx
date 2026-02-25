@@ -12,12 +12,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-
+import { toast } from 'sonner';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { error } from 'console';
 
 export default function DocumentTypePage() {
-  const { documentTypes, loading, getAll, create, update, delete: remove } =
+  const { documentTypes, loading, getAll, create, update, deleteDocType, error, successMsg } =
     useDocumentTypeStore();
 
+
+  const [selectedDocumentType, setDocumentType] =
+    useState<DocumentType | null>(null);
   const DOCUMENT_CATEGORIES = [
     'STATUTORY',
     'EMPLOYMENT',
@@ -42,7 +47,7 @@ export default function DocumentTypePage() {
 
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<DocumentType | null>(null);
-
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [form, setForm] = useState({
     code: '',
     name: '',
@@ -56,9 +61,9 @@ export default function DocumentTypePage() {
     is_active: true,
     sort_order: 0,
   });
-  useEffect(() => {
-    getAll();
-  }, [getAll]);
+  // useEffect(() => {
+  //   getAll();
+  // }, [getAll]);
 
   const resetForm = () => {
     setForm({
@@ -81,27 +86,71 @@ export default function DocumentTypePage() {
     e.preventDefault();
 
     if (form.allowed_file_types.length === 0) {
-      alert('Select at least one allowed file type');
+      toast.error('Error', {
+        description: 'Select at least one allowed file type',
+      });
       return;
     }
 
     if (editing) {
-      await update(editing.id, form);
+      const result: any = await update(editing.id, form);
+
+      if (result.success) {
+        toast.success('Success', {
+          description: result.message,
+        });
+
+        setShowForm(false);
+        setEditing(null);
+        resetForm();
+        getAll();
+      } else {
+        toast.error('Error', {
+          description: result.message,
+        });
+      }
+
     } else {
-      await create(form);
+
+      const result: any = await create(form);
+
+      if (result.success) {
+        toast.success('Success', {
+          description: result.message,
+        });
+
+        setShowForm(false);
+        setEditing(null);
+        resetForm();
+        getAll();
+      } else {
+        toast.error('Error', {
+          description: result.message,
+        });
+      }
+
     }
 
-    setShowForm(false);
-    setEditing(null);
-    resetForm();
-    getAll();
+
+
+
   };
 
   const handleEdit = (row: DocumentType) => {
     if (form.allowed_file_types.length === 0) {
-      alert('Select at least one allowed file type');
+      toast.error('Error', {
+        description: 'Select at least one allowed file type',
+      });
       return;
     }
+
+    // if(form.sort_order === documentTypes.find(dt => dt.sort_order === form.sort_order)?.sort_order)
+    // {
+    //    toast.error('Error', {
+    //     description: 'Sequence already exist',
+    //   });
+    //   return;
+    // }
 
     setEditing(row);
     setForm({
@@ -120,6 +169,37 @@ export default function DocumentTypePage() {
     setShowForm(true);
   };
 
+  const handleDelete = async (id: number) => {
+
+
+    const result: any = await deleteDocType(id);
+
+    if (result.success) {
+      toast.success('Success', {
+        description: result.message,
+      });
+
+      setShowForm(false);
+      setEditing(null);
+      resetForm();
+      getAll();
+    } else {
+      toast.error('Error', {
+        description: result.message,
+      });
+    }
+    if (form.allowed_file_types.length === 0) {
+      toast.error('Error', {
+        description: 'Select at least one allowed file type',
+      });
+      return;
+    }
+
+    setShowForm(false);
+    setEditing(null);
+    resetForm();
+    getAll();
+  };
   return (
     <div className="p-6 bg-white">
       <div className="flex justify-between mb-6">
@@ -147,12 +227,12 @@ export default function DocumentTypePage() {
               <TableRow>
                 <TableCell colSpan={5} className="text-center py-4">Loading...</TableCell>
               </TableRow>
-            ) : documentTypes.length === 0 ? (
+            ) : documentTypes?.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={5} className="text-center py-4">No data</TableCell>
               </TableRow>
             ) : (
-              documentTypes.sort((a: any, b: any) => a.sort_order - b.sort_order).map((row: any) => (
+              documentTypes?.sort((a: any, b: any) => a.sort_order - b.sort_order).map((row: any) => (
                 <TableRow key={row.id} className="border-t">
                   <TableCell className="px-4 py-2">{row.sort_order}</TableCell>
                   <TableCell className="px-4 py-2">{row.code}</TableCell>
@@ -172,7 +252,10 @@ export default function DocumentTypePage() {
                     <button onClick={() => handleEdit(row)}>
                       <Edit className="w-4 h-4 text-blue-600" />
                     </button>
-                    <button onClick={() => remove(row.id)}>
+                    <button onClick={() => {
+                      setDocumentType(row)
+                      setIsDeleteDialogOpen(true)
+                    }}>
                       <Trash2 className="w-4 h-4 text-red-600" />
                     </button>
                   </TableCell>
@@ -185,7 +268,15 @@ export default function DocumentTypePage() {
 
       {/* FORM MODAL */}
       {showForm && (
-        <Dialog open={showForm} onOpenChange={setShowForm}>
+        <Dialog open={showForm}
+          onOpenChange={(open) => {
+            if (!open) {
+              // Called when dialog is closing
+              setShowForm(false);       // update your state
+              setEditing(null);         // optionally reset editing
+              resetForm();              // reset form values if needed
+            }
+          }}>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
@@ -301,15 +392,33 @@ export default function DocumentTypePage() {
               <div className="space-y-2">
                 <Label>Sort Order</Label>
                 <Input
-                  type="number"
-                  min={0}
-                  value={form.sort_order}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      sort_order: Number(e.target.value),
-                    })
-                  }
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="Sort order"
+                  value={form.sort_order ?? 0}
+                  onChange={(e) => {
+                    const value = e.target.value;
+
+                    // allow empty (user still typing)
+                    if (value === '') {
+                      setForm({ ...form, sort_order: 0 });
+                      return;
+                    }
+
+                    // allow only digits
+                    if (/^\d+$/.test(value)) {
+                      setForm({
+                        ...form,
+                        sort_order: Number(value),
+                      });
+                    }
+                  }}
+                  onBlur={() => {
+                    // fallback default
+                    if (form.sort_order == null) {
+                      setForm({ ...form, sort_order: 0 });
+                    }
+                  }}
                 />
                 <p className="text-xs text-muted-foreground">
                   Lower number appears first
@@ -395,9 +504,9 @@ export default function DocumentTypePage() {
                   type="button"
                   variant="outline"
                   onClick={() => {
-                    setShowForm(false);
-                    setEditing(null);
-                    resetForm();
+                    // setShowForm(false);
+                    // setEditing(null);
+                    // resetForm();
                   }}
                 >
                   Cancel
@@ -417,7 +526,35 @@ export default function DocumentTypePage() {
             </form>
           </DialogContent>
         </Dialog>
+
       )}
+
+      <AlertDialog
+        open={isDeleteDialogOpen}
+        onOpenChange={setIsDeleteDialogOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete{' '}
+              <span className="font-semibold">
+                {selectedDocumentType?.name}
+              </span>
+              ? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => handleDelete(Number(selectedDocumentType?.id))}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

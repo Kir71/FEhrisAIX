@@ -2817,13 +2817,15 @@ export default function EmployeeDetailPage() {
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-[350px] p-0" align="start">
+                <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
                   <Command>
                     <CommandInput placeholder="Search document type..." />
+                    {/* fix scroll */}
+                      <div className="flex-1 overflow-y-auto overscroll-contain" onWheel={(e) => e.stopPropagation()}>
                     <CommandList>
                       <CommandEmpty>No document type found.</CommandEmpty>
                       <CommandGroup>
-                        {employmentDocumentTypes.map((type) => (
+                        {employmentDocumentTypes.sort((a: any, b: any) => a.sort_order - b.sort_order).map((type) => (
                           <CommandItem
                             key={type.id}
                             value={type.name}
@@ -2850,6 +2852,7 @@ export default function EmployeeDetailPage() {
                         ))}
                       </CommandGroup>
                     </CommandList>
+                    </div>
                   </Command>
                 </PopoverContent>
               </Popover>
