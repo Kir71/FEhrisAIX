@@ -137,14 +137,14 @@ export const createDocumentTypes = async (data: object) => {
   return response;
 };
 
-export const updateDocumentTypes = async (data: object, id:Number) => {
+export const updateDocumentTypes = async (data: object, id:number) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
   const response = await api.put(`/hr/document-types/update/`+id, data);
   return response;
 };
 
-export const deleteDocumentTypes = async (id:Number) => {
+export const deleteDocumentTypes = async (id:number) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
   const response = await api.delete(`/hr/document-types/delete/`+id);
