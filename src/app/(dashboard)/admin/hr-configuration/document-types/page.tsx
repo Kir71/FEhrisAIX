@@ -502,9 +502,9 @@ export default function DocumentTypePage() {
                   type="button"
                   variant="outline"
                   onClick={() => {
-                    // setShowForm(false);
-                    // setEditing(null);
-                    // resetForm();
+                    setShowForm(false);
+                    setEditing(null);
+                    resetForm();
                   }}
                 >
                   Cancel
