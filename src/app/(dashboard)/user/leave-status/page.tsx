@@ -67,6 +67,7 @@ import { useLeaveApplicationStore } from '@/lib/stores/hr/leave-applications';
 import type { LeaveApplication } from '@/lib/stores/hr/leave-applications';
 import { useSubordinateLeaveApplicationsStore } from '@/lib/stores/leave-approval/subordinate-leave-applications-store';
 import type { LeaveApplicationDay } from '@/services/api/leave-applications';
+import { formatDateTime } from '@/components/utils/formatDateTime';
 
 const formatDate = (dateString: string) => {
   return new Date(dateString).toLocaleDateString('en-US', {
@@ -84,24 +85,6 @@ const formatDateLong = (dateString: string) => {
     day: 'numeric',
   });
 };
-
-const formatDateTime = (dateString: string) => {
-  //yyyy-mm-dd hh-MM-ss
-  
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kuala_Lumpur',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  })
-    .format(new Date(dateString))
-    .replace(',', '');
-};
-
 
 export default function LeaveStatusPage() {
   const router = useRouter();

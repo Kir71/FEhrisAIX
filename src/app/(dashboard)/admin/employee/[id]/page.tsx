@@ -109,6 +109,7 @@ import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useDocumentStore } from '@/lib/stores/hr/document';
+import { formatDateTime } from '@/components/utils/formatDateTime';
 
 // Constants
 const DOCUMENTS_PER_PAGE = 10;
@@ -1834,7 +1835,7 @@ export default function EmployeeDetailPage() {
                                   {formatDate(leave.end_date)}
                                 </TableCell>
                                 <TableCell>
-                                  {formatDate(leave.applied_at)}
+                                  {formatDateTime(leave.applied_at)}
                                 </TableCell>
                                 <TableCell>
                                   <Button
@@ -2718,7 +2719,7 @@ export default function EmployeeDetailPage() {
                     Submitted Date
                   </p>
                   <p className="font-medium">
-                    {formatDate(selectedLeave.applied_at)}
+                    {formatDateTime(selectedLeave.applied_at)}
                   </p>
                 </div>
                 <div>
