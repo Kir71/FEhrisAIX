@@ -100,6 +100,12 @@ export const routePermissions: RoutePermission[] = [
     description: 'Announcement management',
   },
 
+    {
+    path: '/admin/hr-configuration/document-types',
+    allowedRoles: ['ADMIN', 'HR', 'IT'],
+    description: 'Document Types management',
+  },
+
   {
     path: '/admin/employee/',
     allowedRoles: ['ADMIN', 'HR'],

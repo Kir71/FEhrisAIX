@@ -126,3 +126,27 @@ export const deleteEmployeeDocument = async (
   );
   return response;
 };
+
+
+//Document Type Management
+
+export const createDocumentTypes = async (data: object) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.post('/hr/document-types/create', data);
+  return response;
+};
+
+export const updateDocumentTypes = async (data: object, id:number) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.put(`/hr/document-types/update/`+id, data);
+  return response;
+};
+
+export const deleteDocumentTypes = async (id:number) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.delete(`/hr/document-types/delete/`+id);
+  return response;
+};

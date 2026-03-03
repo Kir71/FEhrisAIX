@@ -109,6 +109,7 @@ import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useDocumentStore } from '@/lib/stores/hr/document';
+import { formatDateTime } from '@/components/utils/formatDateTime';
 
 // Constants
 const DOCUMENTS_PER_PAGE = 10;
@@ -1834,7 +1835,7 @@ export default function EmployeeDetailPage() {
                                   {formatDate(leave.end_date)}
                                 </TableCell>
                                 <TableCell>
-                                  {formatDate(leave.applied_at)}
+                                  {formatDateTime(leave.applied_at)}
                                 </TableCell>
                                 <TableCell>
                                   <Button
@@ -2718,7 +2719,7 @@ export default function EmployeeDetailPage() {
                     Submitted Date
                   </p>
                   <p className="font-medium">
-                    {formatDate(selectedLeave.applied_at)}
+                    {formatDateTime(selectedLeave.applied_at)}
                   </p>
                 </div>
                 <div>
@@ -2817,13 +2818,15 @@ export default function EmployeeDetailPage() {
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-[350px] p-0" align="start">
+                <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
                   <Command>
                     <CommandInput placeholder="Search document type..." />
+                    {/* fix scroll */}
+                      <div className="flex-1 overflow-y-auto overscroll-contain" onWheel={(e) => e.stopPropagation()}>
                     <CommandList>
                       <CommandEmpty>No document type found.</CommandEmpty>
                       <CommandGroup>
-                        {employmentDocumentTypes.map((type) => (
+                        {employmentDocumentTypes.sort((a: any, b: any) => a.sort_order - b.sort_order).map((type) => (
                           <CommandItem
                             key={type.id}
                             value={type.name}
@@ -2850,6 +2853,7 @@ export default function EmployeeDetailPage() {
                         ))}
                       </CommandGroup>
                     </CommandList>
+                    </div>
                   </Command>
                 </PopoverContent>
               </Popover>

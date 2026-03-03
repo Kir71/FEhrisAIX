@@ -67,6 +67,7 @@ import { useLeaveApplicationStore } from '@/lib/stores/hr/leave-applications';
 import type { LeaveApplication } from '@/lib/stores/hr/leave-applications';
 import { useSubordinateLeaveApplicationsStore } from '@/lib/stores/leave-approval/subordinate-leave-applications-store';
 import type { LeaveApplicationDay } from '@/services/api/leave-applications';
+import { formatDateTime } from '@/components/utils/formatDateTime';
 
 const formatDate = (dateString: string) => {
   return new Date(dateString).toLocaleDateString('en-US', {
@@ -944,7 +945,7 @@ export default function LeaveStatusPage() {
                         <span className="font-medium text-foreground">
                           Date:
                         </span>{' '}
-                        {formatDateLong(selectedRequest.applied_at)}
+                        {formatDateTime(selectedRequest.applied_at)}
                       </p>
                       <p className="text-sm text-muted-foreground mt-1">
                         <span className="font-medium text-foreground">
@@ -1027,7 +1028,7 @@ export default function LeaveStatusPage() {
                                     <span className="font-medium text-foreground">
                                       Date:
                                     </span>{' '}
-                                    {formatDateLong(history.action_at)}
+                                    {formatDateTime(history.action_at)}
                                   </p>
                                   {history.comments && (
                                     <div className="mt-2 p-2 bg-gray-50 rounded text-xs border">
