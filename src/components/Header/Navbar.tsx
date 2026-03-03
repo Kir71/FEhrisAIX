@@ -286,7 +286,10 @@ const Navbar = () => {
       //fix redirect
       let url_link;
       const isDevelopment = process.env.NEXT_PUBLIC_APP_ENV === 'development' || process.env.NODE_ENV === 'development'
-      if (isDevelopment) {
+      if (window.location.hostname === 'localhost') {
+        url_link = 'http://localhost:3000/auth?token=' + token;
+      }    
+      else if (isDevelopment) {
         url_link = process.env.NEXT_PUBLIC_SSO_URL + token;
       } else {
         url_link = result.data.modulePath + "?token=" + token;
