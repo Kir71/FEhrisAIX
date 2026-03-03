@@ -12,7 +12,8 @@ const api = create({
 api.addResponseTransform((response) => {
   if (response.status === 401) {
     useAuthStore.getState().logout();
-    window.location.href = 'https://sso.jurunilai.com/';
+    window.location.href = process.env.NEXT_PUBLIC_SIGNOUT_URL ||
+    'https://sso.jurunilai.com?signout=Y';
   }
 });
 
