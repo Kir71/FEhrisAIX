@@ -115,7 +115,7 @@ const YEARS = generateYears();
 
 export default function LeaveManagementReportPage() {
   const router = useRouter();
-  
+
   // Stores
   const {
     reportData,
@@ -126,7 +126,7 @@ export default function LeaveManagementReportPage() {
     exportReport,
     clearReport,
   } = useLeaveReportStore();
-  
+
   const { branches, getAllBranches } = useBranchStore();
   const { departments, getAllDepartments } = useDepartmentStore();
   const { divisions, getAllDivisions } = useDivisionStore();
@@ -141,12 +141,12 @@ export default function LeaveManagementReportPage() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
   const [selectedLeaveTypeId, setSelectedLeaveTypeId] = useState<string>('');
   const [selectedStatusId, setSelectedStatusId] = useState<string>('');
-  
+
   // Search and pagination
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  
+
   // Popover states
   const [branchPopoverOpen, setBranchPopoverOpen] = useState(false);
   const [departmentPopoverOpen, setDepartmentPopoverOpen] = useState(false);
@@ -214,7 +214,7 @@ export default function LeaveManagementReportPage() {
   // Filter details by search term
   const filteredDetails = useMemo(() => {
     if (!reportData?.details) return [];
-    
+
     return reportData.details.filter((item) => {
       const searchLower = searchTerm.toLowerCase();
       return (
@@ -384,9 +384,11 @@ export default function LeaveManagementReportPage() {
                       className="w-full justify-between h-9 font-normal"
                     >
                       <span className={selectedBranchId ? 'text-foreground' : 'text-muted-foreground'}>
-                        {selectedBranchId
-                          ? branches.find((b) => b.id.toString() === selectedBranchId)?.name
-                          : 'Select branch'}
+                        {selectedBranchId === '0'
+                          ? 'All Branches'
+                          : selectedBranchId
+                            ? branches.find((b) => b.id.toString() === selectedBranchId)?.name
+                            : 'Select branch'}
                       </span>
                       <ChevronDown className="h-4 w-4 opacity-50" />
                     </Button>
@@ -397,6 +399,19 @@ export default function LeaveManagementReportPage() {
                       <CommandList>
                         <CommandEmpty>No branch found.</CommandEmpty>
                         <CommandGroup>
+                          <CommandItem
+                            value="All branches"
+                            onSelect={() => {
+                              setSelectedBranchId('0');
+                              setBranchPopoverOpen(false);
+                            }}
+                          >
+                            <Check
+                              className={`mr-2 h-4 w-4 ${selectedBranchId === '0' ? 'opacity-100' : 'opacity-0'
+                                }`}
+                            />
+                            All branches
+                          </CommandItem>
                           {branches.map((branch) => (
                             <CommandItem
                               key={branch.id}
@@ -407,11 +422,10 @@ export default function LeaveManagementReportPage() {
                               }}
                             >
                               <Check
-                                className={`mr-2 h-4 w-4 ${
-                                  selectedBranchId === branch.id.toString()
-                                    ? 'opacity-100'
-                                    : 'opacity-0'
-                                }`}
+                                className={`mr-2 h-4 w-4 ${selectedBranchId === branch.id.toString()
+                                  ? 'opacity-100'
+                                  : 'opacity-0'
+                                  }`}
                               />
                               {branch.name}
                             </CommandItem>
@@ -475,9 +489,8 @@ export default function LeaveManagementReportPage() {
                             }}
                           >
                             <Check
-                              className={`mr-2 h-4 w-4 ${
-                                selectedDepartmentId === '' ? 'opacity-100' : 'opacity-0'
-                              }`}
+                              className={`mr-2 h-4 w-4 ${selectedDepartmentId === '' ? 'opacity-100' : 'opacity-0'
+                                }`}
                             />
                             All Departments
                           </CommandItem>
@@ -491,11 +504,10 @@ export default function LeaveManagementReportPage() {
                               }}
                             >
                               <Check
-                                className={`mr-2 h-4 w-4 ${
-                                  selectedDepartmentId === department.id.toString()
-                                    ? 'opacity-100'
-                                    : 'opacity-0'
-                                }`}
+                                className={`mr-2 h-4 w-4 ${selectedDepartmentId === department.id.toString()
+                                  ? 'opacity-100'
+                                  : 'opacity-0'
+                                  }`}
                               />
                               {department.name}
                             </CommandItem>
@@ -538,9 +550,8 @@ export default function LeaveManagementReportPage() {
                             }}
                           >
                             <Check
-                              className={`mr-2 h-4 w-4 ${
-                                selectedDivisionId === '' ? 'opacity-100' : 'opacity-0'
-                              }`}
+                              className={`mr-2 h-4 w-4 ${selectedDivisionId === '' ? 'opacity-100' : 'opacity-0'
+                                }`}
                             />
                             All Divisions
                           </CommandItem>
@@ -554,11 +565,10 @@ export default function LeaveManagementReportPage() {
                               }}
                             >
                               <Check
-                                className={`mr-2 h-4 w-4 ${
-                                  selectedDivisionId === division.id.toString()
-                                    ? 'opacity-100'
-                                    : 'opacity-0'
-                                }`}
+                                className={`mr-2 h-4 w-4 ${selectedDivisionId === division.id.toString()
+                                  ? 'opacity-100'
+                                  : 'opacity-0'
+                                  }`}
                               />
                               {division.name}
                             </CommandItem>
@@ -675,6 +685,10 @@ export default function LeaveManagementReportPage() {
                 <TabsTrigger value="by-department">By Department</TabsTrigger>
                 <TabsTrigger value="by-division">By Division</TabsTrigger>
                 <TabsTrigger value="by-employee">By Employee</TabsTrigger>
+                {
+                 selectedBranchId === '0' && <TabsTrigger value="by-branch">By Branch</TabsTrigger>
+                }
+                
               </TabsList>
 
               {/* Details Tab */}
@@ -1032,6 +1046,48 @@ export default function LeaveManagementReportPage() {
                   </CardContent>
                 </Card>
               </TabsContent>
+
+                            {/* By Division Tab */}
+              <TabsContent value="by-branch">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">Summary by Branch</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="rounded-md border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Branch</TableHead>
+                            <TableHead className="text-center">Applications</TableHead>
+                            <TableHead className="text-center">Total Days</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {reportData.summary.by_branch?.length === 0 ? (
+                            <TableRow>
+                              <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
+                                No division data available
+                              </TableCell>
+                            </TableRow>
+                          ) : (
+                            reportData.summary.by_branch?.map((item, index) => (
+                              <TableRow key={item.branch_id || `div-${index}`}>
+                                <TableCell className="font-medium">
+                                  {item.branch_name || 'Unassigned'}
+                                </TableCell>
+                                <TableCell className="text-center">{item.count}</TableCell>
+                                <TableCell className="text-center">{item.total_days}</TableCell>
+                              </TableRow>
+                            ))
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
             </Tabs>
           </>
         )}

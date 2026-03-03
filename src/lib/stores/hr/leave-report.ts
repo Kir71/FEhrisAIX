@@ -52,6 +52,14 @@ interface DivisionSummary {
   total_days: number;
 }
 
+interface BranchSummary {
+  branch_id: number | null;
+  branch_code: string | null;
+  branch_name: string | null;
+  count: number;
+  total_days: number;
+}
+
 interface EmployeeSummary {
   employee_id: number;
   employee_no: string;
@@ -101,6 +109,7 @@ interface Summary {
   by_department: DepartmentSummary[];
   by_division: DivisionSummary[];
   by_employee: EmployeeSummary[];
+  by_branch: BranchSummary[];
 }
 
 interface FiltersApplied {
@@ -164,30 +173,30 @@ export const useLeaveReportStore = create<LeaveReportState>((set) => ({
     set({ exporting: true, error: null });
     try {
       const response = await exportMonthlyLeaveReport(params);
-      
+
       if (response.ok) {
         const blob = await response.blob();
         const url = window.URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        
+
         // Extract filename from Content-Disposition header or use default
         const contentDisposition = response.headers.get('Content-Disposition');
         let filename = `Leave_Report_${params.year}_${String(params.month).padStart(2, '0')}.xlsx`;
-        
+
         if (contentDisposition) {
           const filenameMatch = contentDisposition.match(/filename="?(.+)"?/);
           if (filenameMatch) {
             filename = filenameMatch[1];
           }
         }
-        
+
         link.setAttribute('download', filename);
         document.body.appendChild(link);
         link.click();
         link.remove();
         window.URL.revokeObjectURL(url);
-        
+
         set({ exporting: false });
       } else {
         set({

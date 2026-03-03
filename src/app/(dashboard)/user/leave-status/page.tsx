@@ -512,7 +512,7 @@ export default function LeaveStatusPage() {
                           </TableCell>
                           <TableCell>{formatDate(request.end_date)}</TableCell>
                           <TableCell>
-                            {formatDate(request.applied_at)}
+                            {formatDateTime(request.applied_at)}
                           </TableCell>
                           <TableCell className="text-right">
                             <Button
