@@ -1064,17 +1064,17 @@ export default function LeaveManagementReportPage() {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {reportData.summary.by_division?.length === 0 ? (
+                          {reportData.summary.by_branch?.length === 0 ? (
                             <TableRow>
                               <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
                                 No division data available
                               </TableCell>
                             </TableRow>
                           ) : (
-                            reportData.summary.by_division?.map((item, index) => (
-                              <TableRow key={item.division_id || `div-${index}`}>
+                            reportData.summary.by_branch?.map((item, index) => (
+                              <TableRow key={item.branch_id || `div-${index}`}>
                                 <TableCell className="font-medium">
-                                  {item.division_name || 'Unassigned'}
+                                  {item.branch_name || 'Unassigned'}
                                 </TableCell>
                                 <TableCell className="text-center">{item.count}</TableCell>
                                 <TableCell className="text-center">{item.total_days}</TableCell>
