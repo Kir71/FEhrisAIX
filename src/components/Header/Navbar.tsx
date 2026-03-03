@@ -283,6 +283,7 @@ const Navbar = () => {
     if (result.status != 'error') {
       token = result.data.token;
       //Redirect to application
+      //fix redirect
       let url_link;
       const isDevelopment = process.env.NEXT_PUBLIC_APP_ENV === 'development' || process.env.NODE_ENV === 'development'
       if (isDevelopment) {
