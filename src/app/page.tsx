@@ -12,7 +12,7 @@ export default function Home() {
     if (token === null) {
       window.location.href = process.env.NEXT_PUBLIC_SIGNOUT_URL || '/login';
     } else if (token) {
-      router.push('/auth?token=' + token);
+      router.push('/sso?token=' + token);
     }
   }, [router, token]); // Dependencies are correct
 

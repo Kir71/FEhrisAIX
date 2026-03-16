@@ -50,7 +50,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useNotificationStore } from '@/lib/stores/employee/notifications-store';
 
 const domain = process.env.NEXT_PUBLIC_APP_URL;
-const prodURLAuth = domain + 'auth/';
+const prodURLAuth = domain + 'sso/';
 
 const menuItems = [
   {
@@ -287,7 +287,7 @@ const Navbar = () => {
       let url_link;
       const isDevelopment = process.env.NEXT_PUBLIC_APP_ENV === 'development' || process.env.NODE_ENV === 'development'
       if (window.location.hostname === 'localhost') {
-        url_link = 'http://localhost:3000/auth?token=' + token;
+        url_link = 'http://localhost:3000/sso?token=' + token;
       }    
       else if (isDevelopment) {
         url_link = process.env.NEXT_PUBLIC_SSO_URL + token;
