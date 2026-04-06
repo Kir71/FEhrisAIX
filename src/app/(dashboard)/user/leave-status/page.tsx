@@ -177,22 +177,38 @@ export default function LeaveStatusPage() {
 
         // Treat PENDING_HR as 'pending' for filtering purposes
         if (filterLower === 'pending') {
-          if (statusCode !== 'pending' && statusCode !== 'pending_hr') {
+          if (statusCode !== 'pending_supervisor' && statusCode !== 'pending_hr') {
             return false;
           }
-        } else if (statusCode !== filterLower) {
+        }
+        else if (filterLower === 'approved') {
+          if (statusCode !== 'fully_approved') {
+            return false;
+          }
+        }
+
+        else if (filterLower === 'rejected') {
+          if (statusCode !== 'rejected') {
+            return false;
+          }
+        }
+
+        else if (statusCode !== filterLower) {
           return false;
         }
       }
 
+      // ignore times
       if (submittedDate) {
-        const requestSubmittedDate = new Date(request.applied_at);
-        requestSubmittedDate.setHours(0, 0, 0, 0);
+        const requestDate = new Date(request.applied_at)
+          .toISOString()
+          .split('T')[0];
 
-        const filterDate = new Date(submittedDate);
-        filterDate.setHours(0, 0, 0, 0);
+        const filterDate = new Date(submittedDate)
+          .toISOString()
+          .split('T')[0];
 
-        if (requestSubmittedDate.getTime() !== filterDate.getTime()) {
+        if (requestDate !== filterDate) {
           return false;
         }
       }
@@ -236,7 +252,7 @@ export default function LeaveStatusPage() {
 
     // Handle other approved statuses
     if (
-      statusLower === 'approved' ||
+      statusLower.toLowerCase() === 'approved' ||
       statusLower.includes('fully approved') ||
       codeLower === 'approved'
     ) {
@@ -311,7 +327,7 @@ export default function LeaveStatusPage() {
 
     setIsCancelling(true);
     try {
-      const response = await withdrawLeaveApplication(selectedRequest.id,'Withdrawn by employee');
+      const response = await withdrawLeaveApplication(selectedRequest.id, 'Withdrawn by employee');
 
       if (response.ok) {
         toast.success('Success', {
@@ -632,38 +648,38 @@ export default function LeaveStatusPage() {
               </CardHeader>
               <CardContent>
                 {completeProfile?.leaveEntitlements &&
-                completeProfile.leaveEntitlements.length > 0 ? (
+                  completeProfile.leaveEntitlements.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {Object.entries(
                       completeProfile.leaveEntitlements[0].entitlements
                     )
-                    .filter(([code, entitlement]) => entitlement.leave_type_id !== 3 && entitlement.leave_type_id !== 7)
-                    .map(([code, entitlement]) => (
-                      <Card key={code}>
-                        <CardContent className="pt-6 space-y-3">
-                          <div className="flex items-start justify-between">
-                            <h4 className="font-semibold text-lg">
-                              {entitlement.leave_type_name}
-                            </h4>
-                            {/* {entitlement.is_paid && (
+                      .filter(([code, entitlement]) => entitlement.leave_type_id !== 3 && entitlement.leave_type_id !== 7)
+                      .map(([code, entitlement]) => (
+                        <Card key={code}>
+                          <CardContent className="pt-6 space-y-3">
+                            <div className="flex items-start justify-between">
+                              <h4 className="font-semibold text-lg">
+                                {entitlement.leave_type_name}
+                              </h4>
+                              {/* {entitlement.is_paid && (
                               <Badge variant="secondary" className="text-xs">
                                 Paid
                               </Badge>
                             )} */}
-                          </div>
-                          <div className="space-y-2">
-                            <div className="flex justify-between items-center">
-                              <span className="text-sm text-muted-foreground">
-                                Total Entitlement:
-                              </span>
-                              <span className="font-semibold text-lg">
-                                {entitlement.entitled_days} days
-                              </span>
                             </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
+                            <div className="space-y-2">
+                              <div className="flex justify-between items-center">
+                                <span className="text-sm text-muted-foreground">
+                                  Total Entitlement:
+                                </span>
+                                <span className="font-semibold text-lg">
+                                  {entitlement.entitled_days} days
+                                </span>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
                   </div>
                 ) : (
                   <div className="text-center py-12">
@@ -691,27 +707,27 @@ export default function LeaveStatusPage() {
               </CardHeader>
               <CardContent>
                 {completeProfile?.leaveBalances &&
-                completeProfile.leaveBalances.length > 0 &&
-                completeProfile.leaveBalances[0]?.balances_array ? (
+                  completeProfile.leaveBalances.length > 0 &&
+                  completeProfile.leaveBalances[0]?.balances_array ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {completeProfile.leaveBalances[0].balances_array
-                    .filter((balance) => balance.leave_type_id !== 3 && balance.leave_type_id !== 7)
-                    .map(
-                      (balance) => (
-                        <Card key={balance.leave_type_id}>
-                          <CardContent className="pt-6 space-y-4">
-                            <div className="flex items-start justify-between">
-                              <h4 className="font-semibold text-lg">
-                                {balance.leave_type_name}
-                              </h4>
-                              {/* {balance.is_paid && (
+                      .filter((balance) => balance.leave_type_id !== 3 && balance.leave_type_id !== 7)
+                      .map(
+                        (balance) => (
+                          <Card key={balance.leave_type_id}>
+                            <CardContent className="pt-6 space-y-4">
+                              <div className="flex items-start justify-between">
+                                <h4 className="font-semibold text-lg">
+                                  {balance.leave_type_name}
+                                </h4>
+                                {/* {balance.is_paid && (
                                 <Badge variant="secondary" className="text-xs">
                                   Paid
                                 </Badge>
                               )} */}
-                            </div>
-                            <div className="space-y-3">
-                              {/* <div className="flex justify-between items-center">
+                              </div>
+                              <div className="space-y-3">
+                                {/* <div className="flex justify-between items-center">
                                 <span className="text-sm text-muted-foreground">
                                   Entitled:
                                 </span>
@@ -719,15 +735,15 @@ export default function LeaveStatusPage() {
                                   {balance.entitled_days} days
                                 </span>
                               </div> */}
-                              <div className="flex justify-between items-center">
-                                <span className="text-sm text-muted-foreground">
-                                  Used:
-                                </span>
-                                <span className="font-semibold text-orange-600">
-                                  {balance.used_days} days
-                                </span>
-                              </div>
-                              {/* <div className="flex justify-between items-center pt-2 border-t">
+                                <div className="flex justify-between items-center">
+                                  <span className="text-sm text-muted-foreground">
+                                    Used:
+                                  </span>
+                                  <span className="font-semibold text-orange-600">
+                                    {balance.used_days} days
+                                  </span>
+                                </div>
+                                {/* <div className="flex justify-between items-center pt-2 border-t">
                                 <span className="text-sm font-medium">
                                   Remaining:
                                 </span>
@@ -735,11 +751,11 @@ export default function LeaveStatusPage() {
                                   {balance.balance_days} days
                                 </span>
                               </div> */}
-                            </div>
-                          </CardContent>
-                        </Card>
-                      )
-                    )}
+                              </div>
+                            </CardContent>
+                          </Card>
+                        )
+                      )}
                   </div>
                 ) : (
                   <div className="text-center py-12">
@@ -959,7 +975,7 @@ export default function LeaveStatusPage() {
                   {/* Approval History */}
                   {selectedRequest.approval_details?.approval_history &&
                     selectedRequest.approval_details.approval_history.length >
-                      0 && (
+                    0 && (
                       <>
                         {selectedRequest.approval_details.approval_history.map(
                           (history, index: number) => {
@@ -969,18 +985,18 @@ export default function LeaveStatusPage() {
                               tierLevel === 1
                                 ? 'First-Level'
                                 : tierLevel === 2
-                                ? 'Second-Level'
-                                : tierLevel === 3
-                                ? 'Third-Level'
-                                : `${tierLevel}th-Level`;
+                                  ? 'Second-Level'
+                                  : tierLevel === 3
+                                    ? 'Third-Level'
+                                    : `${tierLevel}th-Level`;
                             const ordinal =
                               tierLevel === 1
                                 ? '1st'
                                 : tierLevel === 2
-                                ? '2nd'
-                                : tierLevel === 3
-                                ? '3rd'
-                                : `${tierLevel}th`;
+                                  ? '2nd'
+                                  : tierLevel === 3
+                                    ? '3rd'
+                                    : `${tierLevel}th`;
 
                             return (
                               <div
@@ -988,9 +1004,8 @@ export default function LeaveStatusPage() {
                                 className="flex items-start gap-3"
                               >
                                 <div
-                                  className={`p-2 rounded-full ${
-                                    isApproved ? 'bg-green-100' : 'bg-red-100'
-                                  }`}
+                                  className={`p-2 rounded-full ${isApproved ? 'bg-green-100' : 'bg-red-100'
+                                    }`}
                                 >
                                   {isApproved ? (
                                     <CheckCircle2 className="h-4 w-4 text-green-600" />
@@ -1051,7 +1066,7 @@ export default function LeaveStatusPage() {
                   {/* Next Approvers - Only show for pending statuses */}
                   {selectedRequest.approval_details?.next_approvers &&
                     selectedRequest.approval_details.next_approvers.length >
-                      0 &&
+                    0 &&
                     !selectedRequest.approval_details.is_rejected &&
                     !selectedRequest.approval_details.is_fully_approved &&
                     selectedRequest.status_code !== 'WITHDRAWN' && (
@@ -1063,18 +1078,18 @@ export default function LeaveStatusPage() {
                               tierLevel === 1
                                 ? 'First-Level'
                                 : tierLevel === 2
-                                ? 'Second-Level'
-                                : tierLevel === 3
-                                ? 'Third-Level'
-                                : `${tierLevel}th-Level`;
+                                  ? 'Second-Level'
+                                  : tierLevel === 3
+                                    ? 'Third-Level'
+                                    : `${tierLevel}th-Level`;
                             const ordinal =
                               tierLevel === 1
                                 ? '1st'
                                 : tierLevel === 2
-                                ? '2nd'
-                                : tierLevel === 3
-                                ? '3rd'
-                                : `${tierLevel}th`;
+                                  ? '2nd'
+                                  : tierLevel === 3
+                                    ? '3rd'
+                                    : `${tierLevel}th`;
 
                             return (
                               <div
@@ -1150,8 +1165,8 @@ export default function LeaveStatusPage() {
                             {day.day_type === 'full_day'
                               ? 'Full Day'
                               : day.day_type === 'half_day_am'
-                              ? 'Half Day A.M.'
-                              : 'Half Day P.M.'}
+                                ? 'Half Day A.M.'
+                                : 'Half Day P.M.'}
                           </Badge>
                         </div>
                       )
@@ -1163,18 +1178,18 @@ export default function LeaveStatusPage() {
               {/* Withdraw button for pending status */}
               {(selectedRequest.status_code === 'PENDING' ||
                 selectedRequest.status_code === 'PENDING_SUPERVISOR') && (
-                <div className="border-t pt-4">
-                  <Button
-                    variant="destructive"
-                    onClick={handleOpenCancelDialog}
-                    className="w-full"
-                    disabled={isCancelling}
-                  >
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    Withdraw Leave Application
-                  </Button>
-                </div>
-              )}
+                  <div className="border-t pt-4">
+                    <Button
+                      variant="destructive"
+                      onClick={handleOpenCancelDialog}
+                      className="w-full"
+                      disabled={isCancelling}
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Withdraw Leave Application
+                    </Button>
+                  </div>
+                )}
             </div>
           )}
         </DialogContent>
