@@ -187,6 +187,12 @@ export default function LeaveStatusPage() {
           }
         }
 
+        else if (filterLower === 'approved') {
+          if (statusCode !== 'fully_approved') {
+            return false;
+          }
+        }
+
         else if (filterLower === 'rejected') {
           if (statusCode !== 'rejected') {
             return false;
@@ -200,15 +206,13 @@ export default function LeaveStatusPage() {
 
       // ignore times
       if (submittedDate) {
-        const requestDate = new Date(request.applied_at)
-          .toISOString()
-          .split('T')[0];
+        const requestDate = new Date(request.created_at);
+        const filterDate = new Date(submittedDate);
 
-        const filterDate = new Date(submittedDate)
-          .toISOString()
-          .split('T')[0];
+        const requestLocal = requestDate.toLocaleDateString('en-CA');
+        const filterLocal = filterDate.toLocaleDateString('en-CA');
 
-        if (requestDate !== filterDate) {
+        if (requestLocal !== filterLocal) {
           return false;
         }
       }
@@ -421,6 +425,7 @@ export default function LeaveStatusPage() {
                     <SelectItem value="approved">Approved</SelectItem>
                     <SelectItem value="pending">Pending</SelectItem>
                     <SelectItem value="rejected">Rejected</SelectItem>
+                    <SelectItem value="withdrawn">Withdrawn</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
