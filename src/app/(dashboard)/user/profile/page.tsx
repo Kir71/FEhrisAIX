@@ -279,6 +279,7 @@ export default function ProfilePage() {
     employmentInfo,
     careerHistory,
     emergencyContacts,
+    familyMembers
   } = completeProfile;
   const fullName = `${basicInfo.first_name} ${basicInfo.last_name}`;
 
@@ -623,12 +624,12 @@ export default function ProfilePage() {
                           <InfoRow
                             icon={<User />}
                             label="Spouse Name"
-                            value={personalInfo?.spouse_name || 'N/A'}
+                            value={familyMembers.find(x => x.relationship_code.toLowerCase() == "spouse")?.full_name || personalInfo?.spouse_name || 'N/A'}
                           />
                           <InfoRow
                             icon={<Phone />}
                             label="Spouse Contact"
-                            value={personalInfo?.spouse_contact_no || 'N/A'}
+                            value={familyMembers.find(x => x.relationship_code.toLowerCase() == "spouse")?.phone_number || personalInfo?.spouse_contact_no || 'N/A'}
                           />
                         </div>
                       </div>
