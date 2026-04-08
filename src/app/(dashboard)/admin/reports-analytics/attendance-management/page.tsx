@@ -445,7 +445,9 @@ export default function AttendanceManagementPage() {
         totalPresent: 0,
       };
 
-      row[record.timeBand] += 1;
+      if (record.timeBand !== 'absent') {
+        row[record.timeBand] += 1;
+      }
       row.totalPresent += 1;
       dayMap.set(record.workDate, row);
     });
