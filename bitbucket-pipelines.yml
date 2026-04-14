@@ -1,19 +1,25 @@
-image: atlassian/default-image:latest
+image: node:20
 
 pipelines:
   branches:
-    master:
-      - step:
-          name: Deploy to Vercel Production
-          script:
-            - echo "Triggering Vercel production deployment..."
-            - curl -X POST $VERCEL_DEPLOY_HOOK_PRODUCTION
-            - echo "Production deployment triggered successfully"
-
     dev:
       - step:
-          name: Deploy to Vercel Preview
+          name: Deploy to Development (uat-vinex)
           script:
-            - echo "Triggering Vercel preview deployment..."
-            - curl -X POST $VERCEL_DEPLOY_HOOK_PREVIEW
-            - echo "Preview deployment triggered successfully"
+            - npm install --global vercel
+            - export VERCEL_ORG_ID=$VERCEL_ORG_ID
+            - export VERCEL_PROJECT_ID=$DEV_VERCEL_PROJECT_ID
+            - vercel pull --yes --environment=production --token=$VERCEL_TOKEN
+            - vercel build --prod --token=$VERCEL_TOKEN
+            - vercel deploy --prebuilt --prod --token=$VERCEL_TOKEN
+
+    master:
+      - step:
+          name: Deploy to Production (vinex)
+          script:
+            - npm install --global vercel
+            - export VERCEL_ORG_ID=$VERCEL_ORG_ID
+            - export VERCEL_PROJECT_ID=$PROD_VERCEL_PROJECT_ID
+            - vercel pull --yes --environment=production --token=$VERCEL_TOKEN
+            - vercel build --prod --token=$VERCEL_TOKEN
+            - vercel deploy --prebuilt --prod --token=$VERCEL_TOKEN
