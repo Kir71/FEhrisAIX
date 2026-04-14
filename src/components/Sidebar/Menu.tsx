@@ -254,11 +254,11 @@ const menuItems: MenuItem[] = [
             href: '/leave-management',
             icon: CalendarDays,
           },
-                    {
-            title: 'Attendance Management',
-            href: '/attendance-management',
-            icon: Clock,
-          },
+          //           {
+          //   title: 'Attendance Management',
+          //   href: '/attendance-management',
+          //   icon: Clock,
+          // },
           // {
           //   title: 'System Performance',
           //   href: '/system-performance',

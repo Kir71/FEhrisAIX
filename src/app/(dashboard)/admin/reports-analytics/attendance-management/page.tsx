@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import type { DateRange } from 'react-day-picker';
 import {
   ArrowLeft,
   Calendar,
+  CalendarIcon,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -56,10 +58,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { useBranchStore } from '@/lib/stores/hr/branch';
 import { useDepartmentStore } from '@/lib/stores/hr/department';
 import { useDivisionStore } from '@/lib/stores/hr/division';
 import { type Employee, useEmployeeStore } from '@/lib/stores/employee/employee-store';
+import { cn } from '@/lib/utils';
 
 type TimeBandKey =
   | 'before_0800'
@@ -81,11 +85,25 @@ interface AttendanceRecord {
   lateMinutes: number;
   lastPunch: string | null;
   workingHours: string;
-  status: 'On Time' | 'Late' | 'Absent';
+  status: AttendanceStatus;
   timeBand: TimeBandKey | 'absent';
 }
 
-type LateOverviewPeriod = 'today' | 'weekly' | 'monthly';
+type LateOverviewPeriod =
+  | 'today'
+  | 'seven_days'
+  | 'month_to_date'
+  | 'specific_month'
+  | 'custom_range';
+type AttendanceStatus = 'On Time' | 'Late' | 'Absent';
+
+const WORK_POLICY = {
+  startMinutes: 8 * 60 + 30,
+  endMinutes: 17 * 60 + 30,
+  lunchStartMinutes: 12 * 60 + 30,
+  lunchEndMinutes: 13 * 60 + 30,
+  fridayPrayerEndMinutes: 14 * 60 + 30,
+};
 
 const MONTHS = [
   { value: 1, label: 'January' },
@@ -105,19 +123,12 @@ const MONTHS = [
 const MALAYSIA_TIMEZONE = 'Asia/Kuala_Lumpur';
 
 const TIME_BANDS: Array<{ key: TimeBandKey; label: string; shortLabel: string }> = [
-  { key: 'before_0800', label: 'Before 8:00 AM', shortLabel: '< 8:00' },
-  { key: '0800_0859', label: '8:00 AM - 8:59 AM', shortLabel: '8:00 - 8:59' },
-  { key: '0900_0959', label: '9:00 AM - 9:59 AM', shortLabel: '9:00 - 9:59' },
-  { key: '1000_1059', label: '10:00 AM - 10:59 AM', shortLabel: '10:00 - 10:59' },
-  { key: 'after_1100', label: '11:00 AM & Later', shortLabel: '11:00 +' },
+  { key: 'before_0800', label: 'Before 8:30 AM', shortLabel: '< 8:30' },
+  { key: '0800_0859', label: '8:30 AM - 8:59 AM', shortLabel: '8:30 - 8:59' },
+  { key: '0900_0959', label: '9:00 AM - 9:29 AM', shortLabel: '9:00 - 9:29' },
+  { key: '1000_1059', label: '9:30 AM - 9:59 AM', shortLabel: '9:30 - 9:59' },
+  { key: 'after_1100', label: '10:00 AM & Later', shortLabel: '10:00 +' },
 ];
-
-const generateYears = () => {
-  const currentYear = new Date().getFullYear();
-  return Array.from({ length: 4 }, (_, index) => currentYear - index);
-};
-
-const YEARS = generateYears();
 
 const toFullName = (employee: Employee) =>
   [employee.first_name, employee.last_name].filter(Boolean).join(' ');
@@ -137,6 +148,22 @@ const formatRangeDate = (value: string) =>
     timeZone: MALAYSIA_TIMEZONE,
   });
 
+const formatPickerDate = (value?: Date) => {
+  if (!value) return '';
+  return value.toLocaleDateString('en-MY', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: MALAYSIA_TIMEZONE,
+  });
+};
+
+const formatDateKeyFromDate = (value: Date) =>
+  `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(
+    2,
+    '0'
+  )}-${String(value.getDate()).padStart(2, '0')}`;
+
 const getMalaysiaTodayKey = () => {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: MALAYSIA_TIMEZONE,
@@ -152,13 +179,10 @@ const getMalaysiaTodayKey = () => {
   return `${year}-${month}-${day}`;
 };
 
-const getStartOfWeek = (dateKey: string) => {
+const addDaysToDateKey = (dateKey: string, days: number) => {
   const [year, month, day] = dateKey.split('-').map(Number);
   const date = new Date(year, month - 1, day);
-  const weekday = date.getDay();
-  const diff = weekday === 0 ? -6 : 1 - weekday;
-  date.setDate(date.getDate() + diff);
-
+  date.setDate(date.getDate() + days);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
     2,
     '0'
@@ -168,18 +192,35 @@ const getStartOfWeek = (dateKey: string) => {
 const getPeriodLabel = (
   period: LateOverviewPeriod,
   todayKey: string,
-  weekStartKey: string,
+  lastSevenStartKey: string,
   selectedYear: number,
-  selectedMonth: number
+  selectedMonth: number,
+  customFrom?: Date,
+  customTo?: Date
 ) => {
   if (period === 'today') {
     return formatRangeDate(todayKey);
   }
 
-  if (period === 'weekly') {
-    const start = formatRangeDate(weekStartKey);
+  if (period === 'seven_days') {
+    const start = formatRangeDate(lastSevenStartKey);
     const end = formatRangeDate(todayKey);
     return `${start} - ${end}`;
+  }
+
+  if (period === 'month_to_date') {
+    const monthStartKey = `${todayKey.slice(0, 8)}01`;
+    return `${formatRangeDate(monthStartKey)} - ${formatRangeDate(todayKey)}`;
+  }
+
+  if (period === 'custom_range') {
+    if (customFrom && customTo) {
+      return `${formatPickerDate(customFrom)} - ${formatPickerDate(customTo)}`;
+    }
+    if (customFrom) {
+      return formatPickerDate(customFrom);
+    }
+    return 'Select date range';
   }
 
   const startKey = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-01`;
@@ -214,27 +255,29 @@ const formatLateDuration = (minutes: number) => {
 };
 
 const getTimeBand = (minutes: number): TimeBandKey => {
-  if (minutes < 8 * 60) return 'before_0800';
+  if (minutes < WORK_POLICY.startMinutes) return 'before_0800';
   if (minutes < 9 * 60) return '0800_0859';
-  if (minutes < 10 * 60) return '0900_0959';
-  if (minutes < 11 * 60) return '1000_1059';
+  if (minutes < 9 * 60 + 30) return '0900_0959';
+  if (minutes < 10 * 60) return '1000_1059';
   return 'after_1100';
 };
 
-const getWorkingDates = (year: number, month: number) => {
-  const dates: string[] = [];
-  const totalDays = new Date(year, month, 0).getDate();
+const getWorkingDatesInRange = (startKey: string, endKey: string) => {
+  if (!startKey || !endKey) return [];
 
-  for (let day = 1; day <= totalDays; day += 1) {
-    const date = new Date(year, month - 1, day);
-    const weekday = date.getDay();
+  const [startYear, startMonth, startDay] = startKey.split('-').map(Number);
+  const [endYear, endMonth, endDay] = endKey.split('-').map(Number);
+  const startDate = new Date(startYear, startMonth - 1, startDay);
+  const endDate = new Date(endYear, endMonth - 1, endDay);
+  const dates: string[] = [];
+
+  const cursor = new Date(startDate);
+  while (cursor <= endDate) {
+    const weekday = cursor.getDay();
     if (weekday !== 0 && weekday !== 6) {
-      dates.push(
-        `${year}-${month.toString().padStart(2, '0')}-${day
-          .toString()
-          .padStart(2, '0')}`
-      );
+      dates.push(formatDateKeyFromDate(cursor));
     }
+    cursor.setDate(cursor.getDate() + 1);
   }
 
   return dates;
@@ -278,11 +321,11 @@ const buildAttendanceRecord = (
 
   const checkoutMinutes = Math.max(
     firstPunchMinutes + 8 * 60 + ((seed % 70) - 15),
-    17 * 60
+    WORK_POLICY.endMinutes
   );
   const workingMinutes = Math.max(checkoutMinutes - firstPunchMinutes, 0);
   const timeBand = getTimeBand(firstPunchMinutes);
-  const lateMinutes = Math.max(firstPunchMinutes - 9 * 60, 0);
+  const lateMinutes = Math.max(firstPunchMinutes - WORK_POLICY.startMinutes, 0);
 
   return {
     employeeId: employee.id,
@@ -297,7 +340,7 @@ const buildAttendanceRecord = (
     lateMinutes,
     lastPunch: formatMinutes(checkoutMinutes),
     workingHours: minutesToHours(workingMinutes),
-    status: firstPunchMinutes < 9 * 60 ? 'On Time' : 'Late',
+    status: firstPunchMinutes <= WORK_POLICY.startMinutes ? 'On Time' : 'Late',
     timeBand,
   };
 };
@@ -315,23 +358,37 @@ export default function AttendanceManagementPage() {
   const router = useRouter();
   const currentDate = new Date();
   const malaysiaTodayKey = getMalaysiaTodayKey();
-  const malaysiaWeekStartKey = getStartOfWeek(malaysiaTodayKey);
+  const malaysiaLastSevenStartKey = addDaysToDateKey(malaysiaTodayKey, -6);
 
   const { employees, getAllEmployees } = useEmployeeStore();
   const { branches, getAllBranches } = useBranchStore();
   const { departments, getAllDepartments } = useDepartmentStore();
   const { divisions, getAllDivisions } = useDivisionStore();
 
-  const [selectedYear, setSelectedYear] = useState(currentDate.getFullYear());
-  const [selectedMonth, setSelectedMonth] = useState(currentDate.getMonth() + 1);
+  const [selectedSpecificMonth, setSelectedSpecificMonth] = useState(
+    `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`
+  );
   const [selectedEmployeeNo, setSelectedEmployeeNo] = useState('');
   const [selectedBranchId, setSelectedBranchId] = useState('');
   const [selectedDivisionId, setSelectedDivisionId] = useState('');
   const [selectedDepartmentId, setSelectedDepartmentId] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeTab, setActiveTab] = useState('segregation');
   const [lateOverviewPeriod, setLateOverviewPeriod] =
     useState<LateOverviewPeriod>('today');
   const [selectedLateEmployeeNo, setSelectedLateEmployeeNo] = useState('');
+  const [todayLateDialogOpen, setTodayLateDialogOpen] = useState(false);
+  const [segregationDialog, setSegregationDialog] = useState<{
+    open: boolean;
+    date: string;
+    band: TimeBandKey | 'present_total' | null;
+  }>({
+    open: false,
+    date: '',
+    band: null,
+  });
+  const [customRange, setCustomRange] = useState<DateRange | undefined>();
+  const [customRangePopoverOpen, setCustomRangePopoverOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -339,6 +396,57 @@ export default function AttendanceManagementPage() {
   const [branchPopoverOpen, setBranchPopoverOpen] = useState(false);
   const [divisionPopoverOpen, setDivisionPopoverOpen] = useState(false);
   const [departmentPopoverOpen, setDepartmentPopoverOpen] = useState(false);
+
+  const [selectedYear, selectedMonth] = selectedSpecificMonth
+    .split('-')
+    .map(Number);
+
+  const specificMonthStartKey = `${selectedYear}-${String(selectedMonth).padStart(
+    2,
+    '0'
+  )}-01`;
+  const specificMonthEndKey = `${selectedYear}-${String(selectedMonth).padStart(
+    2,
+    '0'
+  )}-${String(new Date(selectedYear, selectedMonth, 0).getDate()).padStart(2, '0')}`;
+
+  const reportDateRange = useMemo(() => {
+    if (lateOverviewPeriod === 'today') {
+      return { start: malaysiaTodayKey, end: malaysiaTodayKey };
+    }
+
+    if (lateOverviewPeriod === 'seven_days') {
+      return { start: malaysiaLastSevenStartKey, end: malaysiaTodayKey };
+    }
+
+    if (lateOverviewPeriod === 'month_to_date') {
+      return { start: `${malaysiaTodayKey.slice(0, 8)}01`, end: malaysiaTodayKey };
+    }
+
+    if (lateOverviewPeriod === 'custom_range') {
+      return {
+        start: customRange?.from ? formatDateKeyFromDate(customRange.from) : '',
+        end: customRange?.to ? formatDateKeyFromDate(customRange.to) : '',
+      };
+    }
+
+    return { start: specificMonthStartKey, end: specificMonthEndKey };
+  }, [
+    customRange,
+    lateOverviewPeriod,
+    malaysiaLastSevenStartKey,
+    malaysiaTodayKey,
+    specificMonthEndKey,
+    specificMonthStartKey,
+  ]);
+
+  const handleCustomRangePopoverOpenChange = (open: boolean) => {
+    if (!open && customRange?.from && !customRange?.to) {
+      return;
+    }
+
+    setCustomRangePopoverOpen(open);
+  };
 
   useEffect(() => {
     getAllEmployees();
@@ -350,13 +458,13 @@ export default function AttendanceManagementPage() {
   useEffect(() => {
     setCurrentPage(1);
   }, [
-    selectedYear,
-    selectedMonth,
+    selectedSpecificMonth,
     selectedEmployeeNo,
     selectedBranchId,
     selectedDivisionId,
     selectedDepartmentId,
     searchTerm,
+    lateOverviewPeriod,
     pageSize,
   ]);
 
@@ -396,11 +504,11 @@ export default function AttendanceManagementPage() {
   const attendanceRecords = useMemo(() => {
     // Until an admin attendance reporting endpoint exists, build a stable month view
     // from the current employee dataset so the module UI is fully usable.
-    const dates = getWorkingDates(selectedYear, selectedMonth);
+    const dates = getWorkingDatesInRange(reportDateRange.start, reportDateRange.end);
     return filteredEmployees.flatMap((employee) =>
       dates.map((workDate) => buildAttendanceRecord(employee, workDate))
     );
-  }, [filteredEmployees, selectedMonth, selectedYear]);
+  }, [filteredEmployees, reportDateRange.end, reportDateRange.start]);
 
   const presentRecords = useMemo(
     () => attendanceRecords.filter((record) => record.status !== 'Absent'),
@@ -519,17 +627,15 @@ export default function AttendanceManagementPage() {
   );
 
   const filteredLateRecords = lateRecords;
+  const lateRecordsInSelectedRange = useMemo(() => {
+    if (!reportDateRange.start || !reportDateRange.end) return [];
+    return filteredLateRecords.filter(
+      (record) =>
+        record.workDate >= reportDateRange.start && record.workDate <= reportDateRange.end
+    );
+  }, [filteredLateRecords, reportDateRange]);
 
   const lateOverviewRecords = useMemo(() => {
-    const periodFiltered = filteredLateRecords.filter((record) =>
-      lateOverviewPeriod === 'today'
-        ? record.workDate === malaysiaTodayKey
-        : lateOverviewPeriod === 'weekly'
-          ? record.workDate >= malaysiaWeekStartKey &&
-            record.workDate <= malaysiaTodayKey
-          : true
-    );
-
     const grouped = new Map<
       string,
       {
@@ -546,7 +652,7 @@ export default function AttendanceManagementPage() {
       }
     >();
 
-    periodFiltered.forEach((record) => {
+    lateRecordsInSelectedRange.forEach((record) => {
       const current = grouped.get(record.employeeNo) || {
         employeeNo: record.employeeNo,
         employeeName: record.employeeName,
@@ -578,49 +684,31 @@ export default function AttendanceManagementPage() {
       return right.occurrences - left.occurrences;
     });
   }, [
-    filteredLateRecords,
-    lateOverviewPeriod,
-    malaysiaTodayKey,
-    malaysiaWeekStartKey,
+    lateRecordsInSelectedRange,
   ]);
 
   const lateOverviewPeriodRecords = useMemo(
-    () =>
-      filteredLateRecords.filter((record) =>
-        lateOverviewPeriod === 'today'
-          ? record.workDate === malaysiaTodayKey
-          : lateOverviewPeriod === 'weekly'
-            ? record.workDate >= malaysiaWeekStartKey &&
-              record.workDate <= malaysiaTodayKey
-            : true
-      ),
-    [
-      filteredLateRecords,
-      lateOverviewPeriod,
-      malaysiaTodayKey,
-      malaysiaWeekStartKey,
-    ]
+    () => lateRecordsInSelectedRange,
+    [lateRecordsInSelectedRange]
   );
 
   const selectedLatePersonTimeline = useMemo(() => {
     if (!selectedLateEmployeeNo) return [];
 
-    return filteredLateRecords
-      .filter((record) =>
-        lateOverviewPeriod === 'today'
-          ? record.workDate === malaysiaTodayKey
-          : lateOverviewPeriod === 'weekly'
-            ? record.workDate >= malaysiaWeekStartKey &&
-              record.workDate <= malaysiaTodayKey
-            : true
-      )
+    return lateRecordsInSelectedRange
       .filter((record) => record.employeeNo === selectedLateEmployeeNo)
-      .sort((left, right) => left.workDate.localeCompare(right.workDate));
+      .sort((left, right) => {
+        const leftDate = new Date(`${left.workDate}T00:00:00`).getTime();
+        const rightDate = new Date(`${right.workDate}T00:00:00`).getTime();
+
+        if (rightDate !== leftDate) {
+          return rightDate - leftDate;
+        }
+
+        return (right.firstPunchMinutes || 0) - (left.firstPunchMinutes || 0);
+      });
   }, [
-    filteredLateRecords,
-    lateOverviewPeriod,
-    malaysiaTodayKey,
-    malaysiaWeekStartKey,
+    lateRecordsInSelectedRange,
     selectedLateEmployeeNo,
   ]);
 
@@ -631,9 +719,11 @@ export default function AttendanceManagementPage() {
   const lateOverviewRangeLabel = getPeriodLabel(
     lateOverviewPeriod,
     malaysiaTodayKey,
-    malaysiaWeekStartKey,
+    malaysiaLastSevenStartKey,
     selectedYear,
-    selectedMonth
+    selectedMonth,
+    customRange?.from,
+    customRange?.to
   );
 
   const totalLateDurationMinutes = useMemo(
@@ -644,6 +734,66 @@ export default function AttendanceManagementPage() {
       ),
     [lateOverviewPeriodRecords]
   );
+
+  const todayLateCount = useMemo(
+    () =>
+      attendanceRecords.filter(
+        (record) => record.workDate === malaysiaTodayKey && record.status === 'Late'
+      ).length,
+    [attendanceRecords, malaysiaTodayKey]
+  );
+
+  const todayLateRecords = useMemo(
+    () =>
+      attendanceRecords
+        .filter(
+          (record) =>
+            record.workDate === malaysiaTodayKey && record.status === 'Late'
+        )
+        .sort((left, right) => right.lateMinutes - left.lateMinutes),
+    [attendanceRecords, malaysiaTodayKey]
+  );
+
+  const segregationDialogRecords = useMemo(() => {
+    if (!segregationDialog.open || !segregationDialog.date || !segregationDialog.band) {
+      return [];
+    }
+
+    return attendanceRecords
+      .filter((record) => record.workDate === segregationDialog.date)
+      .filter((record) => {
+        if (segregationDialog.band === 'present_total') {
+          return record.status !== 'Absent';
+        }
+        return record.timeBand === segregationDialog.band;
+      })
+      .sort((left, right) => {
+        const leftMinutes = left.firstPunchMinutes ?? 9999;
+        const rightMinutes = right.firstPunchMinutes ?? 9999;
+        return leftMinutes - rightMinutes;
+      });
+  }, [attendanceRecords, segregationDialog]);
+
+  const openTodayLateDetails = () => {
+    if (todayLateCount === 0) return;
+    setTodayLateDialogOpen(true);
+  };
+
+  const openSegregationDetails = (
+    date: string,
+    band: TimeBandKey | 'present_total'
+  ) => {
+    setSegregationDialog({
+      open: true,
+      date,
+      band,
+    });
+  };
+
+  const jumpToLateTab = (tab: 'late-finder' | 'late-time-summary' | 'details') => {
+    setActiveTab(tab);
+    setTodayLateDialogOpen(false);
+  };
 
   const summaryMetrics = useMemo(() => {
     const totalEmployees = filteredEmployees.length;
@@ -752,7 +902,7 @@ export default function AttendanceManagementPage() {
               <div>
                 <h1 className="text-xl font-semibold">Attendance Management</h1>
                 <p className="text-sm text-muted-foreground">
-                  Filter attendance records and review attendance segregation by time
+                  Filter attendance records based on the memo schedule of 8:30 AM - 5:30 PM
                 </p>
               </div>
             </div>
@@ -767,10 +917,15 @@ export default function AttendanceManagementPage() {
       <div className="space-y-6 p-6">
         <Card>
           <CardHeader className="pb-4">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Filter className="h-4 w-4" />
-              Report Filters
-            </CardTitle>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Filter className="h-4 w-4" />
+                Report Filters
+              </CardTitle>
+              <p className="text-xs text-muted-foreground sm:text-right">
+                Range: {lateOverviewRangeLabel}
+              </p>
+            </div>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -826,36 +981,111 @@ export default function AttendanceManagementPage() {
               </div>
 
               <div className="space-y-2">
-                <Label>Year</Label>
-                <Select value={selectedYear.toString()} onValueChange={(value) => setSelectedYear(Number(value))}>
+                <Label>Date Filter</Label>
+                <Select
+                  value={lateOverviewPeriod}
+                  onValueChange={(value) =>
+                    setLateOverviewPeriod(value as LateOverviewPeriod)
+                  }
+                >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select year" />
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {YEARS.map((year) => (
-                      <SelectItem key={year} value={year.toString()}>
-                        {year}
-                      </SelectItem>
-                    ))}
+                    <SelectItem value="today">Today</SelectItem>
+                    <SelectItem value="seven_days">7 Days Ago</SelectItem>
+                    <SelectItem value="month_to_date">Month to Date</SelectItem>
+                    <SelectItem value="specific_month">Specific Month</SelectItem>
+                    <SelectItem value="custom_range">Custom Range</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
-              <div className="space-y-2">
-                <Label>Month</Label>
-                <Select value={selectedMonth.toString()} onValueChange={(value) => setSelectedMonth(Number(value))}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select month" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {MONTHS.map((month) => (
-                      <SelectItem key={month.value} value={month.value.toString()}>
-                        {month.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              {lateOverviewPeriod === 'specific_month' && (
+                <div className="space-y-2">
+                  <Label>Specific Month</Label>
+                  <Input
+                    type="month"
+                    value={selectedSpecificMonth}
+                    onChange={(event) => setSelectedSpecificMonth(event.target.value)}
+                    className="h-9"
+                  />
+                </div>
+              )}
+
+              {lateOverviewPeriod === 'custom_range' && (
+                <div className="space-y-2">
+                  <Label>Custom Range</Label>
+                  <div className="flex gap-2">
+                    <Popover
+                      open={customRangePopoverOpen}
+                      onOpenChange={handleCustomRangePopoverOpenChange}
+                    >
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            'h-9 flex-1 justify-start text-left font-normal',
+                            !customRange?.from && 'text-muted-foreground'
+                          )}
+                        >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          <span className="truncate">
+                            {customRange?.from
+                              ? customRange?.to
+                                ? `${formatPickerDate(customRange.from)} - ${formatPickerDate(customRange.to)}`
+                                : `${formatPickerDate(customRange.from)} - Select end date`
+                              : 'Select date range'}
+                          </span>
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
+                          <div>
+                            <p className="text-sm font-medium">Select custom date range</p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {customRange?.from
+                                ? customRange?.to
+                                  ? `${formatPickerDate(customRange.from)} - ${formatPickerDate(customRange.to)}`
+                                  : `${formatPickerDate(customRange.from)} - Select end date`
+                                : 'Choose start and end dates'}
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 px-2"
+                            onClick={() => setCustomRangePopoverOpen(false)}
+                          >
+                            Close
+                          </Button>
+                        </div>
+                        <CalendarComponent
+                          mode="range"
+                          selected={customRange}
+                          onSelect={(range) => {
+                            setCustomRange(range);
+                          }}
+                          numberOfMonths={2}
+                          initialFocus
+                          className="w-[640px] max-w-full"
+                        />
+                      </PopoverContent>
+                    </Popover>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-9 px-3"
+                      disabled={!customRange?.from && !customRange?.to}
+                      onClick={() => setCustomRange(undefined)}
+                    >
+                      Clear
+                    </Button>
+                  </div>
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label>Branch</Label>
@@ -1016,7 +1246,7 @@ export default function AttendanceManagementPage() {
           </CardContent>
         </Card>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
@@ -1059,6 +1289,29 @@ export default function AttendanceManagementPage() {
             </CardContent>
           </Card>
 
+          <Card
+            className={todayLateCount > 0 ? 'cursor-pointer transition hover:border-rose-300 hover:shadow-sm' : ''}
+            onClick={openTodayLateDetails}
+          >
+            <CardContent className="pt-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">Today Late</p>
+                  <p className="text-2xl font-bold">{todayLateCount}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Malaysia date {formatRangeDate(malaysiaTodayKey)}
+                  </p>
+                </div>
+                <div className="rounded-full bg-rose-100 p-3">
+                  <Clock className="h-5 w-5 text-rose-600" />
+                </div>
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">
+                {todayLateCount > 0 ? 'Click to view employee details' : 'No late arrivals today'}
+              </p>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
@@ -1075,7 +1328,7 @@ export default function AttendanceManagementPage() {
           </Card>
         </div>
 
-        <Tabs defaultValue="segregation" className="w-full">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="mb-4">
             <TabsTrigger value="segregation">Attendance Segregation</TabsTrigger>
             <TabsTrigger value="late-finder">Late Attendance Finder</TabsTrigger>
@@ -1138,18 +1391,26 @@ export default function AttendanceManagementPage() {
                             </div>
                             {TIME_BANDS.map((band) => (
                               <div key={band.key} className="border-r p-2">
-                                <div
+                                <button
+                                  type="button"
+                                  onClick={() => openSegregationDetails(row.date, band.key)}
                                   className={`flex min-h-12 items-center justify-center rounded-md text-sm font-semibold ${getBandColor(
                                     row[band.key],
                                     maxBandCount
-                                  )}`}
+                                  )} w-full transition hover:ring-2 hover:ring-slate-300`}
                                 >
                                   {row[band.key]}
-                                </div>
+                                </button>
                               </div>
                             ))}
                             <div className="flex items-center justify-center p-3 text-sm font-semibold">
-                              {row.totalPresent}
+                              <button
+                                type="button"
+                                onClick={() => openSegregationDetails(row.date, 'present_total')}
+                                className="w-full rounded-md px-2 py-2 transition hover:bg-slate-100"
+                              >
+                                {row.totalPresent}
+                              </button>
                             </div>
                           </div>
                         ))
@@ -1168,25 +1429,6 @@ export default function AttendanceManagementPage() {
                   <CardTitle className="text-base">Quick Late Search</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label>View</Label>
-                    <Select
-                      value={lateOverviewPeriod}
-                      onValueChange={(value) =>
-                        setLateOverviewPeriod(value as LateOverviewPeriod)
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="today">Daily</SelectItem>
-                        <SelectItem value="weekly">Weekly</SelectItem>
-                        <SelectItem value="monthly">Monthly</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
                   <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-lg border bg-amber-50 p-3">
                       <p className="text-xs font-medium uppercase tracking-wide text-amber-700">
@@ -1214,16 +1456,20 @@ export default function AttendanceManagementPage() {
                     <p className="text-sm font-medium">Guideline</p>
                     <div className="mt-3 space-y-2 text-xs text-muted-foreground">
                       <div className="flex items-center gap-2">
+                        <span className="inline-block h-2 w-2 rounded-full bg-slate-500" />
+                        Working hours: 8:30 AM - 5:30 PM, Monday to Friday
+                      </div>
+                      <div className="flex items-center gap-2">
                         <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-                        On-time target: 8:00 AM
+                        On-time target: 8:30 AM
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="inline-block h-2 w-2 rounded-full bg-amber-500" />
-                        Late threshold: 9:00 AM
+                        Late starts after 8:30 AM
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="inline-block h-2 w-2 rounded-full bg-slate-500" />
-                        Delay is measured from 9:00 AM onward
+                        Lunch: 12:30 PM - 1:30 PM, Friday prayer: 12:30 PM - 2:30 PM
                       </div>
                     </div>
                   </div>
@@ -1247,9 +1493,13 @@ export default function AttendanceManagementPage() {
                             <TableHead className="text-center">
                               {lateOverviewPeriod === 'today'
                                 ? 'Late Today'
-                                : lateOverviewPeriod === 'weekly'
-                                  ? 'Late This Week'
-                                  : 'Late This Month'}
+                                : lateOverviewPeriod === 'seven_days'
+                                  ? 'Late Last 7 Days'
+                                  : lateOverviewPeriod === 'month_to_date'
+                                    ? 'Late MTD'
+                                    : lateOverviewPeriod === 'specific_month'
+                                      ? 'Late in Month'
+                                      : 'Late in Range'}
                             </TableHead>
                             <TableHead className="text-center">Late Days</TableHead>
                             <TableHead>Latest Punch</TableHead>
@@ -1320,24 +1570,6 @@ export default function AttendanceManagementPage() {
                     <p className="text-sm text-muted-foreground">
                       Range: {lateOverviewRangeLabel}
                     </p>
-                  </div>
-                  <div className="w-full sm:w-[180px]">
-                    <Label className="mb-2 block">View</Label>
-                    <Select
-                      value={lateOverviewPeriod}
-                      onValueChange={(value) =>
-                        setLateOverviewPeriod(value as LateOverviewPeriod)
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="today">Daily</SelectItem>
-                        <SelectItem value="weekly">Weekly</SelectItem>
-                        <SelectItem value="monthly">Monthly</SelectItem>
-                      </SelectContent>
-                    </Select>
                   </div>
                 </div>
               </CardHeader>
@@ -1672,19 +1904,23 @@ export default function AttendanceManagementPage() {
                 <div className="grid grid-cols-[160px_minmax(0,1fr)] gap-3 px-1 text-xs font-medium text-muted-foreground">
                   <div>Date</div>
                   <div className="grid grid-cols-4">
-                    <span>7:00</span>
-                    <span className="text-center">8:00</span>
-                    <span className="text-center">9:00</span>
+                    <span>7:30</span>
+                    <span className="text-center">8:30</span>
+                    <span className="text-center">9:30</span>
                     <span className="text-right">10:30</span>
                   </div>
                 </div>
 
                 {selectedLatePersonTimeline.map((record) => {
                   const normalizedMinutes = Math.min(
-                    Math.max((record.firstPunchMinutes || 420) - 420, 0),
-                    210
+                    Math.max(
+                      (record.firstPunchMinutes || WORK_POLICY.startMinutes - 60) -
+                        (WORK_POLICY.startMinutes - 60),
+                      0
+                    ),
+                    180
                   );
-                  const leftPercent = (normalizedMinutes / 210) * 100;
+                  const leftPercent = (normalizedMinutes / 180) * 100;
                   const markerClass = 'bg-amber-500';
 
                   return (
@@ -1703,9 +1939,9 @@ export default function AttendanceManagementPage() {
                       </div>
 
                       <div className="relative h-12 rounded-lg border bg-slate-50">
-                        <div className="absolute inset-y-0 left-[28.57%] w-px border-l-2 border-dashed border-emerald-400" />
-                        <div className="absolute inset-y-0 left-[57.14%] w-px border-l-2 border-dashed border-amber-400" />
-                        <div className="absolute inset-y-0 left-[85.71%] w-px border-l-2 border-dashed border-rose-400" />
+                        <div className="absolute inset-y-0 left-[33.33%] w-px border-l-2 border-dashed border-emerald-400" />
+                        <div className="absolute inset-y-0 left-[66.67%] w-px border-l-2 border-dashed border-amber-400" />
+                        <div className="absolute inset-y-0 left-[100%] w-px -translate-x-px border-l-2 border-dashed border-slate-400" />
                         <div className="absolute inset-y-0 left-0 right-0 top-1/2 h-px -translate-y-1/2 bg-slate-200" />
                         <div
                           className="absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-2 border-white shadow-sm"
@@ -1729,6 +1965,158 @@ export default function AttendanceManagementPage() {
             </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={todayLateDialogOpen} onOpenChange={setTodayLateDialogOpen}>
+        <DialogContent className="max-h-[80vh] max-w-3xl overflow-hidden p-0">
+          <DialogHeader>
+            <div className="border-b px-6 py-4">
+              <DialogTitle>Today Late Employees</DialogTitle>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Malaysia date: {formatRangeDate(malaysiaTodayKey)}
+              </p>
+            </div>
+          </DialogHeader>
+
+          <div className="max-h-[calc(80vh-88px)] overflow-y-auto px-6 py-5">
+            <div className="mb-4 flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => jumpToLateTab('late-finder')}>
+                Open Late Finder
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => jumpToLateTab('late-time-summary')}>
+                Open Total Late Time
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => jumpToLateTab('details')}>
+                Open Attendance Details
+              </Button>
+            </div>
+
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Employee</TableHead>
+                    <TableHead>Department</TableHead>
+                    <TableHead>First Punch</TableHead>
+                    <TableHead>Late By</TableHead>
+                    <TableHead>Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {todayLateRecords.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                        No late arrivals for today.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    todayLateRecords.map((record) => (
+                      <TableRow key={`${record.employeeNo}-${record.workDate}-today-late`}>
+                        <TableCell className="font-medium">
+                          {record.employeeName}
+                          <div className="text-xs text-muted-foreground">
+                            {record.employeeNo} | {record.branchName}
+                          </div>
+                        </TableCell>
+                        <TableCell>{record.departmentName}</TableCell>
+                        <TableCell>{record.firstPunch || '-'}</TableCell>
+                        <TableCell>{formatLateDuration(record.lateMinutes)}</TableCell>
+                        <TableCell>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setTodayLateDialogOpen(false);
+                              setSelectedLateEmployeeNo(record.employeeNo);
+                            }}
+                          >
+                            More Detail
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={segregationDialog.open}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSegregationDialog({ open: false, date: '', band: null });
+          }
+        }}
+      >
+        <DialogContent className="max-h-[80vh] max-w-4xl overflow-hidden p-0">
+          <DialogHeader>
+            <div className="border-b px-6 py-4">
+              <DialogTitle>Segregation Detail</DialogTitle>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {segregationDialog.date ? formatDate(segregationDialog.date) : ''} |{' '}
+                {segregationDialog.band === 'present_total'
+                  ? 'Present Total'
+                  : TIME_BANDS.find((band) => band.key === segregationDialog.band)?.label || ''}
+              </p>
+            </div>
+          </DialogHeader>
+
+          <div className="max-h-[calc(80vh-88px)] overflow-y-auto px-6 py-5">
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Employee</TableHead>
+                    <TableHead>Branch</TableHead>
+                    <TableHead>Division</TableHead>
+                    <TableHead>Department</TableHead>
+                    <TableHead>First Punch</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {segregationDialogRecords.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
+                        No employees found for this selection.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    segregationDialogRecords.map((record) => (
+                      <TableRow key={`${record.employeeNo}-${record.workDate}-${record.timeBand}`}>
+                        <TableCell className="font-medium">
+                          {record.employeeName}
+                          <div className="text-xs text-muted-foreground">{record.employeeNo}</div>
+                        </TableCell>
+                        <TableCell>{record.branchName}</TableCell>
+                        <TableCell>{record.divisionName}</TableCell>
+                        <TableCell>{record.departmentName}</TableCell>
+                        <TableCell>{record.firstPunch || '-'}</TableCell>
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className={
+                              record.status === 'On Time'
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                : record.status === 'Late'
+                                  ? 'border-amber-200 bg-amber-50 text-amber-700'
+                                  : 'border-slate-200 bg-slate-50 text-slate-600'
+                            }
+                          >
+                            {record.status}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>
