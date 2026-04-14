@@ -4,7 +4,7 @@ pipelines:
   branches:
     dev:
       - step:
-          name: Deploy to Development (uat-vinex)
+          name: Deploy to Development (uat-hris)
           script:
             - npm install --global vercel
             - export VERCEL_ORG_ID=$VERCEL_ORG_ID
@@ -15,7 +15,7 @@ pipelines:
 
     master:
       - step:
-          name: Deploy to Production (vinex)
+          name: Deploy to Production (hris)
           script:
             - npm install --global vercel
             - export VERCEL_ORG_ID=$VERCEL_ORG_ID
