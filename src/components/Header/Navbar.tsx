@@ -286,12 +286,14 @@ const Navbar = () => {
       //fix redirect
       let url_link;
       const isDevelopment = process.env.NEXT_PUBLIC_APP_ENV === 'development' || process.env.NODE_ENV === 'development'
+      const isProduction = process.env.NEXT_PUBLIC_APP_ENV === 'production' || process.env.NODE_ENV === 'production'
       if (window.location.hostname === 'localhost') {
         url_link = 'http://localhost:3000/sso?token=' + token;
       }    
-      else if (isDevelopment) {
+      else if (isDevelopment || isProduction) {
         url_link = process.env.NEXT_PUBLIC_SSO_URL + token;
-      } else {
+      }
+      else {
         url_link = result.data.modulePath + "?token=" + token;
       }
 
