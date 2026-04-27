@@ -22,6 +22,8 @@ interface CareerHistory {
   department_id: number | null;
   division_id: number | null;
   branch_id: number | null;
+  start_salary: bigint | null;
+  end_salary: bigint | null;
   start_date: string;
   end_date: string | null;
   is_current: boolean;
