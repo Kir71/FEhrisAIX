@@ -103,7 +103,7 @@ export default function EditBasicInformationPage() {
     if (!formData.marital_status_id?.trim())
       missingFields.push('Marital Status');
     if (!formData.mobile_no?.trim()) missingFields.push('Mobile Number');
-    if (!formData.personal_email?.trim()) missingFields.push('Personal Email');
+    // if (!formData.personal_email?.trim()) missingFields.push('Personal Email');
 
     if (missingFields.length > 0) {
       toast.error('Missing Required Information', {
@@ -406,7 +406,7 @@ export default function EditBasicInformationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="personal_email">Personal Email *</Label>
+                  <Label htmlFor="personal_email">Personal Email</Label>
                   <Input
                     id="personal_email"
                     type="email"

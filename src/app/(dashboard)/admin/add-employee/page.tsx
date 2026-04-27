@@ -348,7 +348,7 @@ export default function AddEmployeePage() {
     if (!formData.employeeId?.trim()) missingFields.push('Employee ID');
     if (!formData.gender?.trim()) missingFields.push('Gender');
     if (!formData.nric?.trim()) missingFields.push('Identification Number');
-    if (!formData.email?.trim()) missingFields.push('Email');
+    // if (!formData.email?.trim()) missingFields.push('Email');
     if (!formData.phone?.trim()) missingFields.push('Phone Number');
     if (!formData.birthDate?.trim()) missingFields.push('Birth Date');
     if (!formData.maritalStatus?.trim()) missingFields.push('Marital Status');
@@ -803,7 +803,7 @@ export default function AddEmployeePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="email">Email *</Label>
+                      <Label htmlFor="email">Email</Label>
                       <Input
                         id="email"
                         type="email"

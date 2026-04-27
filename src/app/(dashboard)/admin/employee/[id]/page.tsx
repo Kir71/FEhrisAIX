@@ -1217,6 +1217,12 @@ export default function EmployeeDetailPage() {
                       {employmentInfo?.region_name || 'N/A'}
                     </p>
                   </div>
+                                    <div>
+                    <p className="text-sm text-muted-foreground">Work Email</p>
+                    <p className="font-medium">
+                      {basicInfo?.email || 'N/A'}
+                    </p>
+                  </div>
                   <div>
                     <p className="text-sm text-muted-foreground">EPF Number</p>
                     <p className="font-medium">
