@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { DateRange } from 'react-day-picker';
 import {
@@ -49,6 +49,7 @@ import { useDivisionStore } from '@/lib/stores/hr/division';
 import {
   getAttendanceManagementReport,
   type AttendanceManagementDetailItem,
+  type AttendanceManagementPolicy,
   type AttendanceManagementPunchItem,
   type AttendanceManagementReportData,
 } from '@/services/api/attendance-management-report';
@@ -74,6 +75,7 @@ interface AttendanceRecord {
   branchName: string;
   divisionName: string;
   departmentName: string;
+  appliedPolicyId: string;
   workDate: string;
   status: AttendanceStatus;
   firstPunchMinutes: number | null;
@@ -116,6 +118,7 @@ interface SummaryNode {
   total: number;
   daily: Array<{
     date: string;
+    isNonWorkingDay: boolean;
     present: number;
     absent: number;
     late: number;
@@ -127,6 +130,8 @@ interface SummaryNode {
 
 interface AttendanceReportState {
   summaryCards?: AttendanceManagementReportData['summary_cards'];
+  policies?: AttendanceManagementReportData['policies'];
+  policyMapping?: AttendanceManagementReportData['policy_mapping'];
   detailItems: AttendanceManagementDetailItem[];
   pagination?: NonNullable<
     AttendanceManagementReportData['attendance_details_table']
@@ -220,6 +225,11 @@ const formatDuration = (minutes: number) => {
   const mins = absolute % 60;
   return `${hours}h ${mins.toString().padStart(2, '0')}m`;
 };
+
+const POLICY_WEEKDAY_KEYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const;
+
+const getPolicyWeekdayKey = (dateKey: string) =>
+  POLICY_WEEKDAY_KEYS[new Date(`${dateKey}T12:00:00`).getDay()];
 
 const getMonthRange = (monthValue: string) => {
   const [year, month] = monthValue.split('-').map(Number);
@@ -399,6 +409,7 @@ const normalizeAttendanceRecord = (
     divisionName: item.division_name || linkedEmployee?.division_name || 'Unassigned',
     departmentName:
       item.department_name || linkedEmployee?.department_name || 'Unassigned',
+    appliedPolicyId: item.applied_policy_id || 'default',
     workDate: punchItem.work_date,
     status,
     firstPunchMinutes,
@@ -441,15 +452,14 @@ const formatPunchDisplay = (value: string | null) => {
 
 const getDailyTone = (day: {
   date: string;
+  isNonWorkingDay: boolean;
   present: number;
   absent: number;
   late: number;
   onLeave: number;
   total: number;
 }) => {
-  const weekday = new Date(`${day.date}T12:00:00`).getDay();
-
-  if (weekday === 0 || weekday === 6) {
+  if (day.isNonWorkingDay) {
     return 'bg-sky-200 ring-1 ring-inset ring-sky-300';
   }
   if (day.total === 0) return 'bg-slate-200';
@@ -504,16 +514,33 @@ const getSlotPunchText = (
   return '-';
 };
 
-const buildNodeStats = (records: AttendanceRecord[], dates: string[]) => {
+const buildNodeStats = (
+  records: AttendanceRecord[],
+  dates: string[],
+  policies: Record<string, AttendanceManagementPolicy> | undefined
+) => {
   const present = records.filter((record) => record.status === 'On Time').length;
   const absent = records.filter((record) => record.status === 'Absent').length;
   const late = records.filter((record) => record.status === 'Late').length;
   const onLeave = records.filter((record) => record.status === 'On Leave').length;
+  const policyIds = Array.from(
+    new Set(records.map((record) => record.appliedPolicyId || 'default'))
+  );
 
   const daily = dates.map((date) => {
     const dayRecords = records.filter((record) => record.workDate === date);
+    const weekdayKey = getPolicyWeekdayKey(date);
+    const isNonWorkingDay =
+      policyIds.length > 0 &&
+      policyIds.every((policyId) => {
+        const policy = policies?.[policyId];
+        if (!policy) return false;
+        return !policy.work_days.includes(weekdayKey);
+      });
+
     return {
       date,
+      isNonWorkingDay,
       present: dayRecords.filter((record) => record.status === 'On Time').length,
       absent: dayRecords.filter((record) => record.status === 'Absent').length,
       late: dayRecords.filter((record) => record.status === 'Late').length,
@@ -590,6 +617,7 @@ export default function AttendanceManagementPage() {
   const [appliedListingCustomRange, setAppliedListingCustomRange] = useState<
     DateRange | undefined
   >();
+  const [appliedListingPage, setAppliedListingPage] = useState(1);
   const [appliedListingBranchId, setAppliedListingBranchId] = useState('');
   const [appliedListingDivisionId, setAppliedListingDivisionId] = useState('');
   const [appliedListingDepartmentId, setAppliedListingDepartmentId] = useState('');
@@ -632,11 +660,12 @@ export default function AttendanceManagementPage() {
     [activeEmployees]
   );
 
-  const fetchAttendanceReport = async (
+  const fetchAttendanceReport = useCallback(async (
     body:
       | {
           year: number;
           month: number;
+          page?: number;
           employee_id?: number;
           department_id?: number;
           branch_id?: number;
@@ -645,6 +674,7 @@ export default function AttendanceManagementPage() {
       | {
           start_date: string;
           end_date: string;
+          page?: number;
           employee_id?: number;
           department_id?: number;
           branch_id?: number;
@@ -668,7 +698,53 @@ export default function AttendanceManagementPage() {
     }
 
     return payload.data;
-  };
+  }, []);
+
+  const fetchAllSummaryPages = useCallback(async (
+    body:
+      | {
+          year: number;
+          month: number;
+          employee_id?: number;
+          department_id?: number;
+          branch_id?: number;
+          division_id?: number;
+        }
+      | {
+          start_date: string;
+          end_date: string;
+          employee_id?: number;
+          department_id?: number;
+          branch_id?: number;
+          division_id?: number;
+        }
+  ) => {
+    const firstPage = await fetchAttendanceReport({ ...body, page: 1 });
+    const totalPages = firstPage.attendance_details_table?.pagination?.total_pages || 1;
+
+    if (totalPages <= 1) {
+      return firstPage;
+    }
+
+    const remainingPages = await Promise.all(
+      Array.from({ length: totalPages - 1 }, (_, index) =>
+        fetchAttendanceReport({ ...body, page: index + 2 })
+      )
+    );
+
+    return {
+      ...firstPage,
+      attendance_details_table: {
+        pagination: firstPage.attendance_details_table?.pagination,
+        items: [
+          ...(firstPage.attendance_details_table?.items || []),
+          ...remainingPages.flatMap(
+            (pageData) => pageData.attendance_details_table?.items || []
+          ),
+        ],
+      },
+    } satisfies AttendanceManagementReportData;
+  }, [fetchAttendanceReport]);
 
   useEffect(() => {
     const [year, month] = appliedSummaryMonth.split('-').map(Number);
@@ -676,7 +752,7 @@ export default function AttendanceManagementPage() {
     const run = async () => {
       setSummaryLoading(true);
       try {
-        const data = await fetchAttendanceReport({
+        const data = await fetchAllSummaryPages({
           year,
           month,
           branch_id: appliedSummaryBranchId
@@ -691,6 +767,8 @@ export default function AttendanceManagementPage() {
         });
 
         setSummaryReport({
+          policies: data.policies,
+          policyMapping: data.policy_mapping,
           summaryCards: data.summary_cards,
           detailItems: data.attendance_details_table?.items || [],
           pagination: data.attendance_details_table?.pagination,
@@ -711,6 +789,7 @@ export default function AttendanceManagementPage() {
     appliedSummaryDepartmentId,
     appliedSummaryDivisionId,
     appliedSummaryMonth,
+    fetchAllSummaryPages,
   ]);
 
   const listingRange = useMemo(
@@ -747,6 +826,7 @@ export default function AttendanceManagementPage() {
                 return {
                   year,
                   month,
+                  page: appliedListingPage,
                   employee_id: exactEmployee?.id,
                   branch_id: appliedListingBranchId
                     ? Number(appliedListingBranchId)
@@ -757,14 +837,15 @@ export default function AttendanceManagementPage() {
                   department_id: appliedListingDepartmentId
                     ? Number(appliedListingDepartmentId)
                     : undefined,
-                };
-              })()
-            : {
-                start_date: listingRange.start,
-                end_date: listingRange.end,
-                employee_id: exactEmployee?.id,
-                branch_id: appliedListingBranchId
-                  ? Number(appliedListingBranchId)
+              };
+            })()
+          : {
+              start_date: listingRange.start,
+              end_date: listingRange.end,
+              page: appliedListingPage,
+              employee_id: exactEmployee?.id,
+              branch_id: appliedListingBranchId
+                ? Number(appliedListingBranchId)
                   : undefined,
                 division_id: appliedListingDivisionId
                   ? Number(appliedListingDivisionId)
@@ -776,6 +857,8 @@ export default function AttendanceManagementPage() {
 
         const data = await fetchAttendanceReport(body);
         setListingReport({
+          policies: data.policies,
+          policyMapping: data.policy_mapping,
           summaryCards: data.summary_cards,
           detailItems: data.attendance_details_table?.items || [],
           pagination: data.attendance_details_table?.pagination,
@@ -807,6 +890,8 @@ export default function AttendanceManagementPage() {
     appliedListingDivisionId,
     appliedListingEmployeeNo,
     appliedListingSpecificMonth,
+    appliedListingPage,
+    fetchAttendanceReport,
     listingRange.end,
     listingRange.start,
   ]);
@@ -1018,7 +1103,11 @@ export default function AttendanceManagementPage() {
             key: `${branchName}-${divisionName}-${departmentName}`,
             label: departmentName,
             level: 2 as const,
-            ...buildNodeStats(departmentRecords, summaryDates),
+            ...buildNodeStats(
+              departmentRecords,
+              summaryDates,
+              summaryReport.policies
+            ),
           };
         });
 
@@ -1026,7 +1115,7 @@ export default function AttendanceManagementPage() {
           key: `${branchName}-${divisionName}`,
           label: divisionName,
           level: 1 as const,
-          ...buildNodeStats(divisionRecords, summaryDates),
+          ...buildNodeStats(divisionRecords, summaryDates, summaryReport.policies),
           children: departmentChildren,
         };
       });
@@ -1035,11 +1124,11 @@ export default function AttendanceManagementPage() {
         key: branchName,
         label: branchName,
         level: 0 as const,
-        ...buildNodeStats(branchRecords, summaryDates),
+        ...buildNodeStats(branchRecords, summaryDates, summaryReport.policies),
         children,
       };
     });
-  }, [summaryDates, summaryRecords]);
+  }, [summaryDates, summaryRecords, summaryReport.policies]);
 
   useEffect(() => {
     setExpandedBranches(summaryTree.map((node) => node.key));
@@ -1091,9 +1180,15 @@ export default function AttendanceManagementPage() {
     setAppliedListingDateFilter(listingDateFilter);
     setAppliedListingSpecificMonth(listingSpecificMonth);
     setAppliedListingCustomRange(listingCustomRange);
+    setAppliedListingPage(1);
     setAppliedListingBranchId(listingBranchId);
     setAppliedListingDivisionId(listingDivisionId);
     setAppliedListingDepartmentId(listingDepartmentId);
+  };
+
+  const handleListingPageChange = (page: number) => {
+    const nextPage = Math.max(1, page);
+    setAppliedListingPage(nextPage);
   };
 
   const handleExportListing = () => {
@@ -1376,7 +1471,7 @@ export default function AttendanceManagementPage() {
                     </h2>
                     <p className="mt-1 text-sm text-slate-500">
                       Daily view: green = normal, red = high absence, yellow = high late,
-                      blue = weekends
+                      blue = non-working day by policy
                     </p>
                   </div>
 
@@ -1508,6 +1603,10 @@ export default function AttendanceManagementPage() {
                                             <span className="text-slate-500">Late</span>
                                             <span className="text-right font-medium text-slate-900">
                                               {day.late}
+                                            </span>
+                                            <span className="text-slate-500">Day Type</span>
+                                            <span className="text-right font-medium text-slate-900">
+                                              {day.isNonWorkingDay ? 'Non-working' : 'Working'}
                                             </span>
                                             <span className="text-slate-500">%</span>
                                             <span className="text-right font-medium text-slate-900">
@@ -1969,6 +2068,45 @@ export default function AttendanceManagementPage() {
                       })}
                     </div>
                   )}
+
+                  {listingReport.pagination && listingReport.pagination.total_pages > 1 ? (
+                    <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                      <div className="text-sm text-slate-500">
+                        Showing page {listingReport.pagination.page} of{' '}
+                        {listingReport.pagination.total_pages} for{' '}
+                        {listingReport.pagination.total} employee
+                        {listingReport.pagination.total === 1 ? '' : 's'}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={listingLoading || listingReport.pagination.page <= 1}
+                          onClick={() =>
+                            handleListingPageChange(listingReport.pagination!.page - 1)
+                          }
+                        >
+                          Previous
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={
+                            listingLoading ||
+                            listingReport.pagination.page >=
+                              listingReport.pagination.total_pages
+                          }
+                          onClick={() =>
+                            handleListingPageChange(listingReport.pagination!.page + 1)
+                          }
+                        >
+                          Next
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
 
                 <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-5">
