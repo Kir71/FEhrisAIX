@@ -11,10 +11,15 @@ import { create } from 'zustand';
 export interface FamilyMember {
   id: number;
   employee_id: number;
+  nric?: string | null;
+  tin_no?: string | null;
   relationship_id: number;
   full_name: string;
   phone_number: string | null;
   occupation: string | null;
+  employer?: string | null;
+  educationlevel_id?: number | null;
+  education_level_name?: string;
   address: string | null;
   date_of_birth: string | null;
   is_dependent: boolean;
@@ -43,11 +48,16 @@ interface FamilyMemberDetailObject {
   };
 }
 
+
 interface CreateFamilyMemberPayload {
+  nric?: string;
+  tin_no?: string;
   relationship_id: number;
   full_name: string;
   phone_number?: string;
   occupation?: string;
+  employer?:string;
+  educationlevel_id?: number;
   address?: string;
   date_of_birth?: string;
   is_dependent: boolean;
@@ -55,10 +65,14 @@ interface CreateFamilyMemberPayload {
 }
 
 interface UpdateFamilyMemberPayload {
+  nric?: string;
+  tin_no?: string;
   relationship_id?: number;
   full_name?: string;
   phone_number?: string;
   occupation?: string;
+  employer?: string;
+  educationlevel_id?: number;
   address?: string;
   date_of_birth?: string;
   is_dependent?: boolean;

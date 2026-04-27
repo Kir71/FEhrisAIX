@@ -51,6 +51,7 @@ export default function NewCareerHistoryPage() {
     department_id: '',
     division_id: '',
     branch_id: '',
+    startSalary: '',
     start_date: '',
     end_date: '',
     is_current: false,
@@ -329,6 +330,19 @@ export default function NewCareerHistoryPage() {
                           ))}
                         </SelectContent>
                       </Select>
+                    </div>
+
+                    {/* Start Salary */}
+                    <div className="space-y-2">
+                      <Label htmlFor="startSalary">Start Salary</Label>
+                      <Input
+                        id="startSalary"
+                        value={formData.startSalary}
+                        onChange={(e) =>
+                          setFormData({ ...formData, startSalary: e.target.value })
+                        }
+                        placeholder="Enter your start salary"
+                      />
                     </div>
                   </div>
                 </>

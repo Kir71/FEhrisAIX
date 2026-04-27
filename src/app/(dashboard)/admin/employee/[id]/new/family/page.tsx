@@ -10,6 +10,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -34,16 +41,21 @@ export default function NewFamilyMemberPage() {
   const params = useParams();
   const router = useRouter();
   const { createFamilyMember } = useFamilyMemberStore();
-  const { relationships, getFnRelationships } = useRefStore();
+  const { relationships, getFnRelationships , educations, getFnEducationLevel } = useRefStore();
   const [submitting, setSubmitting] = useState(false);
   const [relationshipOpen, setRelationshipOpen] = useState(false);
+  //const { educations, getFnEducationLevel } = useRefStore();
 
   // Form state
   const [formData, setFormData] = useState({
+    nric: '',
+    tin_no: '',
     relationship_id: '',
     full_name: '',
     phone_number: '',
     occupation: '',
+    employer: '',
+    educationlevel_id: '1',
     address: '',
     date_of_birth: '',
     is_dependent: false,
@@ -52,7 +64,8 @@ export default function NewFamilyMemberPage() {
 
   useEffect(() => {
     getFnRelationships();
-  }, [getFnRelationships]);
+    getFnEducationLevel();
+  }, [getFnRelationships,getFnEducationLevel]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,10 +81,14 @@ export default function NewFamilyMemberPage() {
       }
 
       const payload = {
+        nric: formData.nric || undefined,
+        tin_no: formData.tin_no || undefined,
         relationship_id: Number(formData.relationship_id),
         full_name: formData.full_name,
         phone_number: formData.phone_number || undefined,
         occupation: formData.occupation || undefined,
+        employer: formData.employer || undefined,
+        educationlevel_id: formData.educationlevel_id ? Number(formData.educationlevel_id) : undefined,
         address: formData.address || undefined,
         date_of_birth: formData.date_of_birth || undefined,
         is_dependent: formData.is_dependent,
@@ -125,6 +142,32 @@ export default function NewFamilyMemberPage() {
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* NRIC */}
+                <div className="space-y-2">
+                  <Label htmlFor="nric">NRIC No / Passport </Label>
+                  <Input
+                    id="nric"
+                    value={formData.nric}
+                    onChange={(e) =>
+                      setFormData({ ...formData, nric: e.target.value })
+                    }
+                    placeholder="Enter nric"
+                  />
+                </div>
+
+                {/* Tin  */}
+                <div className="space-y-2">
+                  <Label htmlFor="tin_no">TIN</Label>
+                  <Input
+                    id="tin_no"
+                    value={formData.tin_no}
+                    onChange={(e) =>
+                      setFormData({ ...formData, tin_no: e.target.value })
+                    }
+                    placeholder="Enter tin no"
+                  />
+                </div>
+
                 {/* Relationship */}
                 <div className="space-y-2">
                   <Label htmlFor="relationship_id">Relationship</Label>
@@ -239,6 +282,41 @@ export default function NewFamilyMemberPage() {
                     }
                     placeholder="Enter occupation"
                   />
+                </div>
+
+                {/* Employer */}
+                <div className="space-y-2">
+                  <Label htmlFor="employer">Employer</Label>
+                  <Input
+                    id="employer"
+                    value={formData.employer}
+                    onChange={(e) =>
+                      setFormData({ ...formData, employer: e.target.value })
+                    }
+                    placeholder="Enter employer"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="educationlevel_id">Education Level</Label>
+                  <Select
+                    value={formData.educationlevel_id}
+                    onValueChange={(value) =>
+                      setFormData({ ...formData, educationlevel_id: value })
+                    }
+                  >
+                    <SelectTrigger id="educationlevel_id">
+                      <SelectValue/>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {educations.map((edu) => (
+                        <SelectItem key={edu.id} value={edu.id.toString()}>
+                          {edu.description} ({edu.level})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 

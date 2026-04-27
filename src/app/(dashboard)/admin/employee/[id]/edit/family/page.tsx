@@ -10,6 +10,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -35,6 +42,8 @@ export default function EditFamilyMemberPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const familyMemberId = searchParams.get('id');
+  const { educations, getFnEducationLevel } = useRefStore();
+ 
 
   const {
     selectedFamilyMember,
@@ -48,10 +57,14 @@ export default function EditFamilyMemberPage() {
 
   // Form state
   const [formData, setFormData] = useState({
+    nric: '',
+    tin_no: '',
     relationship_id: '',
     full_name: '',
     phone_number: '',
     occupation: '',
+    employer: '',
+    educationlevel_id: '',
     address: '',
     date_of_birth: '',
     is_dependent: false,
@@ -63,16 +76,21 @@ export default function EditFamilyMemberPage() {
       getFamilyMemberById(Number(familyMemberId));
     }
     getFnRelationships();
-  }, [familyMemberId, getFamilyMemberById, getFnRelationships]);
+    getFnEducationLevel();
+  }, [familyMemberId, getFamilyMemberById, getFnRelationships,getFnEducationLevel]);
 
   // Populate form when data is loaded
   useEffect(() => {
     if (selectedFamilyMember) {
       setFormData({
+        nric: selectedFamilyMember.nric || '',
+        tin_no: selectedFamilyMember.tin_no || '',
         relationship_id: selectedFamilyMember.relationship_id?.toString() || '',
         full_name: selectedFamilyMember.full_name || '',
         phone_number: selectedFamilyMember.phone_number || '',
         occupation: selectedFamilyMember.occupation || '',
+        employer: selectedFamilyMember.employer || '',
+        educationlevel_id: selectedFamilyMember.educationlevel_id?.toString() || '',
         address: selectedFamilyMember.address || '',
         date_of_birth: selectedFamilyMember.date_of_birth
           ? selectedFamilyMember.date_of_birth.split('T')[0]
@@ -180,6 +198,31 @@ export default function EditFamilyMemberPage() {
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* NRIC */}
+                <div className="space-y-2">
+                  <Label htmlFor="nric">NRIC No / Passport </Label>
+                  <Input
+                    id="nric"
+                    value={formData.nric}
+                    onChange={(e) =>
+                      setFormData({ ...formData, nric: e.target.value })
+                    }
+                    placeholder="Enter NRIC / Passport"
+                  />
+                </div>
+
+                {/* Tin  */}
+                <div className="space-y-2">
+                  <Label htmlFor="tin_no">TIN</Label>
+                  <Input
+                    id="tin_no"
+                    value={formData.tin_no}
+                    onChange={(e) =>
+                      setFormData({ ...formData, tin_no: e.target.value })
+                    }
+                    placeholder="Enter TIN No"
+                  />
+                </div>
                 {/* Relationship */}
                 <div className="space-y-2">
                   <Label htmlFor="relationship_id">Relationship</Label>
@@ -295,7 +338,43 @@ export default function EditFamilyMemberPage() {
                     placeholder="Enter occupation"
                   />
                 </div>
+                {/* Employer */}
+                <div className="space-y-2">
+                  <Label htmlFor="employer">Employer</Label>
+                  <Input
+                    id="employer"
+                    value={formData.employer}
+                    onChange={(e) =>
+                      setFormData({ ...formData, employer: e.target.value })
+                    }
+                    placeholder="Enter employer"
+                  />
+                </div>
               </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="educationlevel_id">Education Level</Label>
+                  <Select
+                    value={formData.educationlevel_id}
+                    onValueChange={(value) =>
+                      setFormData({ ...formData, educationlevel_id: value })
+                    }
+                  >
+                    <SelectTrigger id="educationlevel_id">
+                      <SelectValue placeholder="Select education level" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {educations.map((edu) => (
+                        <SelectItem key={edu.id} value={edu.id.toString()}>
+                          {edu.description} ({edu.level})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              
 
               {/* Address */}
               <div className="space-y-2">

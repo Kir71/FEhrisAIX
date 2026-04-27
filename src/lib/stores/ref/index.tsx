@@ -13,6 +13,7 @@ import {
   getJobTitles,
   getJobTitleById,
   getQualifications,
+  getEducationLevels,
   getQualificationById,
   getMovementTypes,
   getMovementTypeById,
@@ -66,6 +67,10 @@ interface JobTitlesResponse {
 
 interface QualificationsResponse {
   qualifications: Qualification[];
+}
+
+interface EducationLevelsResponse {
+  educations: Educationlevels[];
 }
 
 interface MovementTypesResponse {
@@ -169,6 +174,14 @@ interface Qualification {
   is_active: boolean;
 }
 
+interface Educationlevels {
+  id: number;
+  code: string;
+  description: string;
+  level: string;
+  is_active: boolean;
+}
+
 interface MovementType {
   id: number;
   code: string;
@@ -196,6 +209,7 @@ interface RefState {
   employmentTypes: EmploymentType[];
   jobTitles: JobTitle[];
   qualifications: Qualification[];
+  educations: Educationlevels[];
   movementTypes: MovementType[];
   relationships: Relationship[];
   dashboardData: DashboardData | null;
@@ -221,6 +235,7 @@ interface RefState {
   getFnJobTitleById: (id: string) => Promise<void>;
   getFnQualifications: () => Promise<void>;
   getFnQualificationById: (id: string) => Promise<void>;
+  getFnEducationLevel: () => Promise<void>;
   getFnMovementTypes: () => Promise<void>;
   getFnMovementTypeById: (id: string) => Promise<void>;
   getFnHrDashboard: () => Promise<void>;
@@ -238,6 +253,7 @@ export const useRefStore = create<RefState>((set, get) => ({
   employmentTypes: [],
   jobTitles: [],
   qualifications: [],
+  educations: [],
   movementTypes: [],
   relationships: [],
   dashboardData: null,
@@ -256,6 +272,7 @@ export const useRefStore = create<RefState>((set, get) => ({
       employmentTypes: [],
       jobTitles: [],
       qualifications: [],
+      educations: [],
       movementTypes: [],
       relationships: [],
       dashboardData: null,
@@ -617,6 +634,33 @@ export const useRefStore = create<RefState>((set, get) => ({
         isLoading: false,
         error: `Error fetching qualifications: ${error}`,
         qualifications: [],
+      });
+    }
+  },
+
+  getFnEducationLevel: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const res =
+        (await getEducationLevels()) as ApiResponse<EducationLevelsResponse>;
+      if (res.ok) {
+        set({
+          educations: res.data.data.educations,
+          isLoading: false,
+          error: null,
+        });
+      } else {
+        set({
+          isLoading: false,
+          error: 'Failed to fetch education level data',
+          educations: [],
+        });
+      }
+    } catch (error) {
+      set({
+        isLoading: false,
+        error: `Error fetching education: ${error}`,
+        educations: [],
       });
     }
   },
