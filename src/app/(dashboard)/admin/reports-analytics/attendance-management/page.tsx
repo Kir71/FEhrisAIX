@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { DateRange } from 'react-day-picker';
 import {
@@ -11,6 +11,7 @@ import {
   Search,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
@@ -48,6 +49,7 @@ import { useDivisionStore } from '@/lib/stores/hr/division';
 import {
   getAttendanceManagementReport,
   type AttendanceManagementDetailItem,
+  type AttendanceManagementPunchItem,
   type AttendanceManagementReportData,
 } from '@/services/api/attendance-management-report';
 import {
@@ -84,6 +86,25 @@ interface AttendanceRecord {
   suggestAction: string;
 }
 
+interface ListingEmployeeGroup {
+  key: string;
+  employeeId: number;
+  employeeNo: string;
+  employeeName: string;
+  initials: string;
+  branchName: string;
+  divisionName: string;
+  departmentName: string;
+  appliedPolicyId: string;
+  totalDays: number;
+  presentCount: number;
+  lateCount: number;
+  absentCount: number;
+  onLeaveCount: number;
+  averageWorkMinutes: number;
+  records: AttendanceRecord[];
+}
+
 interface SummaryNode {
   key: string;
   label: string;
@@ -107,6 +128,9 @@ interface SummaryNode {
 interface AttendanceReportState {
   summaryCards?: AttendanceManagementReportData['summary_cards'];
   detailItems: AttendanceManagementDetailItem[];
+  pagination?: NonNullable<
+    AttendanceManagementReportData['attendance_details_table']
+  >['pagination'];
 }
 
 const MALAYSIA_TIMEZONE = 'Asia/Kuala_Lumpur';
@@ -174,6 +198,12 @@ const formatDisplayDate = (value: string) =>
     timeZone: MALAYSIA_TIMEZONE,
   });
 
+const formatDayName = (value: string) =>
+  new Date(`${value}T12:00:00`).toLocaleDateString('en-MY', {
+    weekday: 'long',
+    timeZone: MALAYSIA_TIMEZONE,
+  });
+
 const formatPickerDate = (value?: Date) => {
   if (!value) return '';
   return value.toLocaleDateString('en-MY', {
@@ -201,68 +231,7 @@ const getMonthRange = (monthValue: string) => {
   return { start, end };
 };
 
-type WorkweekPolicy = 'standard' | 'alternative';
-
-const ALTERNATIVE_BRANCH_KEYS = new Set([
-  'ALOR',
-  'ALOR SETAR',
-  'ALORSETAR',
-  'PERLIS',
-  'KEDAH',
-]);
-
-const ALTERNATIVE_DIVISION_KEYS = new Set(['LAND', 'LA']);
-
-const normalizePolicyKey = (value: string | null | undefined) =>
-  (value || '').toUpperCase().trim().replace(/\s+/g, ' ');
-
-const compactPolicyKey = (value: string | null | undefined) =>
-  normalizePolicyKey(value).replace(/\s+/g, '');
-
-const getWorkweekPolicy = (
-  branchName?: string | null,
-  divisionName?: string | null
-): WorkweekPolicy => {
-  const normalizedBranch = normalizePolicyKey(branchName);
-  const compactBranch = compactPolicyKey(branchName);
-  const normalizedDivision = normalizePolicyKey(divisionName);
-  const compactDivision = compactPolicyKey(divisionName);
-
-  const isAlternativeDivision =
-    ALTERNATIVE_DIVISION_KEYS.has(normalizedDivision) ||
-    ALTERNATIVE_DIVISION_KEYS.has(compactDivision);
-
-  const isAlternativeBranch =
-    ALTERNATIVE_BRANCH_KEYS.has(normalizedBranch) ||
-    ALTERNATIVE_BRANCH_KEYS.has(compactBranch);
-
-  if (
-    (isAlternativeBranch && isAlternativeDivision) ||
-    normalizedBranch === 'ALOR SETAR' ||
-    compactBranch === 'ALORSETAR' ||
-    normalizedBranch === 'ALOR'
-  ) {
-    return 'alternative';
-  }
-
-  return 'standard';
-};
-
-const isWorkingDayForPolicy = (date: Date, policy: WorkweekPolicy) => {
-  const day = date.getDay();
-
-  if (policy === 'alternative') {
-    return day !== 5 && day !== 6;
-  }
-
-  return day !== 0 && day !== 6;
-};
-
-const getWorkingDatesInRange = (
-  startKey: string,
-  endKey: string,
-  policy: WorkweekPolicy = 'standard'
-) => {
+const getDatesInRange = (startKey: string, endKey: string) => {
   if (!startKey || !endKey) return [];
 
   const [startYear, startMonth, startDay] = startKey.split('-').map(Number);
@@ -273,22 +242,11 @@ const getWorkingDatesInRange = (
 
   const cursor = new Date(startDate);
   while (cursor <= endDate) {
-    if (isWorkingDayForPolicy(cursor, policy)) {
-      dates.push(formatDateKeyFromDate(cursor));
-    }
+    dates.push(formatDateKeyFromDate(cursor));
     cursor.setDate(cursor.getDate() + 1);
   }
 
   return dates;
-};
-
-const getWorkingDatesForRecords = (
-  records: AttendanceRecord[],
-  startKey: string,
-  endKey: string
-) => {
-  const policy = getWorkweekPolicy(records[0]?.branchName, records[0]?.divisionName);
-  return getWorkingDatesInRange(startKey, endKey, policy);
 };
 
 const getListingRange = (
@@ -375,8 +333,30 @@ const deriveSuggestAction = (
   return 'No Action';
 };
 
+const sanitizePunchValue = (value: string | null | undefined) => {
+  if (!value) return null;
+  const trimmed = value.trim();
+  return trimmed === '-' ? null : trimmed;
+};
+
+const derivePunchStatus = (item: AttendanceManagementPunchItem): AttendanceStatus => {
+  const explicitStatus = item.status?.trim();
+  if (explicitStatus) {
+    return normalizeStatus(explicitStatus);
+  }
+
+  const firstPunch = sanitizePunchValue(item.first_punch);
+  const lastPunch = sanitizePunchValue(item.last_punch);
+  if (!firstPunch && !lastPunch) {
+    return 'Absent';
+  }
+
+  return (item.late_minutes || 0) > 0 ? 'Late' : 'On Time';
+};
+
 const normalizeAttendanceRecord = (
   item: AttendanceManagementDetailItem,
+  punchItem: AttendanceManagementPunchItem,
   employeeLookup: Map<number, Employee>,
   employeeNoLookup: Map<string, Employee>
 ): AttendanceRecord => {
@@ -386,10 +366,12 @@ const normalizeAttendanceRecord = (
     item.employee_no || linkedEmployee?.employee_no || `EMP-${item.employee_id ?? 'UNKNOWN'}`;
   const safeEmployeeName =
     item.employee_name || (linkedEmployee ? toFullName(linkedEmployee) : safeEmployeeNo);
-  const firstPunchMinutes = parseTimeStringToMinutes(item.first_punch);
-  const lastPunchMinutes = parseTimeStringToMinutes(item.last_punch);
-  const status = normalizeStatus(item.status);
-  const workMinutes = Math.max(item.working_minutes || 0, 0);
+  const firstPunch = sanitizePunchValue(punchItem.first_punch);
+  const lastPunch = sanitizePunchValue(punchItem.last_punch);
+  const firstPunchMinutes = parseTimeStringToMinutes(firstPunch);
+  const lastPunchMinutes = parseTimeStringToMinutes(lastPunch);
+  const status = derivePunchStatus(punchItem);
+  const workMinutes = Math.max(punchItem.working_minutes || 0, 0);
   const hoursShortMinutes =
     status === 'On Leave'
       ? 0
@@ -417,12 +399,12 @@ const normalizeAttendanceRecord = (
     divisionName: item.division_name || linkedEmployee?.division_name || 'Unassigned',
     departmentName:
       item.department_name || linkedEmployee?.department_name || 'Unassigned',
-    workDate: item.work_date,
+    workDate: punchItem.work_date,
     status,
     firstPunchMinutes,
     lastPunchMinutes,
-    firstPunch: item.first_punch,
-    lastPunch: item.last_punch,
+    firstPunch,
+    lastPunch,
     workMinutes,
     hoursShortMinutes,
     otMinutes,
@@ -435,6 +417,19 @@ const normalizeAttendanceRecord = (
   };
 };
 
+const getStatusClasses = (status: AttendanceStatus) => {
+  if (status === 'Late') {
+    return 'border-amber-200 bg-amber-50 text-amber-800';
+  }
+  if (status === 'Absent') {
+    return 'border-rose-200 bg-rose-50 text-rose-800';
+  }
+  if (status === 'On Leave') {
+    return 'border-violet-200 bg-violet-50 text-violet-800';
+  }
+  return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+};
+
 const formatPunchDisplay = (value: string | null) => {
   if (!value) return '';
   const parts = value.split(':');
@@ -445,12 +440,18 @@ const formatPunchDisplay = (value: string | null) => {
 };
 
 const getDailyTone = (day: {
+  date: string;
   present: number;
   absent: number;
   late: number;
   onLeave: number;
   total: number;
 }) => {
+  const weekday = new Date(`${day.date}T12:00:00`).getDay();
+
+  if (weekday === 0 || weekday === 6) {
+    return 'bg-sky-200 ring-1 ring-inset ring-sky-300';
+  }
   if (day.total === 0) return 'bg-slate-200';
   if (day.absent / day.total >= 0.18) return 'bg-rose-500';
   if (day.late / day.total >= 0.2) return 'bg-amber-400';
@@ -604,12 +605,7 @@ export default function AttendanceManagementPage() {
 
   const [expandedBranches, setExpandedBranches] = useState<string[]>([]);
   const [expandedDivisions, setExpandedDivisions] = useState<string[]>([]);
-  const listingScrollRef = useRef<HTMLDivElement | null>(null);
-  const listingDragRef = useRef({
-    isDragging: false,
-    startX: 0,
-    startScrollLeft: 0,
-  });
+  const [expandedEmployees, setExpandedEmployees] = useState<string[]>([]);
 
   useEffect(() => {
     getAllEmployees();
@@ -697,6 +693,7 @@ export default function AttendanceManagementPage() {
         setSummaryReport({
           summaryCards: data.summary_cards,
           detailItems: data.attendance_details_table?.items || [],
+          pagination: data.attendance_details_table?.pagination,
         });
       } catch (error) {
         setSummaryReport({ detailItems: [] });
@@ -781,6 +778,7 @@ export default function AttendanceManagementPage() {
         setListingReport({
           summaryCards: data.summary_cards,
           detailItems: data.attendance_details_table?.items || [],
+          pagination: data.attendance_details_table?.pagination,
         });
       } catch (error) {
         setListingReport({ detailItems: [] });
@@ -819,22 +817,29 @@ export default function AttendanceManagementPage() {
   );
 
   const summaryDates = useMemo(
-    () => getWorkingDatesInRange(summaryRange.start, summaryRange.end),
+    () => getDatesInRange(summaryRange.start, summaryRange.end),
     [summaryRange.end, summaryRange.start]
   );
 
   const listingRecords = useMemo(
     () =>
       listingReport.detailItems
-        .map((item) =>
-          normalizeAttendanceRecord(item, employeeIdLookup, employeeNoLookup)
-        )
-        .filter((record) =>
+        .filter((item) =>
           appliedListingEmployeeNo
-            ? (record.employeeNo || '')
+            ? (item.employee_no || '')
                 .toLowerCase()
                 .includes(appliedListingEmployeeNo.toLowerCase())
             : true
+        )
+        .flatMap((item) =>
+          (item.punch_items || []).map((punchItem) =>
+            normalizeAttendanceRecord(
+              item,
+              punchItem,
+              employeeIdLookup,
+              employeeNoLookup
+            )
+          )
         )
         .sort((left, right) => {
           if (right.workDate !== left.workDate) {
@@ -852,10 +857,96 @@ export default function AttendanceManagementPage() {
 
   const summaryRecords = useMemo(
     () =>
-      summaryReport.detailItems.map((item) =>
-        normalizeAttendanceRecord(item, employeeIdLookup, employeeNoLookup)
+      summaryReport.detailItems.flatMap((item) =>
+        (item.punch_items || []).map((punchItem) =>
+          normalizeAttendanceRecord(
+            item,
+            punchItem,
+            employeeIdLookup,
+            employeeNoLookup
+          )
+        )
       ),
     [employeeIdLookup, employeeNoLookup, summaryReport.detailItems]
+  );
+
+  const listingEmployees = useMemo(
+    () =>
+      listingReport.detailItems
+        .filter((item) =>
+          appliedListingEmployeeNo
+            ? (item.employee_no || '')
+                .toLowerCase()
+                .includes(appliedListingEmployeeNo.toLowerCase())
+            : true
+        )
+        .map((item) => {
+          const records = (item.punch_items || [])
+            .map((punchItem) =>
+              normalizeAttendanceRecord(
+                item,
+                punchItem,
+                employeeIdLookup,
+                employeeNoLookup
+              )
+            )
+            .sort((left, right) => left.workDate.localeCompare(right.workDate));
+
+          const presentCount = records.filter(
+            (record) => record.status === 'On Time'
+          ).length;
+          const lateCount = records.filter(
+            (record) => record.status === 'Late'
+          ).length;
+          const absentCount = records.filter(
+            (record) => record.status === 'Absent'
+          ).length;
+          const onLeaveCount = records.filter(
+            (record) => record.status === 'On Leave'
+          ).length;
+          const averageWorkMinutes =
+            records.length === 0
+              ? 0
+              : Math.round(
+                  records.reduce((total, record) => total + record.workMinutes, 0) /
+                    records.length
+                );
+
+          return {
+            key: `${item.employee_id}-${item.employee_no}`,
+            employeeId: item.employee_id,
+            employeeNo: records[0]?.employeeNo || item.employee_no,
+            employeeName: records[0]?.employeeName || item.employee_name,
+            initials:
+              records[0]?.initials ||
+              item.employee_name
+                .split(' ')
+                .filter(Boolean)
+                .map((part) => part[0]?.toUpperCase() || '')
+                .join('')
+                .slice(0, 2),
+            branchName: records[0]?.branchName || item.branch_name || 'Unassigned',
+            divisionName:
+              records[0]?.divisionName || item.division_name || 'Unassigned',
+            departmentName:
+              records[0]?.departmentName || item.department_name || 'Unassigned',
+            appliedPolicyId: item.applied_policy_id || 'default',
+            totalDays: records.length,
+            presentCount,
+            lateCount,
+            absentCount,
+            onLeaveCount,
+            averageWorkMinutes,
+            records,
+          } satisfies ListingEmployeeGroup;
+        })
+        .sort((left, right) => left.employeeName.localeCompare(right.employeeName)),
+    [
+      appliedListingEmployeeNo,
+      employeeIdLookup,
+      employeeNoLookup,
+      listingReport.detailItems,
+    ]
   );
 
   const summaryMetrics = useMemo(() => {
@@ -957,6 +1048,17 @@ export default function AttendanceManagementPage() {
     );
   }, [summaryTree]);
 
+  useEffect(() => {
+    setExpandedEmployees((current) => {
+      const availableKeys = new Set(listingEmployees.map((employee) => employee.key));
+      const preserved = current.filter((key) => availableKeys.has(key));
+      if (preserved.length > 0) {
+        return preserved;
+      }
+      return listingEmployees.slice(0, 3).map((employee) => employee.key);
+    });
+  }, [listingEmployees]);
+
   const summaryRows = useMemo(() => {
     const rows: SummaryNode[] = [];
 
@@ -1049,42 +1151,6 @@ export default function AttendanceManagementPage() {
     toast.success('Attendance listing exported successfully');
   };
 
-  const handleListingTablePointerDown = (
-    event: React.PointerEvent<HTMLDivElement>
-  ) => {
-    const container = listingScrollRef.current;
-    if (!container) return;
-
-    listingDragRef.current = {
-      isDragging: true,
-      startX: event.clientX,
-      startScrollLeft: container.scrollLeft,
-    };
-
-    container.setPointerCapture(event.pointerId);
-  };
-
-  const handleListingTablePointerMove = (
-    event: React.PointerEvent<HTMLDivElement>
-  ) => {
-    const container = listingScrollRef.current;
-    const dragState = listingDragRef.current;
-    if (!container || !dragState.isDragging) return;
-
-    const deltaX = event.clientX - dragState.startX;
-    container.scrollLeft = dragState.startScrollLeft - deltaX;
-  };
-
-  const handleListingTablePointerUp = (
-    event: React.PointerEvent<HTMLDivElement>
-  ) => {
-    const container = listingScrollRef.current;
-    if (container?.hasPointerCapture(event.pointerId)) {
-      container.releasePointerCapture(event.pointerId);
-    }
-    listingDragRef.current.isDragging = false;
-  };
-
   const handleListingPopoverChange = (open: boolean) => {
     if (!open && listingCustomRange?.from && !listingCustomRange?.to) {
       return;
@@ -1131,6 +1197,14 @@ export default function AttendanceManagementPage() {
 
   const toggleDivision = (key: string) => {
     setExpandedDivisions((current) =>
+      current.includes(key)
+        ? current.filter((item) => item !== key)
+        : [...current, key]
+    );
+  };
+
+  const toggleEmployee = (key: string) => {
+    setExpandedEmployees((current) =>
       current.includes(key)
         ? current.filter((item) => item !== key)
         : [...current, key]
@@ -1301,7 +1375,8 @@ export default function AttendanceManagementPage() {
                       Monthly Attendance Breakdown
                     </h2>
                     <p className="mt-1 text-sm text-slate-500">
-                      Daily view: green = normal, red = high absence, yellow = high late
+                      Daily view: green = normal, red = high absence, yellow = high late,
+                      blue = weekends
                     </p>
                   </div>
 
@@ -1401,7 +1476,7 @@ export default function AttendanceManagementPage() {
                                             'h-7 w-2.5 rounded-full transition hover:scale-110 focus:outline-none focus:ring-2 focus:ring-slate-400',
                                             getDailyTone(day)
                                           )}
-                                          aria-label={`Attendance details for ${formatDisplayDate(day.date)}`}
+                                          aria-label={`Attendance details for ${formatDayName(day.date)}, ${formatDisplayDate(day.date)}`}
                                         />
                                       </HoverCardTrigger>
                                       <HoverCardContent
@@ -1413,6 +1488,9 @@ export default function AttendanceManagementPage() {
                                           <div>
                                             <p className="text-sm font-semibold text-slate-950">
                                               Attendance Details
+                                            </p>
+                                            <p className="text-xs text-slate-500">
+                                              {formatDayName(day.date)}
                                             </p>
                                             <p className="text-xs text-slate-500">
                                               {formatDisplayDate(day.date)}
@@ -1670,128 +1748,227 @@ export default function AttendanceManagementPage() {
                 <div className="space-y-4">
                   <div className="flex flex-col gap-1">
                     <h2 className="text-xl font-semibold tracking-tight text-slate-950">
-                      List of Records
+                      Employee Attendance Details
                     </h2>
                     <p className="text-sm text-slate-500">Range: {listingRangeLabel}</p>
                     <p className="text-xs text-slate-400">
-                      Tip: drag left or right to view all columns.
+                      Each employee opens into a daily punch breakdown for faster review.
                     </p>
                   </div>
 
-                  <div
-                    ref={listingScrollRef}
-                    className="overflow-x-auto rounded-xl border cursor-grab active:cursor-grabbing"
-                    onPointerDown={handleListingTablePointerDown}
-                    onPointerMove={handleListingTablePointerMove}
-                    onPointerUp={handleListingTablePointerUp}
-                    onPointerCancel={handleListingTablePointerUp}
-                    onPointerLeave={handleListingTablePointerUp}
-                  >
-                    <div className="min-w-[1680px]">
-                      <Table>
-                        <TableHeader>
-                          <TableRow className="bg-slate-50 hover:bg-slate-50">
-                            <TableHead>Date</TableHead>
-                            <TableHead>Emp Id / Initial</TableHead>
-                            <TableHead>Branch</TableHead>
-                            <TableHead>Division</TableHead>
-                            <TableHead>Department</TableHead>
-                            {SLOT_DEFINITIONS.map((slot) => (
-                              <TableHead
-                                key={slot.key}
-                                className="min-w-[72px] text-center"
-                              >
-                                {slot.label}
-                              </TableHead>
-                            ))}
-                            <TableHead className="text-center">Hours</TableHead>
-                            <TableHead className="text-center">Hours Short</TableHead>
-                            <TableHead className="text-center">OT</TableHead>
-                            <TableHead>Suggest Action</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {listingRecords.length === 0 ? (
-                            <TableRow>
-                              <TableCell
-                                colSpan={19}
-                                className="py-10 text-center text-sm text-slate-500"
-                              >
-                                {listingLoading
-                                  ? 'Loading attendance records...'
-                                  : 'No attendance records found for the selected filters.'}
-                              </TableCell>
-                            </TableRow>
-                          ) : (
-                            listingRecords.map((record) => (
-                              <TableRow key={`${record.employeeId}-${record.workDate}`}>
-                                <TableCell className="whitespace-nowrap font-medium">
-                                  {formatDisplayDate(record.workDate)}
-                                </TableCell>
-                                <TableCell>
-                                  <div className="font-medium">{record.employeeNo}</div>
-                                  <div className="text-xs text-slate-500">
-                                    {record.initials}
-                                  </div>
-                                </TableCell>
-                                <TableCell>{record.branchName}</TableCell>
-                                <TableCell>{record.divisionName}</TableCell>
-                                <TableCell>{record.departmentName}</TableCell>
-                                {SLOT_DEFINITIONS.map((slot) => {
-                                  const slotText = getSlotPunchText(record, slot.key);
-                                  const hasPunchText = slotText !== '-';
-
-                                  return (
-                                    <TableCell key={slot.key} className="text-center">
-                                      <span
-                                        className={cn(
-                                          'text-xs font-medium',
-                                          hasPunchText
-                                            ? slotText.startsWith('Out ')
-                                              ? 'text-sky-700'
-                                              : record.status === 'Late'
-                                                ? 'text-amber-700'
-                                                : 'text-emerald-700'
-                                            : 'text-slate-300'
-                                        )}
-                                      >
-                                        {slotText}
-                                      </span>
-                                    </TableCell>
-                                  );
-                                })}
-                                <TableCell className="text-center">
-                                  {record.status === 'Absent' ||
-                                  record.status === 'On Leave'
-                                    ? '-'
-                                    : formatDuration(record.workMinutes)}
-                                </TableCell>
-                                <TableCell className="text-center">
-                                  {record.status === 'On Leave'
-                                    ? '-'
-                                    : formatDuration(record.hoursShortMinutes)}
-                                </TableCell>
-                                <TableCell className="text-center">
-                                  {record.status === 'Absent' ||
-                                  record.status === 'On Leave'
-                                    ? '-'
-                                    : formatDuration(record.otMinutes)}
-                                </TableCell>
-                                <TableCell>
-                                  <div className="font-medium text-slate-900">
-                                    {record.suggestAction}
-                                  </div>
-                                  <div className="text-xs text-slate-500">
-                                    {record.firstPunch || '-'} / {record.lastPunch || '-'}
-                                  </div>
-                                </TableCell>
-                              </TableRow>
-                            ))
-                          )}
-                        </TableBody>
-                      </Table>
+                  {listingEmployees.length === 0 ? (
+                    <div className="rounded-xl border border-dashed p-10 text-center text-sm text-slate-500">
+                      {listingLoading
+                        ? 'Loading attendance records...'
+                        : 'No attendance records found for the selected filters.'}
                     </div>
-                  </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
+                        <span>
+                          Showing {listingEmployees.length} employee
+                          {listingEmployees.length === 1 ? '' : 's'}
+                        </span>
+                        <span className="text-slate-300">|</span>
+                        <span>{listingRecords.length} daily record(s)</span>
+                        {listingReport.pagination?.total ? (
+                          <>
+                            <span className="text-slate-300">|</span>
+                            <span>
+                              Page {listingReport.pagination.page} of{' '}
+                              {listingReport.pagination.total_pages}
+                            </span>
+                          </>
+                        ) : null}
+                      </div>
+
+                      {listingEmployees.map((employee) => {
+                        const isExpanded = expandedEmployees.includes(employee.key);
+
+                        return (
+                          <div
+                            key={employee.key}
+                            className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleEmployee(employee.key)}
+                              className="flex w-full flex-col gap-4 p-5 text-left transition hover:bg-slate-50"
+                            >
+                              <div className="flex items-start justify-between gap-4">
+                                <div className="flex items-start gap-4">
+                                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-900 text-sm font-semibold text-white">
+                                    {employee.initials}
+                                  </div>
+                                  <div className="space-y-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <h3 className="text-base font-semibold text-slate-950">
+                                        {employee.employeeName}
+                                      </h3>
+                                      <Badge
+                                        variant="outline"
+                                        className="border-slate-200 bg-slate-50 text-slate-700"
+                                      >
+                                        {employee.employeeNo}
+                                      </Badge>
+                                      <Badge
+                                        variant="outline"
+                                        className="border-slate-200 bg-slate-50 text-slate-700"
+                                      >
+                                        Policy: {employee.appliedPolicyId}
+                                      </Badge>
+                                    </div>
+                                    <p className="text-sm text-slate-500">
+                                      {employee.branchName} / {employee.divisionName} /{' '}
+                                      {employee.departmentName}
+                                    </p>
+                                  </div>
+                                </div>
+                                <ChevronRight
+                                  className={cn(
+                                    'mt-1 h-5 w-5 flex-none text-slate-400 transition-transform',
+                                    isExpanded && 'rotate-90'
+                                  )}
+                                />
+                              </div>
+
+                              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+                                <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                                  <p className="text-xs uppercase tracking-wide text-slate-500">
+                                    Days
+                                  </p>
+                                  <p className="mt-1 text-lg font-semibold text-slate-950">
+                                    {employee.totalDays}
+                                  </p>
+                                </div>
+                                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+                                  <p className="text-xs uppercase tracking-wide text-emerald-700">
+                                    On Time
+                                  </p>
+                                  <p className="mt-1 text-lg font-semibold text-emerald-900">
+                                    {employee.presentCount}
+                                  </p>
+                                </div>
+                                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+                                  <p className="text-xs uppercase tracking-wide text-amber-700">
+                                    Late
+                                  </p>
+                                  <p className="mt-1 text-lg font-semibold text-amber-900">
+                                    {employee.lateCount}
+                                  </p>
+                                </div>
+                                <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
+                                  <p className="text-xs uppercase tracking-wide text-rose-700">
+                                    Absent
+                                  </p>
+                                  <p className="mt-1 text-lg font-semibold text-rose-900">
+                                    {employee.absentCount}
+                                  </p>
+                                </div>
+                                <div className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-3">
+                                  <p className="text-xs uppercase tracking-wide text-violet-700">
+                                    On Leave
+                                  </p>
+                                  <p className="mt-1 text-lg font-semibold text-violet-900">
+                                    {employee.onLeaveCount}
+                                  </p>
+                                </div>
+                                <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3">
+                                  <p className="text-xs uppercase tracking-wide text-sky-700">
+                                    Avg Hours
+                                  </p>
+                                  <p className="mt-1 text-lg font-semibold text-sky-900">
+                                    {formatDuration(employee.averageWorkMinutes)}
+                                  </p>
+                                </div>
+                              </div>
+                            </button>
+
+                            {isExpanded ? (
+                              <div className="border-t border-slate-200 bg-slate-50/50 p-5">
+                                <div className="overflow-x-auto rounded-xl border bg-white">
+                                  <Table>
+                                    <TableHeader>
+                                      <TableRow className="bg-slate-50 hover:bg-slate-50">
+                                        <TableHead>Day</TableHead>
+                                        <TableHead>Status</TableHead>
+                                        <TableHead>First In</TableHead>
+                                        <TableHead>Last Out</TableHead>
+                                        <TableHead className="text-center">Hours</TableHead>
+                                        <TableHead className="text-center">Hours Short</TableHead>
+                                        <TableHead className="text-center">OT</TableHead>
+                                        <TableHead>Suggest Action</TableHead>
+                                      </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                      {employee.records.map((record) => (
+                                        <TableRow key={`${employee.key}-${record.workDate}`}>
+                                          <TableCell className="whitespace-nowrap">
+                                            <div className="font-medium text-slate-900">
+                                              {formatDisplayDate(record.workDate)}
+                                            </div>
+                                            <div className="text-xs text-slate-500">
+                                              {formatDayName(record.workDate)}
+                                            </div>
+                                          </TableCell>
+                                          <TableCell>
+                                            <Badge
+                                              variant="outline"
+                                              className={cn(
+                                                'font-medium',
+                                                getStatusClasses(record.status)
+                                              )}
+                                            >
+                                              {record.status}
+                                            </Badge>
+                                          </TableCell>
+                                          <TableCell className="font-medium text-slate-700">
+                                            {record.firstPunch || '-'}
+                                          </TableCell>
+                                          <TableCell className="font-medium text-slate-700">
+                                            {record.lastPunch || '-'}
+                                          </TableCell>
+                                          <TableCell className="text-center">
+                                            {record.status === 'Absent' ||
+                                            record.status === 'On Leave'
+                                              ? '-'
+                                              : formatDuration(record.workMinutes)}
+                                          </TableCell>
+                                          <TableCell className="text-center">
+                                            {record.status === 'On Leave'
+                                              ? '-'
+                                              : formatDuration(record.hoursShortMinutes)}
+                                          </TableCell>
+                                          <TableCell className="text-center">
+                                            {record.status === 'Absent' ||
+                                            record.status === 'On Leave'
+                                              ? '-'
+                                              : formatDuration(record.otMinutes)}
+                                          </TableCell>
+                                          <TableCell>
+                                            <div className="font-medium text-slate-900">
+                                              {record.suggestAction}
+                                            </div>
+                                            <div className="text-xs text-slate-500">
+                                              {SLOT_DEFINITIONS.map((slot) =>
+                                                getSlotPunchText(record, slot.key)
+                                              )
+                                                .filter((value) => value !== '-')
+                                                .join(' | ') || 'No punch activity'}
+                                            </div>
+                                          </TableCell>
+                                        </TableRow>
+                                      ))}
+                                    </TableBody>
+                                  </Table>
+                                </div>
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-5">

@@ -36,23 +36,30 @@ export interface AttendanceManagementSummaryCards {
   average_first_punch: string;
 }
 
-export interface AttendanceManagementDetailItem {
-  employee_id: number;
-  employee_no: string;
-  employee_name: string;
-  branch_id: number | null;
-  branch_name: string | null;
-  division_id: number | null;
-  division_name: string | null;
-  department_id: number | null;
-  department_name: string | null;
+export interface AttendanceManagementPunchItem {
   work_date: string;
   first_punch: string | null;
   last_punch: string | null;
   working_minutes: number | null;
   late_minutes: number | null;
-  status: string;
+  status?: string | null;
   time_band?: string | null;
+}
+
+export interface AttendanceManagementDetailItem {
+  employee_id: number;
+  employee_no: string;
+  employee_name: string;
+  branch_code?: string | null;
+  branch_id: number | null;
+  branch_name: string | null;
+  division_code?: string | null;
+  division_id: number | null;
+  division_name: string | null;
+  department_id: number | null;
+  department_name: string | null;
+  applied_policy_id?: string | null;
+  punch_items: AttendanceManagementPunchItem[];
 }
 
 export interface AttendanceManagementReportData {
