@@ -15,7 +15,7 @@ import { toast } from 'sonner';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 export default function DocumentTypePage() {
-  const { documentTypes, loading, getAll, create, update, deleteDocType, error, successMsg } =
+  const { documentTypes, loading, getAll, create, update, deleteDocType } =
     useDocumentTypeStore();
 
 
@@ -101,7 +101,6 @@ export default function DocumentTypePage() {
         setShowForm(false);
         setEditing(null);
         resetForm();
-        getAll();
       } else {
         toast.error('Error', {
           description: result.message,
@@ -120,7 +119,6 @@ export default function DocumentTypePage() {
         setShowForm(false);
         setEditing(null);
         resetForm();
-        getAll();
       } else {
         toast.error('Error', {
           description: result.message,
@@ -180,7 +178,6 @@ export default function DocumentTypePage() {
       setShowForm(false);
       setEditing(null);
       resetForm();
-      getAll();
     } else {
       toast.error('Error', {
         description: result.message,
@@ -196,7 +193,6 @@ export default function DocumentTypePage() {
     setShowForm(false);
     setEditing(null);
     resetForm();
-    getAll();
   };
   return (
     <div className="p-6 bg-white">
@@ -230,7 +226,9 @@ export default function DocumentTypePage() {
                 <TableCell colSpan={5} className="text-center py-4">No data</TableCell>
               </TableRow>
             ) : (
-              documentTypes?.sort((a: any, b: any) => a.sort_order - b.sort_order).map((row: any) => (
+              [...documentTypes]
+                .sort((a: DocumentType, b: DocumentType) => a.sort_order - b.sort_order)
+                .map((row: DocumentType) => (
                 <TableRow key={row.id} className="border-t">
                   <TableCell className="px-4 py-2">{row.sort_order}</TableCell>
                   <TableCell className="px-4 py-2">{row.code}</TableCell>

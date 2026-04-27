@@ -50,6 +50,15 @@ interface ActionResult {
   message: string;
 }
 
+interface MutationResponse {
+  success: boolean;
+  message: string;
+  data?: {
+    documentType?: DocumentType;
+    document_type?: DocumentType;
+  };
+}
+
 /* ================= STORE ================= */
 
 interface DocumentTypeStore {
@@ -75,7 +84,7 @@ export const useDocumentTypeStore = create<DocumentTypeStore>((set) => ({
     set({ loading: true, error: null, successMsg: null });
 
     try {
-      const response: any = await getDocumentTypes();
+      const response: any = await getDocumentTypes({ is_active: 'all' });
 
       if (response.ok) {
         const fullResponse = response.data as DocumentTypesListObject;
@@ -97,17 +106,26 @@ export const useDocumentTypeStore = create<DocumentTypeStore>((set) => ({
 
     try {
       const response: any = await createDocumentTypes(payload);
+      const responseData = response.data as MutationResponse | undefined;
+      const createdDocumentType =
+        responseData?.data?.documentType ?? responseData?.data?.document_type;
 
-      if (response.ok && response.data.success) {
-        set({ loading: false, successMsg: response.data.message });
-        return { success: true, message: response.data.message };
+      if (response.ok && responseData?.success) {
+        set((state) => ({
+          documentTypes: createdDocumentType
+            ? [...state.documentTypes, createdDocumentType]
+            : state.documentTypes,
+          loading: false,
+          successMsg: responseData.message,
+        }));
+        return { success: true, message: responseData.message };
       }
 
       set({
-        error: response.data?.message || 'Failed to create document type',
+        error: responseData?.message || 'Failed to create document type',
         loading: false,
       });
-      return { success: false, message: response.data?.message };
+      return { success: false, message: responseData?.message || 'Failed to create document type' };
     } catch (e: any) {
       set({ error: e.message || 'Unexpected error', loading: false });
       return { success: false, message: e.message };
@@ -120,17 +138,32 @@ export const useDocumentTypeStore = create<DocumentTypeStore>((set) => ({
 
     try {
       const response: any = await updateDocumentTypes(payload, id);
+      const responseData = response.data as MutationResponse | undefined;
+      const updatedDocumentType =
+        responseData?.data?.documentType ?? responseData?.data?.document_type;
 
-      if (response.ok && response.data.success) {
-        set({ loading: false, successMsg: response.data.message });
-        return { success: true, message: response.data.message };
+      if (response.ok && responseData?.success) {
+        set((state) => ({
+          documentTypes: state.documentTypes.map((documentType) =>
+            documentType.id === id
+              ? {
+                  ...documentType,
+                  ...payload,
+                  ...(updatedDocumentType ?? {}),
+                }
+              : documentType
+          ),
+          loading: false,
+          successMsg: responseData.message,
+        }));
+        return { success: true, message: responseData.message };
       }
 
       set({
-        error: response.data?.message || 'Failed to update document type',
+        error: responseData?.message || 'Failed to update document type',
         loading: false,
       });
-      return { success: false, message: response.data?.message };
+      return { success: false, message: responseData?.message || 'Failed to update document type' };
     } catch (e: any) {
       set({ error: e.message || 'Unexpected error', loading: false });
       return { success: false, message: e.message };
@@ -143,17 +176,24 @@ export const useDocumentTypeStore = create<DocumentTypeStore>((set) => ({
 
     try {
       const response: any = await deleteDocumentTypes(id);
+      const responseData = response.data as MutationResponse | undefined;
 
-      if (response.ok && response.data.success) {
-        set({ loading: false, successMsg: response.data.message });
-        return { success: true, message: response.data.message };
+      if (response.ok && responseData?.success) {
+        set((state) => ({
+          documentTypes: state.documentTypes.filter(
+            (documentType) => documentType.id !== id
+          ),
+          loading: false,
+          successMsg: responseData.message,
+        }));
+        return { success: true, message: responseData.message };
       }
 
       set({
-        error: response.data?.message || 'Failed to delete document type',
+        error: responseData?.message || 'Failed to delete document type',
         loading: false,
       });
-      return { success: false, message: response.data?.message };
+      return { success: false, message: responseData?.message || 'Failed to delete document type' };
     } catch (e: any) {
       set({ error: e.message || 'Unexpected error', loading: false });
       return { success: false, message: e.message };
