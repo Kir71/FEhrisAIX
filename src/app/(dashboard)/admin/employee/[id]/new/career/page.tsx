@@ -51,7 +51,8 @@ export default function NewCareerHistoryPage() {
     department_id: '',
     division_id: '',
     branch_id: '',
-    startSalary: '',
+    start_salary: '',
+    end_salary: '',
     start_date: '',
     end_date: '',
     is_current: false,
@@ -334,14 +335,27 @@ export default function NewCareerHistoryPage() {
 
                     {/* Start Salary */}
                     <div className="space-y-2">
-                      <Label htmlFor="startSalary">Start Salary</Label>
+                      <Label htmlFor="start_salary">Start Salary</Label>
                       <Input
-                        id="startSalary"
-                        value={formData.startSalary}
+                        id="start_salary"
+                        value={formData.start_salary}
                         onChange={(e) =>
-                          setFormData({ ...formData, startSalary: e.target.value })
+                          setFormData({ ...formData, start_salary: e.target.value })
                         }
                         placeholder="Enter your start salary"
+                      />
+                    </div>
+
+                    {/* End Salary */}
+                    <div className="space-y-2">
+                      <Label htmlFor="end_salary">End Salary</Label>
+                      <Input
+                        id="end_salary"
+                        value={formData.end_salary}
+                        onChange={(e) =>
+                          setFormData({ ...formData, end_salary: e.target.value })
+                        }
+                        placeholder="Enter your end salary"
                       />
                     </div>
                   </div>
