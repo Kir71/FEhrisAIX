@@ -98,6 +98,7 @@ import {
 import { Calendar } from '@/components/ui/calendar';
 import { CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
+import { DisciplineTab } from '@/components/employee/discipline-tab';
 import { cn } from '@/lib/utils';
 import {
   Tooltip,
@@ -229,6 +230,22 @@ export default function EmployeeDetailPage() {
   const [selectedDocumentTypeFilter, setSelectedDocumentTypeFilter] =
     useState<string>('all');
 
+  // Medical History state
+  const [medicalHistorySearchQuery, setMedicalHistorySearchQuery] = useState('');
+  const [medicalHistoryCurrentPage, setMedicalHistoryCurrentPage] = useState(1);
+  const [uploadMedicalDialogOpen, setUploadMedicalDialogOpen] = useState(false);
+  const [selectedMedicalFile, setSelectedMedicalFile] = useState<File | null>(null);
+  const [selectedMedicalDocumentType, setSelectedMedicalDocumentType] = useState('');
+  const [medicalDocumentTypeOpen, setMedicalDocumentTypeOpen] = useState(false);
+  const [medicalDocumentNo, setMedicalDocumentNo] = useState('');
+  const [medicalIssueDate, setMedicalIssueDate] = useState('');
+  const [medicalExpiryDate, setMedicalExpiryDate] = useState('');
+  const [medicalDocumentNotes, setMedicalDocumentNotes] = useState('');
+  const [isUploadingMedical, setIsUploadingMedical] = useState(false);
+  const [selectedMedicalDocumentId, setSelectedMedicalDocumentId] = useState<number | null>(null);
+  const [deleteMedicalDocumentDialogOpen, setDeleteMedicalDocumentDialogOpen] = useState(false);
+  const [isDeletingMedicalDocument, setIsDeletingMedicalDocument] = useState(false);
+
   useEffect(() => {
     const tabParam = searchParams.get('tab');
     if (tabParam) {
@@ -343,10 +360,10 @@ export default function EmployeeDetailPage() {
   ]);
 
   useEffect(() => {
-    if (uploadDialogOpen) {
+    if (uploadDialogOpen || uploadMedicalDialogOpen) {
       getDocumentTypes();
     }
-  }, [uploadDialogOpen, getDocumentTypes]);
+  }, [uploadDialogOpen, uploadMedicalDialogOpen, getDocumentTypes]);
 
   const handleImageUpload = async (croppedImage: File) => {
     if (!completeProfile?.basicInfo?.id) return;
@@ -595,6 +612,169 @@ export default function EmployeeDetailPage() {
     return docType?.name || selectedDocumentType;
   }, [selectedDocumentType, documentTypes]);
 
+  // Get medical document types
+  const medicalDocumentTypes = useMemo(() => {
+    return documentTypes.filter((dt) => dt.code.startsWith('MEDICAL_'));
+  }, [documentTypes]);
+
+  // Get selected medical document type name for display
+  const selectedMedicalDocumentTypeName = useMemo(() => {
+    if (!selectedMedicalDocumentType) return '';
+    const docType = medicalDocumentTypes.find((dt) => dt.code === selectedMedicalDocumentType);
+    return docType?.name || selectedMedicalDocumentType;
+  }, [selectedMedicalDocumentType, medicalDocumentTypes]);
+
+  // Medical History filtering and pagination
+  const medicalRelatedDocuments = useMemo(() => {
+    return employeeDocuments.filter(
+      (doc) => doc.document_type.startsWith('MEDICAL_')
+    );
+  }, [employeeDocuments]);
+
+  const filteredMedicalDocuments = useMemo(() => {
+    let filtered = medicalRelatedDocuments;
+
+    // Apply search query filter
+    if (medicalHistorySearchQuery) {
+      const searchLower = medicalHistorySearchQuery.toLowerCase();
+      filtered = filtered.filter((doc) => {
+        const documentNoMatch = (doc.document_no || '').toLowerCase().includes(searchLower);
+        const fileNameMatch = doc.file_name.toLowerCase().includes(searchLower);
+        return documentNoMatch || fileNameMatch;
+      });
+    }
+
+    return filtered;
+  }, [medicalRelatedDocuments, medicalHistorySearchQuery]);
+
+  // Pagination calculations for medical documents
+  const totalMedicalPages = Math.ceil(
+    filteredMedicalDocuments.length / DOCUMENTS_PER_PAGE
+  );
+
+  const paginatedMedicalDocuments = useMemo(() => {
+    const startIndex = (medicalHistoryCurrentPage - 1) * DOCUMENTS_PER_PAGE;
+    const endIndex = startIndex + DOCUMENTS_PER_PAGE;
+    return filteredMedicalDocuments.slice(startIndex, endIndex);
+  }, [filteredMedicalDocuments, medicalHistoryCurrentPage]);
+
+  // Reset to page 1 when search changes
+  useEffect(() => {
+    setMedicalHistoryCurrentPage(1);
+  }, [medicalHistorySearchQuery]);
+
+  const handleMedicalPageChange = (page: number) => {
+    setMedicalHistoryCurrentPage(page);
+  };
+
+  const handleUploadMedicalDocument = async () => {
+    if (!selectedMedicalFile || !selectedMedicalDocumentType || !params.id) {
+      toast.error('Error', {
+        description: 'Please select a file and document type',
+      });
+      return;
+    }
+
+    setIsUploadingMedical(true);
+    try {
+      const payload = {
+        document: selectedMedicalFile,
+        document_type: selectedMedicalDocumentType,
+        document_no: medicalDocumentNo || undefined,
+        issue_date: medicalIssueDate || undefined,
+        expiry_date: medicalExpiryDate || undefined,
+        notes: medicalDocumentNotes || undefined,
+      };
+
+      const response = await uploadEmployeeDocument(Number(params.id), payload);
+
+      if (response.ok) {
+        toast.success('Success', {
+          description: 'Medical document uploaded successfully',
+        });
+        setUploadMedicalDialogOpen(false);
+        // Reset form
+        setSelectedMedicalFile(null);
+        setSelectedMedicalDocumentType('');
+        setMedicalDocumentNo('');
+        setMedicalIssueDate('');
+        setMedicalExpiryDate('');
+        setMedicalDocumentNotes('');
+        // Refresh documents list
+        getEmployeeDocuments(Number(params.id));
+      } else {
+        toast.error('Error', {
+          description: 'Failed to upload medical document',
+        });
+      }
+    } catch (error) {
+      console.error('Upload error:', error);
+      toast.error('Error', {
+        description: 'Failed to upload medical document',
+      });
+    } finally {
+      setIsUploadingMedical(false);
+    }
+  };
+
+  const handleDeleteMedicalDocument = async () => {
+    if (!selectedMedicalDocumentId || !params.id) return;
+
+    setIsDeletingMedicalDocument(true);
+    try {
+      const response = await deleteEmployeeDocument(
+        Number(params.id),
+        selectedMedicalDocumentId
+      );
+
+      if (response.ok) {
+        toast.success('Success', {
+          description: 'Medical certificate deleted successfully',
+        });
+        // Refresh documents list
+        getEmployeeDocuments(Number(params.id));
+        setDeleteMedicalDocumentDialogOpen(false);
+        setSelectedMedicalDocumentId(null);
+      } else {
+        toast.error('Error', {
+          description: 'Failed to delete medical certificate',
+        });
+      }
+    } catch (error) {
+      console.error('Delete error:', error);
+      toast.error('Error', {
+        description: 'Failed to delete medical certificate',
+      });
+    } finally {
+      setIsDeletingMedicalDocument(false);
+    }
+  };
+
+  const handleDownloadMedicalDocument = async (docId: number) => {
+    setDownloadingDocId(docId);
+    try {
+      const response = await getDocumentDownloadUrl(Number(params.id), docId);
+      if (response.ok && response.data) {
+        const downloadData = response.data.data;
+        window.open(downloadData.downloadUrl, '_blank');
+        toast.success('Success', {
+          description: 'Document download started',
+        });
+      } else {
+        toast.error('Error', {
+          description: 'Failed to get download URL',
+        });
+      }
+    } catch (error) {
+      console.error('Download error:', error);
+      toast.error('Error', {
+        description: 'Failed to download document',
+      });
+    } finally {
+      setDownloadingDocId(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -666,7 +846,7 @@ export default function EmployeeDetailPage() {
           }}
           className="w-full"
         >
-          <TabsList className="grid w-full grid-cols-9">
+          <TabsList className="grid w-full grid-cols-10">
             <TabsTrigger
               value="personal"
               className="data-[state=active]:text-blue-600"
@@ -696,6 +876,12 @@ export default function EmployeeDetailPage() {
               className="data-[state=active]:text-blue-600"
             >
               Attendance
+            </TabsTrigger>
+            <TabsTrigger
+              value="discipline"
+              className="data-[state=active]:text-blue-600"
+            >
+              Discipline
             </TabsTrigger>
             <TabsTrigger
               value="payroll"
@@ -1218,6 +1404,12 @@ export default function EmployeeDetailPage() {
                       {employmentInfo?.region_name || 'N/A'}
                     </p>
                   </div>
+                                    <div>
+                    <p className="text-sm text-muted-foreground">Work Email</p>
+                    <p className="font-medium">
+                      {basicInfo?.email || 'N/A'}
+                    </p>
+                  </div>
                   <div>
                     <p className="text-sm text-muted-foreground">EPF Number</p>
                     <p className="font-medium">
@@ -1685,6 +1877,10 @@ export default function EmployeeDetailPage() {
 
           <TabsContent value="attendance" className="space-y-6 mt-6">
             <AttendanceTab employeeNo={basicInfo.employee_no} />
+          </TabsContent>
+
+          <TabsContent value="discipline" className="space-y-6 mt-6">
+            <DisciplineTab employeeNo={basicInfo.employee_no} />
           </TabsContent>
 
           <TabsContent value="payroll" className="space-y-6 mt-6">
@@ -2238,13 +2434,249 @@ export default function EmployeeDetailPage() {
 
           <TabsContent value="medical" className="space-y-6 mt-6">
             <Card>
-              <CardHeader>
-                <CardTitle>Medical History</CardTitle>
+              <CardHeader className="flex flex-col gap-4 space-y-0 pb-4">
+                <div className="flex flex-row items-center justify-between">
+                  <CardTitle>Medical History</CardTitle>
+                </div>
+
+                {/* Search Row */}
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="relative flex-1 sm:max-w-xs">
+                    <Input
+                      placeholder="Search by document no or file name..."
+                      value={medicalHistorySearchQuery}
+                      onChange={(e) => setMedicalHistorySearchQuery(e.target.value)}
+                      className="w-full"
+                    />
+                  </div>
+                </div>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground">
-                  Medical information will be displayed here.
-                </p>
+                {documentsLoading ? (
+                  <div className="flex items-center justify-center py-12">
+                    <div className="text-center">
+                      <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2" />
+                      <p className="text-sm text-muted-foreground">
+                        Loading medical certificates...
+                      </p>
+                    </div>
+                  </div>
+                ) : paginatedMedicalDocuments.length > 0 ? (
+                  <div className="space-y-4">
+                    <TooltipProvider>
+                      <div className="rounded-lg border overflow-hidden">
+                        <Table>
+                          <TableHeader>
+                            <TableRow className="bg-muted/50">
+                              <TableHead className="font-semibold">
+                                Type
+                              </TableHead>
+                              <TableHead className="font-semibold">
+                                Document No
+                              </TableHead>
+                              <TableHead className="font-semibold">
+                                File Name
+                              </TableHead>
+                              <TableHead className="font-semibold">
+                                Issue Date
+                              </TableHead>
+                              <TableHead className="font-semibold">
+                                Expiry Date
+                              </TableHead>
+                              <TableHead className="font-semibold">
+                                Uploaded
+                              </TableHead>
+                              <TableHead className="text-right font-semibold">
+                                Actions
+                              </TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {paginatedMedicalDocuments.map((doc) => (
+                              <TableRow
+                                key={doc.id}
+                                className="hover:bg-muted/30 transition-colors"
+                              >
+                                <TableCell>
+                                  <Badge
+                                    variant="secondary"
+                                    className="font-medium"
+                                  >
+                                    {doc.document_type}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="font-mono text-sm">
+                                  {doc.document_no || (
+                                    <span className="text-muted-foreground">
+                                      N/A
+                                    </span>
+                                  )}
+                                </TableCell>
+                                <TableCell className="max-w-[250px]">
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <div className="truncate cursor-help text-sm">
+                                        {doc.file_name}
+                                      </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent
+                                      side="top"
+                                      className="max-w-md"
+                                    >
+                                      <p className="break-all">
+                                        {doc.file_name}
+                                      </p>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </TableCell>
+                                <TableCell className="text-sm text-muted-foreground">
+                                  {doc.issue_date ? formatDate(doc.issue_date) : 'N/A'}
+                                </TableCell>
+                                <TableCell className="text-sm">
+                                  {doc.expiry_date ? (
+                                    <Badge
+                                      variant={
+                                        new Date(doc.expiry_date) < new Date()
+                                          ? 'destructive'
+                                          : new Date(doc.expiry_date).getTime() - new Date().getTime() < 30 * 24 * 60 * 60 * 1000
+                                            ? 'secondary'
+                                            : 'outline'
+                                      }
+                                    >
+                                      {formatDate(doc.expiry_date)}
+                                    </Badge>
+                                  ) : (
+                                    <span className="text-muted-foreground">N/A</span>
+                                  )}
+                                </TableCell>
+                                <TableCell className="text-sm text-muted-foreground">
+                                  {formatDate(doc.uploaded_at)}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="hover:bg-primary/10 hover:text-primary"
+                                      onClick={() =>
+                                        handleDownloadMedicalDocument(doc.id)
+                                      }
+                                      disabled={downloadingDocId === doc.id}
+                                    >
+                                      {downloadingDocId === doc.id ? (
+                                        <>
+                                          <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                                          <span className="text-xs">
+                                            Downloading...
+                                          </span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Download className="h-4 w-4 mr-1" />
+                                          <span className="text-xs">
+                                            Download
+                                          </span>
+                                        </>
+                                      )}
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="hover:bg-destructive/10 hover:text-destructive"
+                                      onClick={() => {
+                                        setSelectedMedicalDocumentId(doc.id);
+                                        setDeleteMedicalDocumentDialogOpen(true);
+                                      }}
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </TooltipProvider>
+
+                    {/* Pagination Controls */}
+                    {totalMedicalPages > 1 && (
+                      <div className="flex items-center justify-between border-t pt-4">
+                        <p className="text-sm text-muted-foreground">
+                          Showing{' '}
+                          {(medicalHistoryCurrentPage - 1) * DOCUMENTS_PER_PAGE + 1} to{' '}
+                          {Math.min(
+                            medicalHistoryCurrentPage * DOCUMENTS_PER_PAGE,
+                            filteredMedicalDocuments.length
+                          )}{' '}
+                          of {filteredMedicalDocuments.length} certificates
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              handleMedicalPageChange(medicalHistoryCurrentPage - 1)
+                            }
+                            disabled={medicalHistoryCurrentPage === 1}
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                            Previous
+                          </Button>
+                          <div className="flex items-center gap-1">
+                            {Array.from(
+                              { length: totalMedicalPages },
+                              (_, i) => i + 1
+                            ).map((page) => (
+                              <Button
+                                key={page}
+                                variant={
+                                  medicalHistoryCurrentPage === page
+                                    ? 'default'
+                                    : 'outline'
+                                }
+                                size="sm"
+                                className="w-8 h-8 p-0"
+                                onClick={() => handleMedicalPageChange(page)}
+                              >
+                                {page}
+                              </Button>
+                            ))}
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              handleMedicalPageChange(medicalHistoryCurrentPage + 1)
+                            }
+                            disabled={
+                              medicalHistoryCurrentPage === totalMedicalPages
+                            }
+                          >
+                            Next
+                            <ChevronRight className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : medicalHistorySearchQuery ? (
+                  <div className="text-center py-12">
+                    <Filter className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
+                    <p className="text-muted-foreground">No Medical Certificates Found</p>
+                    <p className="text-sm text-muted-foreground">
+                      Try adjusting your search query
+                    </p>
+                  </div>
+                ) : (
+                  <div className="text-center py-12">
+                    <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
+                    <p className="text-muted-foreground">No Medical Certificates</p>
+                    <p className="text-sm text-muted-foreground">
+                      Medical certificates will appear here once uploaded.
+                    </p>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -2671,6 +3103,41 @@ export default function EmployeeDetailPage() {
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* Delete Medical Document Dialog */}
+      <AlertDialog
+        open={deleteMedicalDocumentDialogOpen}
+        onOpenChange={setDeleteMedicalDocumentDialogOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Medical Certificate</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this medical certificate? This action cannot
+              be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeletingMedicalDocument}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteMedicalDocument}
+              disabled={isDeletingMedicalDocument}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              {isDeletingMedicalDocument ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                'Delete'
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <Dialog
         open={leaveDetailsDialogOpen}
         onOpenChange={setLeaveDetailsDialogOpen}
@@ -2948,6 +3415,8 @@ export default function EmployeeDetailPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+
     </div>
   );
 }

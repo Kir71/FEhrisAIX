@@ -85,6 +85,7 @@ export default function EditEmploymentInformationPage() {
     asnb_no: string;
     leave_calculation_earned: boolean | null;
     leave_calculation_entitlement: boolean | null;
+    work_email: string;
   }>({
     employment_type_id: 0,
     job_title_id: 0,
@@ -106,6 +107,7 @@ export default function EditEmploymentInformationPage() {
     asnb_no: '',
     leave_calculation_earned: null,
     leave_calculation_entitlement: null,
+    work_email: ''
   });
 
   const togglePopover = (key: string) => {
@@ -259,6 +261,7 @@ export default function EditEmploymentInformationPage() {
         asnb_no: empInfo.asnb_no || '',
         leave_calculation_earned: empInfo.leave_calculation_earned ?? null,
         leave_calculation_entitlement: empInfo.leave_calculation_entitlement ?? null,
+        work_email: empInfo.email || ''
       });
       setTimeout(() => {
         isInitialLoad.current = false;
@@ -297,6 +300,13 @@ export default function EditEmploymentInformationPage() {
     e.preventDefault();
     setSubmitting(true);
 
+        if (formData.work_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.work_email)) {
+      toast.error('Invalid Email', {
+        description: 'Please enter a valid email address.',
+      });
+      setSubmitting(false);
+      return;
+    }
     try {
       const payload = {
         employment_type_id: formData.employment_type_id || null,
@@ -329,6 +339,7 @@ export default function EditEmploymentInformationPage() {
         asnb_no: formData.asnb_no?.trim() ? formData.asnb_no : null,
         leave_calculation_earned: formData.leave_calculation_earned ?? null,
         leave_calculation_entitlement: formData.leave_calculation_entitlement ?? null,
+        email:formData.work_email || null
       };
 
       const response = await updateEmploymentEmployementInfo(
@@ -624,6 +635,19 @@ export default function EditEmploymentInformationPage() {
                     valueKey="id"
                     popoverKey="division"
                     disabled={!formData.branch_id}
+                  />
+                </div>
+
+                <div className="col-start-2 col-span-2 space-y-3">
+                  <Label htmlFor="work_email">Work Email</Label>
+
+                  <Input
+                    id="work_email"
+                    value={formData.work_email}
+                    onChange={(e) =>
+                      setFormData({ ...formData, work_email: e.target.value })
+                    }
+                    placeholder="Enter work email"
                   />
                 </div>
               </div>

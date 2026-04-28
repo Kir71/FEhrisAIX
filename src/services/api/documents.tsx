@@ -20,10 +20,15 @@ api.addResponseTransform((response) => {
   }
 });
 
-export const getDocumentTypes = async () => {
+interface GetDocumentTypesParams {
+  category?: string;
+  is_active?: 'true' | 'false' | 'all';
+}
+
+export const getDocumentTypes = async (params?: GetDocumentTypesParams) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
-  const response = await api.get(`/hr/document-types`);
+  const response = await api.get(`/hr/document-types`, params);
   return response;
 };
 

@@ -391,7 +391,7 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
         employee_no: employeeData.employeeId,
         first_name: employeeData.first_name,
         last_name: employeeData.last_name,
-        email: employeeData.email,
+        email: "",
         joined_date: employeeData.joined_date,
         employee_status: true,
         current_reporting_to: employeeData.current_reporting_to

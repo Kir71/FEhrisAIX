@@ -21,6 +21,7 @@ export interface AttendanceManagementReportBody {
   month?: number;
   start_date?: string;
   end_date?: string;
+  page?: number;
   employee_id?: number;
   department_id?: number;
   branch_id?: number;
@@ -34,25 +35,51 @@ export interface AttendanceManagementSummaryCards {
   punctuality_rate: number;
   late_arrivals: number;
   average_first_punch: string;
+  total_working_hours?: string;
+  average_working_hours_per_day?: number | string;
+}
+
+export interface AttendanceManagementPolicy {
+  id: string;
+  name: string;
+  timezone?: string;
+  work_week_start?: string;
+  work_start?: string;
+  work_end?: string;
+  lunch_start?: string;
+  lunch_end?: string;
+  friday_prayer_start?: string;
+  friday_prayer_end?: string;
+  late_threshold?: string;
+  grace_period_minutes?: number;
+  work_days: string[];
+  weekend_days?: string[];
+}
+
+export interface AttendanceManagementPunchItem {
+  work_date: string;
+  first_punch: string | null;
+  last_punch: string | null;
+  working_minutes: number | null;
+  late_minutes: number | null;
+  status?: string | null;
+  time_band?: string | null;
 }
 
 export interface AttendanceManagementDetailItem {
   employee_id: number;
   employee_no: string;
   employee_name: string;
+  branch_code?: string | null;
   branch_id: number | null;
   branch_name: string | null;
+  division_code?: string | null;
   division_id: number | null;
   division_name: string | null;
   department_id: number | null;
   department_name: string | null;
-  work_date: string;
-  first_punch: string | null;
-  last_punch: string | null;
-  working_minutes: number | null;
-  late_minutes: number | null;
-  status: string;
-  time_band?: string | null;
+  applied_policy_id?: string | null;
+  punch_items: AttendanceManagementPunchItem[];
 }
 
 export interface AttendanceManagementReportData {
@@ -63,6 +90,8 @@ export interface AttendanceManagementReportData {
     end_date?: string;
     timezone?: string;
   };
+  policies?: Record<string, AttendanceManagementPolicy>;
+  policy_mapping?: Record<string, string>;
   summary_cards?: AttendanceManagementSummaryCards;
   attendance_details_table?: {
     items: AttendanceManagementDetailItem[];
