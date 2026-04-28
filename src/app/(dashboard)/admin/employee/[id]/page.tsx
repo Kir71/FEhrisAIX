@@ -976,7 +976,8 @@ export default function EmployeeDetailPage() {
                               {member.full_name || 'N/A'}
                             </h3>
                             <p className="text-sm text-muted-foreground">
-                              {member.relationship_name || 'N/A'}
+                              {member.relationship_name || 'N/A'}{' '}/{' '}<strong>{member.nric || 'N/A'}</strong>
+
                             </p>
                           </div>
                           <div className="flex gap-2">

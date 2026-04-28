@@ -346,52 +346,28 @@ export default function NewCareerHistoryPage() {
 
                     {/* Start Salary */}
                     <div className="space-y-2">
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-1">
-                          <Label htmlFor="start_salary" className="text-xs ">
-                            Start Salary (When Joined)
-                          </Label>
-                          <Input
-                            id="start_salary"
-                            value={formData.start_salary}
-                            onChange={(e) => {
-                              const raw = e.target.value.replace(/[^0-9.]/g, '');
-                              setFormData({ ...formData, start_salary: raw });
-                            }}
-                            onBlur={(e) => {
-                              const raw = e.target.value.replace(/[^0-9.]/g, '');
-                              const formatted = raw ? Number(raw).toLocaleString('en-MY', {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 2,
-                              }) : '';
-                              setFormData({ ...formData, start_salary: formatted });
-                            }}
-                            placeholder="0.00"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <Label htmlFor="end_salary" className="text-xs ">
-                            End Salary (When Resigned)
-                          </Label>
-                          <Input
-                            id="end_salary"
-                            value={formData.end_salary}
-                            onChange={(e) => {
-                              const raw = e.target.value.replace(/[^0-9.]/g, '');
-                              setFormData({ ...formData, end_salary: raw });
-                            }}
-                            onBlur={(e) => {
-                              const raw = e.target.value.replace(/[^0-9.]/g, '');
-                              const formatted = raw ? Number(raw).toLocaleString('en-MY', {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 2,
-                              }) : '';
-                              setFormData({ ...formData, end_salary: formatted });
-                            }}
-                            placeholder="0.00"
-                          />
-                        </div>
-                      </div>
+                      <Label htmlFor="start_salary">Start Salary</Label>
+                      <Input
+                        id="start_salary"
+                        value={formData.start_salary}
+                        onChange={(e) =>
+                          setFormData({ ...formData, start_salary: e.target.value })
+                        }
+                        placeholder="Enter your start salary"
+                      />
+                    </div>
+
+                    {/* End Salary */}
+                    <div className="space-y-2">
+                      <Label htmlFor="end_salary">End Salary</Label>
+                      <Input
+                        id="end_salary"
+                        value={formData.end_salary}
+                        onChange={(e) =>
+                          setFormData({ ...formData, end_salary: e.target.value })
+                        }
+                        placeholder="Enter your end salary"
+                      />
                     </div>
                   </div>
                 </>

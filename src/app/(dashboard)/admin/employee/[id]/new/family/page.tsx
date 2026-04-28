@@ -152,6 +152,7 @@ export default function NewFamilyMemberPage() {
                       setFormData({ ...formData, nric: e.target.value })
                     }
                     placeholder="Enter nric"
+                    maxLength={12}
                   />
                 </div>
 
@@ -165,6 +166,7 @@ export default function NewFamilyMemberPage() {
                       setFormData({ ...formData, tin_no: e.target.value })
                     }
                     placeholder="Enter tin no"
+                    maxLength={13}
                   />
                 </div>
 
@@ -312,7 +314,7 @@ export default function NewFamilyMemberPage() {
                     <SelectContent>
                       {educations.map((edu) => (
                         <SelectItem key={edu.id} value={edu.id.toString()}>
-                          {edu.description} ({edu.level})
+                          {edu.description} 
                         </SelectItem>
                       ))}
                     </SelectContent>

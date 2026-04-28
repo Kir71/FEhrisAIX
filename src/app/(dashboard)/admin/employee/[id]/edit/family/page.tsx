@@ -124,10 +124,14 @@ export default function EditFamilyMemberPage() {
       }
 
       const payload = {
+        nric: formData.nric || undefined,
+        tin_no: formData.tin_no || undefined,
         relationship_id: Number(formData.relationship_id),
         full_name: formData.full_name,
         phone_number: formData.phone_number || undefined,
         occupation: formData.occupation || undefined,
+        employer: formData.employer || undefined,
+        educationlevel_id: Number(formData.educationlevel_id),
         address: formData.address || undefined,
         date_of_birth: formData.date_of_birth || undefined,
         is_dependent: formData.is_dependent,
@@ -208,6 +212,7 @@ export default function EditFamilyMemberPage() {
                       setFormData({ ...formData, nric: e.target.value })
                     }
                     placeholder="Enter NRIC / Passport"
+                    maxLength={12}
                   />
                 </div>
 
@@ -221,6 +226,7 @@ export default function EditFamilyMemberPage() {
                       setFormData({ ...formData, tin_no: e.target.value })
                     }
                     placeholder="Enter TIN No"
+                    maxLength={13}
                   />
                 </div>
                 {/* Relationship */}
@@ -362,12 +368,12 @@ export default function EditFamilyMemberPage() {
                     }
                   >
                     <SelectTrigger id="educationlevel_id">
-                      <SelectValue placeholder="Select education level" />
+                      <SelectValue/>
                     </SelectTrigger>
                     <SelectContent>
                       {educations.map((edu) => (
                         <SelectItem key={edu.id} value={edu.id.toString()}>
-                          {edu.description} ({edu.level})
+                          {edu.description}
                         </SelectItem>
                       ))}
                     </SelectContent>
