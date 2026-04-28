@@ -13,25 +13,28 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { getEmployeeDisciplineWarningLetters } from '@/services/api/employee';
 
 interface DisciplineTabProps {
-  employeeNo: string;
+  employeeId: number;
 }
 
 interface DisciplineData {
   year: number;
   previousYear: number;
+  yearTotal: number;
+  previousYearTotal: number;
   monthlyData: Record<string, number[]>; // Month -> array of weekly counts
 }
 
-export function DisciplineTab({ employeeNo }: DisciplineTabProps) {
-  const [selectedYear, setSelectedYear] = useState<string>('');
+export function DisciplineTab({ employeeId }: DisciplineTabProps) {
+  const currentYear = new Date().getFullYear();
+  const [selectedYear, setSelectedYear] = useState<string>(String(currentYear));
   const [disciplineData, setDisciplineData] = useState<DisciplineData | null>(
     null
   );
   const [loading, setLoading] = useState(false);
 
-  const currentYear = new Date().getFullYear();
   const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
 
   const months = [
@@ -49,50 +52,43 @@ export function DisciplineTab({ employeeNo }: DisciplineTabProps) {
     { name: 'DEC', key: 'december', days: 31 },
   ];
 
-  // Initialize with current year
+  // Fetch discipline data when employeeId or selectedYear changes
   useEffect(() => {
-    if (!selectedYear) {
-      setSelectedYear(String(currentYear));
-    }
-  }, []);
+    const fetchDisciplineData = async () => {
+      if (employeeId && selectedYear) {
+        setLoading(true);
+        try {
+          const response = await getEmployeeDisciplineWarningLetters(
+            String(employeeId),
+            selectedYear
+          );
 
-  // Fetch discipline data (placeholder - integrate with actual API)
-  useEffect(() => {
-    if (employeeNo && selectedYear) {
-      setLoading(true);
-      // TODO: Replace with actual API call to fetch discipline records
-      // For now, return mock data
-      setTimeout(() => {
-        setDisciplineData({
-          year: 0,
-          previousYear: 0,
-          monthlyData: {
-            january: [0, 0, 0, 0, 0],
-            february: [0, 0, 0, 0, 0],
-            march: [0, 0, 0, 0, 0],
-            april: [0, 0, 0, 0, 0],
-            may: [0, 0, 0, 0, 0],
-            june: [0, 0, 0, 0, 0],
-            july: [0, 0, 0, 0, 0],
-            august: [0, 0, 0, 0, 0],
-            september: [0, 0, 0, 0, 0],
-            october: [0, 0, 0, 0, 0],
-            november: [0, 0, 0, 0, 0],
-            december: [0, 0, 0, 0, 0],
-          },
-        });
-        setLoading(false);
-      }, 500);
-    }
-  }, [employeeNo, selectedYear]);
+          if (response.ok && response.data) {
+            const fullResponse = response.data as any;
+            const data = fullResponse.data || {};
+            setDisciplineData({
+              year: data.year || new Date().getFullYear(),
+              previousYear: data.previousYear || new Date().getFullYear() - 1,
+              yearTotal: data.yearTotal || 0,
+              previousYearTotal: data.previousYearTotal || 0,
+              monthlyData: data.monthlyData || {},
+            });
+          }
+        } catch (err) {
+          console.error('Failed to fetch warning letters', err);
+        } finally {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchDisciplineData();
+  }, [employeeId, selectedYear]);
 
   // Calculate total for selected year
   const yearTotal = useMemo(() => {
     if (!disciplineData) return 0;
-    return Object.values(disciplineData.monthlyData).reduce(
-      (sum, weeks) => sum + weeks.reduce((weekSum, count) => weekSum + count, 0),
-      0
-    );
+    return disciplineData.yearTotal;
   }, [disciplineData]);
 
   // Calculate weeks for each month
@@ -122,18 +118,6 @@ export function DisciplineTab({ employeeNo }: DisciplineTabProps) {
               <AlertTriangle className="h-5 w-5" />
               Warning Letters Count
             </CardTitle>
-            <Select value={selectedYear} onValueChange={setSelectedYear}>
-              <SelectTrigger className="w-[120px]">
-                <SelectValue placeholder="Select year" />
-              </SelectTrigger>
-              <SelectContent>
-                {years.map((year) => (
-                  <SelectItem key={year} value={String(year)}>
-                    {year}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
           </div>
 
           {/* Summary Stats */}
@@ -144,7 +128,7 @@ export function DisciplineTab({ employeeNo }: DisciplineTabProps) {
             </div>
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Total Previous Year</p>
-              <p className="text-2xl font-bold">{disciplineData?.previousYear || 0}</p>
+              <p className="text-2xl font-bold">{disciplineData?.previousYearTotal || 0}</p>
             </div>
           </div>
         </CardHeader>
@@ -159,6 +143,18 @@ export function DisciplineTab({ employeeNo }: DisciplineTabProps) {
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
+            <Select value={selectedYear} onValueChange={setSelectedYear}>
+              <SelectTrigger className="w-[120px]">
+                <SelectValue placeholder="Select year" />
+              </SelectTrigger>
+              <SelectContent>
+                {years.map((year) => (
+                  <SelectItem key={year} value={String(year)}>
+                    {year}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <table className="w-full border-collapse">
               <thead>
                 <tr>
@@ -208,7 +204,7 @@ export function DisciplineTab({ employeeNo }: DisciplineTabProps) {
                           className="border px-2 py-4 text-center"
                         >
                           <div className="flex items-center justify-center">
-                            {weekData[i] ? (
+                            {weekData[i] !== undefined ? (
                               <Badge
                                 variant={weekData[i] > 0 ? 'destructive' : 'outline'}
                                 className="text-xs font-semibold"

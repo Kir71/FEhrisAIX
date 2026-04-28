@@ -135,3 +135,15 @@ export const getEmployeeAttendance = async (employee_no: string) => {
   const response = await api.get(`/hr/attendance/${employee_no}`);
   return response;
 };
+
+export const getEmployeeDisciplineWarningLetters = async (
+  employeeId: string,
+  year: string
+) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.get(
+    `/hr/employees/${employeeId}/discipline/warning-letters?year=${year}`
+  );
+  return response;
+};
