@@ -17,6 +17,13 @@ import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useRefStore } from '@/lib/stores/ref';
 import { toast } from 'sonner';
 import { useEducationStore } from '@/lib/stores/hr/education';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 export default function EditEducationPage() {
   const [urlPrefix, setUrlPrefix] = useState('');
@@ -305,7 +312,6 @@ export default function EditEducationPage() {
                       setFormData({ ...formData, grade_value: e.target.value })
                     }
                     placeholder="Enter grade value"
-                    required
                   />
                 </div>
               </div>

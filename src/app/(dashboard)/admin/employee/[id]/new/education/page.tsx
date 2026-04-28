@@ -265,7 +265,6 @@ export default function NewEducationPage() {
                       setFormData({ ...formData, grade_value: e.target.value })
                     }
                     placeholder="Enter grade value"
-                    required
                   />
                 </div>
               </div>
