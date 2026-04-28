@@ -230,3 +230,10 @@ export const createEmployeeCompleteProfile = async (
   const response = await api.post('/hr/employee/complete-profile', data);
   return response;
 };
+
+export const getInterviewForm = async () => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  const response = await api.get(`/hr/interview-form/download`);
+  return response;
+};
