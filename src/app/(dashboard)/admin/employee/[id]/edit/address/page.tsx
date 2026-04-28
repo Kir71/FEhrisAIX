@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useCityModal } from "@/hooks/useCityModal";
+import { CityModal } from "@/components/ui/citymodal";
 import {
   Popover,
   PopoverContent,
@@ -21,7 +23,7 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command';
-import { ArrowLeft, Loader2, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, Loader2, Check, ChevronsUpDown,Plus } from 'lucide-react';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import { useRefStore } from '@/lib/stores/ref';
 import { toast } from 'sonner';
@@ -38,6 +40,8 @@ export default function EditAddressPage() {
     completeProfile,
     loading,
   } = useEmployeeStore();
+
+  const cityModal = useCityModal();
 
   const {
     countries,
@@ -322,7 +326,19 @@ export default function EditAddressPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label>City</Label>
+                  <div className="flex items-center justify-between">
+                    <Label>City</Label>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={cityModal.open}
+                      className="h-6 px-2 text-xs gap-1"
+                    >
+                      <Plus className="h-3 w-3" />
+                      Add
+                    </Button>
+                  </div>
                   <ComboBox
                     items={getFilteredCities()}
                     value={formData.city}
@@ -339,6 +355,18 @@ export default function EditAddressPage() {
                   />
                 </div>
               </div>
+              <CityModal
+                isOpen={cityModal.isOpen}
+                onClose={cityModal.close}
+                form={cityModal.form}
+                setForm={cityModal.setForm}
+                cityList={cityModal.cityList}
+                editIndex={cityModal.editIndex}
+                onSave={cityModal.handleSave}
+                onEdit={cityModal.handleEdit}
+                onDelete={cityModal.handleDelete}
+                stateList={states}
+              />
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">

@@ -68,6 +68,7 @@ import type { LeaveApplication } from '@/lib/stores/hr/leave-applications';
 import { useSubordinateLeaveApplicationsStore } from '@/lib/stores/leave-approval/subordinate-leave-applications-store';
 import type { LeaveApplicationDay } from '@/services/api/leave-applications';
 import { formatDateTime } from '@/components/utils/formatDateTime';
+import { formatDayType } from '@/components/utils/dayTypeFormat';
 
 const formatDate = (dateString: string) => {
   return new Date(dateString).toLocaleDateString('en-US', {
@@ -486,6 +487,7 @@ export default function LeaveStatusPage() {
                     <TableRow>
                       <TableHead>Status</TableHead>
                       <TableHead>Leave Type</TableHead>
+                      <TableHead>Leave Durations</TableHead>
                       <TableHead>Start Date</TableHead>
                       <TableHead>End Date</TableHead>
                       <TableHead>
@@ -527,6 +529,9 @@ export default function LeaveStatusPage() {
                           </TableCell>
                           <TableCell className="font-medium">
                             {request.leave_type_name}
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            {request.total_days} Days ({formatDayType(request.days[0]?.day_type)})
                           </TableCell>
                           <TableCell>
                             {formatDate(request.start_date)}

@@ -64,7 +64,28 @@ export default function EditEmploymentInformationPage() {
 
   const isInitialLoad = useRef(true);
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    employment_type_id: number;
+    job_title_id: number;
+    qualification_id: number;
+    division_id: number;
+    department_id: number;
+    branch_id: number;
+    region_id: number;
+    current_reporting_to: number;
+    joined_date: string;
+    probation_end_date: string;
+    confirmed_date: string;
+    resigned_date: string;
+    retired_date: string;
+    epf_no: string;
+    socso_no: string;
+    tax_no: string;
+    tabung_haji_no: string;
+    asnb_no: string;
+    leave_calculation_earned: boolean | null;
+    leave_calculation_entitlement: boolean | null;
+  }>({
     employment_type_id: 0,
     job_title_id: 0,
     qualification_id: 0,
@@ -83,6 +104,8 @@ export default function EditEmploymentInformationPage() {
     tax_no: '',
     tabung_haji_no: '',
     asnb_no: '',
+    leave_calculation_earned: null,
+    leave_calculation_entitlement: null,
   });
 
   const togglePopover = (key: string) => {
@@ -234,6 +257,8 @@ export default function EditEmploymentInformationPage() {
         tax_no: empInfo.tax_no || '',
         tabung_haji_no: empInfo.tabung_haji_no || '',
         asnb_no: empInfo.asnb_no || '',
+        leave_calculation_earned: empInfo.leave_calculation_earned ?? null,
+        leave_calculation_entitlement: empInfo.leave_calculation_entitlement ?? null,
       });
       setTimeout(() => {
         isInitialLoad.current = false;
@@ -302,6 +327,8 @@ export default function EditEmploymentInformationPage() {
           ? formData.tabung_haji_no
           : null,
         asnb_no: formData.asnb_no?.trim() ? formData.asnb_no : null,
+        leave_calculation_earned: formData.leave_calculation_earned ?? null,
+        leave_calculation_entitlement: formData.leave_calculation_entitlement ?? null,
       };
 
       const response = await updateEmploymentEmployementInfo(
@@ -677,7 +704,87 @@ export default function EditEmploymentInformationPage() {
                     placeholder="Enter ASNB number"
                   />
                 </div>
-              </div>
+
+                {/* Leave Calculation Option */}
+                <div className="space-y-2">
+                  <Label>Leave Calculation</Label>
+                  <div className="flex flex-col gap-1">
+                    <label className="flex items-center gap-2 cursor-pointer h-10">
+                      <input
+                        type="radio"
+                        name="leave_calculation"
+                        checked={formData.leave_calculation_earned === true}
+                        onChange={() =>
+                          setFormData({
+                            ...formData,
+                            leave_calculation_earned: true,
+                            leave_calculation_entitlement: false,
+                          })
+                        }
+                        className="h-4 w-4 accent-primary"
+                      />
+                      <span className="text-sm">Calculate/Re-calculate Earned Leave (Resignation)</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="leave_calculation"
+                        checked={formData.leave_calculation_entitlement === true}
+                        onChange={() =>
+                          setFormData({
+                            ...formData,
+                            leave_calculation_earned: false,
+                            leave_calculation_entitlement: true,
+                          })
+                        }
+                        className="h-4 w-4 accent-primary"
+                      />
+                      <span className="text-sm">Calculate/Re-calculate Leave Entitlement</span>
+                    </label>
+                  </div>
+                </div>
+                </div>
+
+              
+              
+              {/* Leave Calculation Option */}
+                {/* <div className="space-y-2 flex justify-center">
+                  <div className="flex flex-col gap-2">
+                    <Label>Leave Calculation</Label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="leave_calculation"
+                        checked={formData.leave_calculation_earned === true}
+                        onChange={() =>
+                          setFormData({
+                            ...formData,
+                            leave_calculation_earned: true,
+                            leave_calculation_entitlement: false,
+                          })
+                        }
+                        className="h-4 w-4 accent-primary"
+                      />
+                      <span className="text-sm">Calculate/Re-calculate Earned Leave (Resignation)</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="leave_calculation"
+                        checked={formData.leave_calculation_entitlement === true}
+                        onChange={() =>
+                          setFormData({
+                            ...formData,
+                            leave_calculation_earned: false,
+                            leave_calculation_entitlement: true,
+                          })
+                        }
+                        className="h-4 w-4 accent-primary"
+                      />
+                      <span className="text-sm">Calculate/Re-calculate Leave Entitlement</span>
+                    </label>
+                  </div>
+                </div> */}
 
               <div className="flex justify-end space-x-4">
                 <Button

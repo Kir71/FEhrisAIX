@@ -99,6 +99,7 @@ interface LeaveDetail {
   approved_by: number | null;
   approved_by_name: string | null;
   leave_reason: string | null;
+  day_type: string;
 }
 
 interface Summary {

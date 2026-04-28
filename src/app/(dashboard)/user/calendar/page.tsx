@@ -34,6 +34,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useRoleStore } from '@/lib/stores/hr/roles';
+import { formatDayType } from '@/components/utils/dayTypeFormat';
 
 type EventType = 'leave' | 'holiday' | 'birthday' | 'anniversary';
 
@@ -59,6 +60,7 @@ interface CalendarEvent {
     leave_status_type: string;
     backup_person_name: string | null;
     backup_person_no: string | null;
+    day_type: string;
   };
   celebrationData?: {
     employee_no: string;
@@ -172,6 +174,7 @@ export default function CalendarPage() {
             leave_status_type: leave.leave_status_type,
             backup_person_name: leave.backup_person_name,
             backup_person_no: leave.backup_person_no,
+            day_type:leave.day_type,
           },
         });
       }
@@ -544,6 +547,7 @@ export default function CalendarPage() {
                     day: 'numeric',
                     year: 'numeric',
                   })}
+                  {''} ({formatDayType(selectedEvent.leaveData.day_type)})
                 </span>
               ) : (
                 selectedEvent?.date &&
