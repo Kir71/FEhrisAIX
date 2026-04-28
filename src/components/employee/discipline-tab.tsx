@@ -1,10 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import {
   AlertTriangle,
   ChevronDown,
   Loader2,
+  Download,
+  FileText,
 } from 'lucide-react';
 import {
   Select,
@@ -13,7 +24,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { getEmployeeDisciplineWarningLetters } from '@/services/api/employee';
+import { useDocumentStore } from '@/lib/stores/hr/document';
+import type { EmployeeDocument } from '@/lib/stores/hr/document';
 
 interface DisciplineTabProps {
   employeeId: number;
@@ -34,6 +54,10 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
     null
   );
   const [loading, setLoading] = useState(false);
+  const [warningLetterSearchQuery, setWarningLetterSearchQuery] = useState('');
+
+  // Document store
+  const { employeeDocuments, getEmployeeDocuments } = useDocumentStore();
 
   const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
 
@@ -52,9 +76,9 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
     { name: 'DEC', key: 'december', days: 31 },
   ];
 
-  // Fetch discipline data when employeeId or selectedYear changes
+  // Fetch discipline data and documents when employeeId or selectedYear changes
   useEffect(() => {
-    const fetchDisciplineData = async () => {
+    const fetchData = async () => {
       if (employeeId && selectedYear) {
         setLoading(true);
         try {
@@ -82,8 +106,12 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
       }
     };
 
-    fetchDisciplineData();
-  }, [employeeId, selectedYear]);
+    fetchData();
+    // Also fetch documents for this employee
+    if (employeeId) {
+      getEmployeeDocuments(employeeId);
+    }
+  }, [employeeId, selectedYear, getEmployeeDocuments]);
 
   // Calculate total for selected year
   const yearTotal = useMemo(() => {
@@ -95,6 +123,52 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
   const getWeeksInMonth = (monthIndex: number, year: number) => {
     const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
     return Math.ceil(daysInMonth / 7);
+  };
+
+  // Filter warning letter documents
+  const warningLetterDocuments = useMemo(() => {
+    return employeeDocuments.filter(
+      (doc) => doc.document_type === 'WARNING_LETTER'
+    );
+  }, [employeeDocuments]);
+
+  // Filter and search warning letter documents
+  const filteredWarningLetters = useMemo(() => {
+    let filtered = warningLetterDocuments;
+
+    if (warningLetterSearchQuery) {
+      const searchLower = warningLetterSearchQuery.toLowerCase();
+      filtered = filtered.filter((doc) => {
+        const documentNoMatch = (doc.document_no || '').toLowerCase().includes(searchLower);
+        const fileNameMatch = doc.file_name.toLowerCase().includes(searchLower);
+        return documentNoMatch || fileNameMatch;
+      });
+    }
+
+    return filtered;
+  }, [warningLetterDocuments, warningLetterSearchQuery]);
+
+  // Handle document download
+  const handleDownloadDocument = async (doc: EmployeeDocument) => {
+    try {
+      const link = document.createElement('a');
+      link.href = doc.document_url;
+      link.download = doc.file_name;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err) {
+      console.error('Failed to download document', err);
+    }
+  };
+
+  // Format date
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
   };
 
   if (loading && !disciplineData) {
@@ -109,7 +183,7 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
   }
 
   return (
-    <div>
+    <div className="space-y-6">
       {/* Single Card with Summary on Left and Chart on Right */}
       <Card>
         <CardHeader>
@@ -305,6 +379,148 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
               </div>
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Warning Letter Documents Section */}
+      <Card>
+        <CardHeader className="flex flex-col gap-4 space-y-0 pb-4">
+          <div className="flex flex-row items-center justify-between">
+            <CardTitle>Warning Letters</CardTitle>
+          </div>
+
+          {/* Search Row */}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1 sm:max-w-xs">
+              <Input
+                placeholder="Search by document no or file name..."
+                value={warningLetterSearchQuery}
+                onChange={(e) => setWarningLetterSearchQuery(e.target.value)}
+                className="w-full"
+              />
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent>
+          {filteredWarningLetters.length > 0 ? (
+            <div className="space-y-4">
+              <TooltipProvider>
+                <div className="rounded-lg border overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/50">
+                        <TableHead className="font-semibold">
+                          Type
+                        </TableHead>
+                        <TableHead className="font-semibold">
+                          Document No
+                        </TableHead>
+                        <TableHead className="font-semibold">
+                          File Name
+                        </TableHead>
+                        <TableHead className="font-semibold">
+                          Issue Date
+                        </TableHead>
+                        <TableHead className="font-semibold">
+                          Expiry Date
+                        </TableHead>
+                        <TableHead className="font-semibold">
+                          Uploaded
+                        </TableHead>
+                        <TableHead className="text-right font-semibold">
+                          Actions
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredWarningLetters.map((doc) => (
+                        <TableRow
+                          key={doc.id}
+                          className="hover:bg-muted/30 transition-colors"
+                        >
+                          <TableCell>
+                            <Badge
+                              variant="secondary"
+                              className="font-medium"
+                            >
+                              {doc.document_type}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-mono text-sm">
+                            {doc.document_no || (
+                              <span className="text-muted-foreground">
+                                N/A
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="max-w-[250px]">
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <div className="truncate cursor-help text-sm">
+                                  {doc.file_name}
+                                </div>
+                              </TooltipTrigger>
+                              <TooltipContent
+                                side="top"
+                                className="max-w-md"
+                              >
+                                <p className="break-all">
+                                  {doc.file_name}
+                                </p>
+                              </TooltipContent>
+                            </Tooltip>
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {doc.issue_date ? formatDate(doc.issue_date) : 'N/A'}
+                          </TableCell>
+                          <TableCell className="text-sm">
+                            {doc.expiry_date ? (
+                              <Badge
+                                variant={
+                                  new Date(doc.expiry_date) < new Date()
+                                    ? 'destructive'
+                                    : new Date(doc.expiry_date).getTime() - new Date().getTime() < 30 * 24 * 60 * 60 * 1000
+                                      ? 'secondary'
+                                      : 'outline'
+                                }
+                              >
+                                {formatDate(doc.expiry_date)}
+                              </Badge>
+                            ) : (
+                              <span className="text-muted-foreground">N/A</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {formatDate(doc.uploaded_at)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="hover:bg-primary/10 hover:text-primary"
+                              onClick={() => handleDownloadDocument(doc)}
+                            >
+                              <Download className="h-4 w-4 mr-1" />
+                              <span className="text-xs">Download</span>
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </TooltipProvider>
+            </div>
+          ) : (
+            <div className="text-center py-12">
+              <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
+              <p className="text-muted-foreground">No Warning Letters</p>
+              <p className="text-sm text-muted-foreground">
+                Warning letter documents will appear here once uploaded.
+              </p>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
