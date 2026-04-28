@@ -54,6 +54,8 @@ export default function EditCareerHistoryPage() {
     department_id: '',
     division_id: '',
     branch_id: '',
+    start_salary: '',
+    end_salary: '',
     start_date: '',
     end_date: '',
     is_current: false,
@@ -98,6 +100,18 @@ export default function EditCareerHistoryPage() {
         department_id: selectedCareer.department_id?.toString() || '',
         division_id: selectedCareer.division_id?.toString() || '',
         branch_id: selectedCareer.branch_id?.toString() || '',
+        start_salary: selectedCareer.start_salary 
+          ? (Number (selectedCareer.start_salary) / 100).toLocaleString('en-MY', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            }) 
+          : '',
+        end_salary: selectedCareer.end_salary 
+          ? (Number (selectedCareer.end_salary) / 100).toLocaleString('en-MY', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            }) 
+          : '',
         start_date: selectedCareer.start_date
           ? selectedCareer.start_date.split('T')[0]
           : '',
@@ -124,6 +138,12 @@ export default function EditCareerHistoryPage() {
           : null,
         work_model_id: formData.work_model_id
           ? Number(formData.work_model_id)
+          : null,
+        start_salary: formData.start_salary 
+          ? Math.round(Number(formData.start_salary.replace(/[^0-9.]/g, '')) * 100)
+          : null,
+        end_salary: formData.end_salary 
+          ? Math.round(Number(formData.end_salary.replace(/[^0-9.]/g, '')) * 100)
           : null,
         start_date: formData.start_date,
         end_date: formData.end_date || null,
@@ -373,6 +393,55 @@ export default function EditCareerHistoryPage() {
                           ))}
                         </SelectContent>
                       </Select>
+                    </div>
+                    {/* Start Salary */}
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <Label htmlFor="start_salary" className="text-xs ">
+                            Start Salary (When Joined)
+                          </Label>
+                          <Input
+                            id="start_salary"
+                            value={formData.start_salary}
+                            onChange={(e) => {
+                              const raw = e.target.value.replace(/[^0-9.]/g, '');
+                              setFormData({ ...formData, start_salary: raw });
+                            }}
+                            onBlur={(e) => {
+                              const raw = e.target.value.replace(/[^0-9.]/g, '');
+                              const formatted = raw ? Number(raw).toLocaleString('en-MY', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              }) : '';
+                              setFormData({ ...formData, start_salary: formatted });
+                            }}
+                            placeholder="0.00"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="end_salary" className="text-xs ">
+                            End Salary (When Resigned)
+                          </Label>
+                          <Input
+                            id="end_salary"
+                            value={formData.end_salary}
+                            onChange={(e) => {
+                              const raw = e.target.value.replace(/[^0-9.]/g, '');
+                              setFormData({ ...formData, end_salary: raw });
+                            }}
+                            onBlur={(e) => {
+                              const raw = e.target.value.replace(/[^0-9.]/g, '');
+                              const formatted = raw ? Number(raw).toLocaleString('en-MY', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              }) : '';
+                              setFormData({ ...formData, end_salary: formatted });
+                            }}
+                            placeholder="0.00"
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </>

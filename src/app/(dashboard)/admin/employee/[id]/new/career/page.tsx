@@ -39,6 +39,15 @@ export default function NewCareerHistoryPage() {
   const { divisions, getAllDivisions } = useDivisionStore();
   const { branches, getAllBranches } = useBranchStore();
   const [submitting, setSubmitting] = useState(false);
+  const formatSalary = (value: string) => {
+    if (!value) return '';
+    const num = parseFloat(value);
+    if (isNaN(num)) return '';
+    return num.toLocaleString('en-MY', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  };
 
   const [formData, setFormData] = useState({
     is_internal: true,
@@ -51,7 +60,8 @@ export default function NewCareerHistoryPage() {
     department_id: '',
     division_id: '',
     branch_id: '',
-    startSalary: '',
+    start_salary: '',
+    end_salary: '',
     start_date: '',
     end_date: '',
     is_current: false,
@@ -92,6 +102,8 @@ export default function NewCareerHistoryPage() {
         work_model_id: formData.work_model_id
           ? Number(formData.work_model_id)
           : null,
+        start_salary: formData.start_salary ? Math.round(Number(formData.start_salary.replace(/[^0-9.]/g, '')) * 100) : null,
+        end_salary: formData.end_salary ? Math.round(Number(formData.end_salary.replace(/[^0-9.]/g, '')) * 100) : null,
         start_date: formData.start_date,
         end_date: formData.end_date || null,
         is_current: formData.is_current,
@@ -334,15 +346,52 @@ export default function NewCareerHistoryPage() {
 
                     {/* Start Salary */}
                     <div className="space-y-2">
-                      <Label htmlFor="startSalary">Start Salary</Label>
-                      <Input
-                        id="startSalary"
-                        value={formData.startSalary}
-                        onChange={(e) =>
-                          setFormData({ ...formData, startSalary: e.target.value })
-                        }
-                        placeholder="Enter your start salary"
-                      />
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <Label htmlFor="start_salary" className="text-xs ">
+                            Start Salary (When Joined)
+                          </Label>
+                          <Input
+                            id="start_salary"
+                            value={formData.start_salary}
+                            onChange={(e) => {
+                              const raw = e.target.value.replace(/[^0-9.]/g, '');
+                              setFormData({ ...formData, start_salary: raw });
+                            }}
+                            onBlur={(e) => {
+                              const raw = e.target.value.replace(/[^0-9.]/g, '');
+                              const formatted = raw ? Number(raw).toLocaleString('en-MY', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              }) : '';
+                              setFormData({ ...formData, start_salary: formatted });
+                            }}
+                            placeholder="0.00"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="end_salary" className="text-xs ">
+                            End Salary (When Resigned)
+                          </Label>
+                          <Input
+                            id="end_salary"
+                            value={formData.end_salary}
+                            onChange={(e) => {
+                              const raw = e.target.value.replace(/[^0-9.]/g, '');
+                              setFormData({ ...formData, end_salary: raw });
+                            }}
+                            onBlur={(e) => {
+                              const raw = e.target.value.replace(/[^0-9.]/g, '');
+                              const formatted = raw ? Number(raw).toLocaleString('en-MY', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              }) : '';
+                              setFormData({ ...formData, end_salary: formatted });
+                            }}
+                            placeholder="0.00"
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </>
