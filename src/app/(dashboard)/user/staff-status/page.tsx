@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import useAuthStore from '@/lib/stores/global/user';
+import { formatDayType } from '@/components/utils/dayTypeFormat';
 
 // Role IDs that can view all staff status
 const ADMIN_ROLE_IDS = [1, 4];
@@ -412,6 +413,7 @@ export default function StaffStatusPage() {
                       {isAdminRole && <TableHead>Branch</TableHead>}
                       <TableHead>Department</TableHead>
                       <TableHead>Leave Type</TableHead>
+                      <TableHead>Leave Durations</TableHead>
                       <TableHead>Start Date</TableHead>
                       <TableHead>End Date</TableHead>
                     </TableRow>
@@ -427,8 +429,8 @@ export default function StaffStatusPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      filteredStaff.map((staff) => (
-                        <TableRow key={staff.leave_application_id}>
+                      filteredStaff.map((staff, index) => (
+                        <TableRow key={`${staff.leave_application_id}-${index}`}>
                           <TableCell>
                             <div className="flex items-center gap-3">
                               <Avatar className="h-10 w-10">
@@ -464,6 +466,7 @@ export default function StaffStatusPage() {
                               {staff.leave_type}
                             </Badge>
                           </TableCell>
+                          <TableCell>{staff.total_leave_days} Days ({formatDayType(staff.day_type)})</TableCell>
                           <TableCell>{formatDate(staff.start_date)}</TableCell>
                           <TableCell>{formatDate(staff.end_date)}</TableCell>
                         </TableRow>

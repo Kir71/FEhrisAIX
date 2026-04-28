@@ -84,6 +84,7 @@ import type {
   LeaveApplication,
   LeaveApplicationDay,
 } from '@/services/api/leave-applications';
+import { formatDayType } from '@/components/utils/dayTypeFormat';
 
 const formatDate = (dateString: string) => {
   return new Date(dateString).toLocaleDateString('en-US', {
@@ -845,6 +846,7 @@ export default function LeaveApprovalPage() {
                   <TableHead>Employee</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Leave Type</TableHead>
+                  <TableHead>Leave Durations</TableHead>
                   <TableHead>
                     <Button
                       variant="ghost"
@@ -900,6 +902,7 @@ export default function LeaveApprovalPage() {
                         )}
                       </TableCell>
                       <TableCell>{request.leave_type_name}</TableCell>
+                      <TableCell>{formatDayType(request.days[0]?.day_type)}</TableCell>
                       <TableCell>{formatDate(request.start_date)}</TableCell>
                       <TableCell>{formatDate(request.end_date)}</TableCell>
                       <TableCell>{request.total_days} days</TableCell>

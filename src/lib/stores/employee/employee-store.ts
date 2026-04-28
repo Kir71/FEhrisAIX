@@ -153,6 +153,8 @@ export interface EmploymentInfo {
   company_code: string;
   manager_name: string | null;
   manager_employee_no: string | null;
+  leave_calculation_earned: boolean | null;
+  leave_calculation_entitlement: boolean | null;
 }
 
 export interface EmergencyContact {
@@ -260,6 +262,7 @@ export interface TeamMemberOnLeave {
   total_days: number;
   status_name: string;
   img_url: string;
+  day_type: string;
 }
 
 export interface Announcement {
@@ -422,6 +425,8 @@ export interface UpdateEmploymentInfoPayload {
   asnb_no: string | null;
   joined_date: string | null;
   current_reporting_to: number | null;
+  leave_calculation_earned: boolean | null;
+  leave_calculation_entitlement: boolean | null;
 }
 
 interface EmployeeListObject {

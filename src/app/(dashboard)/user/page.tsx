@@ -37,6 +37,7 @@ import { useAnnouncementStore } from '@/lib/stores/hr/announcements';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AvatarImage } from '@radix-ui/react-avatar';
+import { formatDayType } from '@/components/utils/dayTypeFormat';
 
 export default function HRISHomepage() {
   const router = useRouter();
@@ -664,7 +665,7 @@ export default function HRISHomepage() {
                         </Badge>
                         <p className="text-xs text-muted-foreground">
                           {formatDate(member.start_date)} -{' '}
-                          {formatDate(member.end_date)}
+                          {formatDate(member.end_date)} | {member.total_days} Days ({formatDayType(member.day_type)})
                         </p>
                       </div>
                     </div>

@@ -62,6 +62,7 @@ import { useLeaveReportStore } from '@/lib/stores/hr/leave-report';
 import { useBranchStore } from '@/lib/stores/hr/branch';
 import { useDepartmentStore } from '@/lib/stores/hr/department';
 import { useDivisionStore } from '@/lib/stores/hr/division';
+import { formatDayType } from '@/components/utils/dayTypeFormat';
 
 // Leave Status Configuration
 const STATUS_CONFIG: Record<string, { color: string; bgColor: string; icon: React.ReactNode }> = {
@@ -725,7 +726,8 @@ export default function LeaveManagementReportPage() {
                             <TableHead>Division</TableHead>
                             <TableHead>Leave Type</TableHead>
                             <TableHead>Duration</TableHead>
-                            <TableHead className="text-center">Total Days</TableHead>
+                            <TableHead>Leave Duration</TableHead>
+                            {/* <TableHead className="text-center">Total Days</TableHead> */}
                             <TableHead>Status</TableHead>
                             <TableHead>Applied</TableHead>
                             <TableHead>Approved By</TableHead>
@@ -740,7 +742,7 @@ export default function LeaveManagementReportPage() {
                             </TableRow>
                           ) : (
                             paginatedDetails.map((item, index) => (
-                              <TableRow key={item.id}>
+                              <TableRow key={`${item.id}-${index}`}>
                                 <TableCell className="text-muted-foreground">
                                   {(currentPage - 1) * pageSize + index + 1}
                                 </TableCell>
@@ -763,9 +765,10 @@ export default function LeaveManagementReportPage() {
                                     <p className="text-xs text-muted-foreground">to {formatDate(item.end_date)}</p>
                                   </div>
                                 </TableCell>
-                                <TableCell className="text-center">
+                                <TableCell>{item.total_days} Days ({formatDayType(item.day_type)})</TableCell>
+                                {/* <TableCell className="text-center">
                                   <span className="font-medium">{item.total_days}</span>
-                                </TableCell>
+                                </TableCell> */}
                                 <TableCell>
                                   {getStatusBadge(item.status_code, item.status)}
                                 </TableCell>
