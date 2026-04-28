@@ -98,6 +98,7 @@ import {
 import { Calendar } from '@/components/ui/calendar';
 import { CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
+import { DisciplineTab } from '@/components/employee/discipline-tab';
 import { cn } from '@/lib/utils';
 import {
   Tooltip,
@@ -845,7 +846,7 @@ export default function EmployeeDetailPage() {
           }}
           className="w-full"
         >
-          <TabsList className="grid w-full grid-cols-9">
+          <TabsList className="grid w-full grid-cols-10">
             <TabsTrigger
               value="personal"
               className="data-[state=active]:text-blue-600"
@@ -875,6 +876,12 @@ export default function EmployeeDetailPage() {
               className="data-[state=active]:text-blue-600"
             >
               Attendance
+            </TabsTrigger>
+            <TabsTrigger
+              value="discipline"
+              className="data-[state=active]:text-blue-600"
+            >
+              Discipline
             </TabsTrigger>
             <TabsTrigger
               value="payroll"
@@ -1869,6 +1876,10 @@ export default function EmployeeDetailPage() {
 
           <TabsContent value="attendance" className="space-y-6 mt-6">
             <AttendanceTab employeeNo={basicInfo.employee_no} />
+          </TabsContent>
+
+          <TabsContent value="discipline" className="space-y-6 mt-6">
+            <DisciplineTab employeeNo={basicInfo.employee_no} />
           </TabsContent>
 
           <TabsContent value="payroll" className="space-y-6 mt-6">
