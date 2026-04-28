@@ -561,6 +561,7 @@ interface FamilyMember {
   is_emergency_contact: boolean;
   relationship_code: string;
   relationship_name: string;
+  nric: string | null
 }
 
 interface WorkModelAssignment {
