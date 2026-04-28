@@ -235,6 +235,7 @@ export default function EmployeeDetailPage() {
   const [uploadMedicalDialogOpen, setUploadMedicalDialogOpen] = useState(false);
   const [selectedMedicalFile, setSelectedMedicalFile] = useState<File | null>(null);
   const [selectedMedicalDocumentType, setSelectedMedicalDocumentType] = useState('');
+  const [medicalDocumentTypeOpen, setMedicalDocumentTypeOpen] = useState(false);
   const [medicalDocumentNo, setMedicalDocumentNo] = useState('');
   const [medicalIssueDate, setMedicalIssueDate] = useState('');
   const [medicalExpiryDate, setMedicalExpiryDate] = useState('');
@@ -358,10 +359,10 @@ export default function EmployeeDetailPage() {
   ]);
 
   useEffect(() => {
-    if (uploadDialogOpen) {
+    if (uploadDialogOpen || uploadMedicalDialogOpen) {
       getDocumentTypes();
     }
-  }, [uploadDialogOpen, getDocumentTypes]);
+  }, [uploadDialogOpen, uploadMedicalDialogOpen, getDocumentTypes]);
 
   const handleImageUpload = async (croppedImage: File) => {
     if (!completeProfile?.basicInfo?.id) return;
@@ -610,15 +611,27 @@ export default function EmployeeDetailPage() {
     return docType?.name || selectedDocumentType;
   }, [selectedDocumentType, documentTypes]);
 
+  // Get medical document types
+  const medicalDocumentTypes = useMemo(() => {
+    return documentTypes.filter((dt) => dt.code.startsWith('MEDICAL_'));
+  }, [documentTypes]);
+
+  // Get selected medical document type name for display
+  const selectedMedicalDocumentTypeName = useMemo(() => {
+    if (!selectedMedicalDocumentType) return '';
+    const docType = medicalDocumentTypes.find((dt) => dt.code === selectedMedicalDocumentType);
+    return docType?.name || selectedMedicalDocumentType;
+  }, [selectedMedicalDocumentType, medicalDocumentTypes]);
+
   // Medical History filtering and pagination
-  const medicalCertDocuments = useMemo(() => {
+  const medicalRelatedDocuments = useMemo(() => {
     return employeeDocuments.filter(
-      (doc) => doc.document_type === 'MEDICAL_CERT'
+      (doc) => doc.document_type.startsWith('MEDICAL_')
     );
   }, [employeeDocuments]);
 
   const filteredMedicalDocuments = useMemo(() => {
-    let filtered = medicalCertDocuments;
+    let filtered = medicalRelatedDocuments;
 
     // Apply search query filter
     if (medicalHistorySearchQuery) {
@@ -631,7 +644,7 @@ export default function EmployeeDetailPage() {
     }
 
     return filtered;
-  }, [medicalCertDocuments, medicalHistorySearchQuery]);
+  }, [medicalRelatedDocuments, medicalHistorySearchQuery]);
 
   // Pagination calculations for medical documents
   const totalMedicalPages = Math.ceil(
@@ -654,9 +667,9 @@ export default function EmployeeDetailPage() {
   };
 
   const handleUploadMedicalDocument = async () => {
-    if (!selectedMedicalFile || !params.id) {
+    if (!selectedMedicalFile || !selectedMedicalDocumentType || !params.id) {
       toast.error('Error', {
-        description: 'Please select a file',
+        description: 'Please select a file and document type',
       });
       return;
     }
@@ -665,7 +678,7 @@ export default function EmployeeDetailPage() {
     try {
       const payload = {
         document: selectedMedicalFile,
-        document_type: 'MEDICAL_CERT',
+        document_type: selectedMedicalDocumentType,
         document_no: medicalDocumentNo || undefined,
         issue_date: medicalIssueDate || undefined,
         expiry_date: medicalExpiryDate || undefined,
@@ -676,11 +689,12 @@ export default function EmployeeDetailPage() {
 
       if (response.ok) {
         toast.success('Success', {
-          description: 'Medical certificate uploaded successfully',
+          description: 'Medical document uploaded successfully',
         });
         setUploadMedicalDialogOpen(false);
         // Reset form
         setSelectedMedicalFile(null);
+        setSelectedMedicalDocumentType('');
         setMedicalDocumentNo('');
         setMedicalIssueDate('');
         setMedicalExpiryDate('');
@@ -689,13 +703,13 @@ export default function EmployeeDetailPage() {
         getEmployeeDocuments(Number(params.id));
       } else {
         toast.error('Error', {
-          description: 'Failed to upload medical certificate',
+          description: 'Failed to upload medical document',
         });
       }
     } catch (error) {
       console.error('Upload error:', error);
       toast.error('Error', {
-        description: 'Failed to upload medical certificate',
+        description: 'Failed to upload medical document',
       });
     } finally {
       setIsUploadingMedical(false);
@@ -2411,14 +2425,6 @@ export default function EmployeeDetailPage() {
               <CardHeader className="flex flex-col gap-4 space-y-0 pb-4">
                 <div className="flex flex-row items-center justify-between">
                   <CardTitle>Medical History</CardTitle>
-                  <Button
-                    size="sm"
-                    className="bg-blue-600 hover:bg-blue-700"
-                    onClick={() => setUploadMedicalDialogOpen(true)}
-                  >
-                    <Upload className="h-4 w-4 mr-2" />
-                    Upload Medical Certificate
-                  </Button>
                 </div>
 
                 {/* Search Row */}
@@ -2451,6 +2457,9 @@ export default function EmployeeDetailPage() {
                           <TableHeader>
                             <TableRow className="bg-muted/50">
                               <TableHead className="font-semibold">
+                                Type
+                              </TableHead>
+                              <TableHead className="font-semibold">
                                 Document No
                               </TableHead>
                               <TableHead className="font-semibold">
@@ -2476,6 +2485,14 @@ export default function EmployeeDetailPage() {
                                 key={doc.id}
                                 className="hover:bg-muted/30 transition-colors"
                               >
+                                <TableCell>
+                                  <Badge
+                                    variant="secondary"
+                                    className="font-medium"
+                                  >
+                                    {doc.document_type}
+                                  </Badge>
+                                </TableCell>
                                 <TableCell className="font-mono text-sm">
                                   {doc.document_no || (
                                     <span className="text-muted-foreground">
@@ -3387,104 +3404,7 @@ export default function EmployeeDetailPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Upload Medical Certificate Dialog */}
-      <Dialog open={uploadMedicalDialogOpen} onOpenChange={setUploadMedicalDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Upload Medical Certificate</DialogTitle>
-            <DialogDescription>
-              Upload a new medical certificate for this employee
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="medical-file">Medical Certificate File *</Label>
-              <Input
-                id="medical-file"
-                type="file"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    setSelectedMedicalFile(file);
-                  }
-                }}
-              />
-              {selectedMedicalFile && (
-                <p className="text-sm text-muted-foreground">
-                  {selectedMedicalFile.name}
-                </p>
-              )}
-            </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="medical-document-no">Document Number</Label>
-              <Input
-                id="medical-document-no"
-                placeholder="Enter certificate number"
-                value={medicalDocumentNo}
-                onChange={(e) => setMedicalDocumentNo(e.target.value)}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="medical-issue-date">Issue Date</Label>
-                <Input
-                  id="medical-issue-date"
-                  type="date"
-                  value={medicalIssueDate}
-                  onChange={(e) => setMedicalIssueDate(e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="medical-expiry-date">Expiry Date</Label>
-                <Input
-                  id="medical-expiry-date"
-                  type="date"
-                  value={medicalExpiryDate}
-                  onChange={(e) => setMedicalExpiryDate(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="medical-notes">Notes</Label>
-              <Input
-                id="medical-notes"
-                placeholder="Add any notes"
-                value={medicalDocumentNotes}
-                onChange={(e) => setMedicalDocumentNotes(e.target.value)}
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-4">
-              <Button
-                variant="outline"
-                onClick={() => setUploadMedicalDialogOpen(false)}
-                disabled={isUploadingMedical}
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={handleUploadMedicalDocument}
-                disabled={isUploadingMedical || !selectedMedicalFile}
-              >
-                {isUploadingMedical ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Uploading...
-                  </>
-                ) : (
-                  <>
-                    <Upload className="w-4 h-4 mr-2" />
-                    Upload
-                  </>
-                )}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
