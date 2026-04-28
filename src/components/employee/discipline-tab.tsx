@@ -1,10 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import {
   AlertTriangle,
   ChevronDown,
   Loader2,
+  Download,
+  FileText,
 } from 'lucide-react';
 import {
   Select,
@@ -13,25 +24,41 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { getEmployeeDisciplineWarningLetters } from '@/services/api/employee';
+import { useDocumentStore } from '@/lib/stores/hr/document';
+import type { EmployeeDocument } from '@/lib/stores/hr/document';
 
 interface DisciplineTabProps {
-  employeeNo: string;
+  employeeId: number;
 }
 
 interface DisciplineData {
   year: number;
   previousYear: number;
+  yearTotal: number;
+  previousYearTotal: number;
   monthlyData: Record<string, number[]>; // Month -> array of weekly counts
 }
 
-export function DisciplineTab({ employeeNo }: DisciplineTabProps) {
-  const [selectedYear, setSelectedYear] = useState<string>('');
+export function DisciplineTab({ employeeId }: DisciplineTabProps) {
+  const currentYear = new Date().getFullYear();
+  const [selectedYear, setSelectedYear] = useState<string>(String(currentYear));
   const [disciplineData, setDisciplineData] = useState<DisciplineData | null>(
     null
   );
   const [loading, setLoading] = useState(false);
+  const [warningLetterSearchQuery, setWarningLetterSearchQuery] = useState('');
 
-  const currentYear = new Date().getFullYear();
+  // Document store
+  const { employeeDocuments, getEmployeeDocuments } = useDocumentStore();
+
   const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
 
   const months = [
@@ -49,56 +76,99 @@ export function DisciplineTab({ employeeNo }: DisciplineTabProps) {
     { name: 'DEC', key: 'december', days: 31 },
   ];
 
-  // Initialize with current year
+  // Fetch discipline data and documents when employeeId or selectedYear changes
   useEffect(() => {
-    if (!selectedYear) {
-      setSelectedYear(String(currentYear));
-    }
-  }, []);
+    const fetchData = async () => {
+      if (employeeId && selectedYear) {
+        setLoading(true);
+        try {
+          const response = await getEmployeeDisciplineWarningLetters(
+            String(employeeId),
+            selectedYear
+          );
 
-  // Fetch discipline data (placeholder - integrate with actual API)
-  useEffect(() => {
-    if (employeeNo && selectedYear) {
-      setLoading(true);
-      // TODO: Replace with actual API call to fetch discipline records
-      // For now, return mock data
-      setTimeout(() => {
-        setDisciplineData({
-          year: 0,
-          previousYear: 0,
-          monthlyData: {
-            january: [0, 0, 0, 0, 0],
-            february: [0, 0, 0, 0, 0],
-            march: [0, 0, 0, 0, 0],
-            april: [0, 0, 0, 0, 0],
-            may: [0, 0, 0, 0, 0],
-            june: [0, 0, 0, 0, 0],
-            july: [0, 0, 0, 0, 0],
-            august: [0, 0, 0, 0, 0],
-            september: [0, 0, 0, 0, 0],
-            october: [0, 0, 0, 0, 0],
-            november: [0, 0, 0, 0, 0],
-            december: [0, 0, 0, 0, 0],
-          },
-        });
-        setLoading(false);
-      }, 500);
+          if (response.ok && response.data) {
+            const fullResponse = response.data as any;
+            const data = fullResponse.data || {};
+            setDisciplineData({
+              year: data.year || new Date().getFullYear(),
+              previousYear: data.previousYear || new Date().getFullYear() - 1,
+              yearTotal: data.yearTotal || 0,
+              previousYearTotal: data.previousYearTotal || 0,
+              monthlyData: data.monthlyData || {},
+            });
+          }
+        } catch (err) {
+          console.error('Failed to fetch warning letters', err);
+        } finally {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchData();
+    // Also fetch documents for this employee
+    if (employeeId) {
+      getEmployeeDocuments(employeeId);
     }
-  }, [employeeNo, selectedYear]);
+  }, [employeeId, selectedYear, getEmployeeDocuments]);
 
   // Calculate total for selected year
   const yearTotal = useMemo(() => {
     if (!disciplineData) return 0;
-    return Object.values(disciplineData.monthlyData).reduce(
-      (sum, weeks) => sum + weeks.reduce((weekSum, count) => weekSum + count, 0),
-      0
-    );
+    return disciplineData.yearTotal;
   }, [disciplineData]);
 
   // Calculate weeks for each month
   const getWeeksInMonth = (monthIndex: number, year: number) => {
     const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
     return Math.ceil(daysInMonth / 7);
+  };
+
+  // Filter warning letter documents
+  const warningLetterDocuments = useMemo(() => {
+    return employeeDocuments.filter(
+      (doc) => doc.document_type === 'WARNING_LETTER'
+    );
+  }, [employeeDocuments]);
+
+  // Filter and search warning letter documents
+  const filteredWarningLetters = useMemo(() => {
+    let filtered = warningLetterDocuments;
+
+    if (warningLetterSearchQuery) {
+      const searchLower = warningLetterSearchQuery.toLowerCase();
+      filtered = filtered.filter((doc) => {
+        const documentNoMatch = (doc.document_no || '').toLowerCase().includes(searchLower);
+        const fileNameMatch = doc.file_name.toLowerCase().includes(searchLower);
+        return documentNoMatch || fileNameMatch;
+      });
+    }
+
+    return filtered;
+  }, [warningLetterDocuments, warningLetterSearchQuery]);
+
+  // Handle document download
+  const handleDownloadDocument = async (doc: EmployeeDocument) => {
+    try {
+      const link = document.createElement('a');
+      link.href = doc.document_url;
+      link.download = doc.file_name;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err) {
+      console.error('Failed to download document', err);
+    }
+  };
+
+  // Format date
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
   };
 
   if (loading && !disciplineData) {
@@ -114,125 +184,343 @@ export function DisciplineTab({ employeeNo }: DisciplineTabProps) {
 
   return (
     <div className="space-y-6">
-      {/* Discipline Summary Card */}
-      <Card>
-        <CardHeader className="space-y-4">
-          <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5" />
-              Warning Letters Count
-            </CardTitle>
-            <Select value={selectedYear} onValueChange={setSelectedYear}>
-              <SelectTrigger className="w-[120px]">
-                <SelectValue placeholder="Select year" />
-              </SelectTrigger>
-              <SelectContent>
-                {years.map((year) => (
-                  <SelectItem key={year} value={String(year)}>
-                    {year}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Summary Stats */}
-          <div className="flex items-center gap-4">
-            <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">Total This Year</p>
-              <p className="text-2xl font-bold">{yearTotal}</p>
-            </div>
-            <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">Total Previous Year</p>
-              <p className="text-2xl font-bold">{disciplineData?.previousYear || 0}</p>
-            </div>
-          </div>
-        </CardHeader>
-      </Card>
-
-      {/* Monthly Warning Chart */}
+      {/* Single Card with Summary on Left and Chart on Right */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">
-            Count on 'Warning' letter. Indicate based on Year, month and weeks
+          <CardTitle className="flex items-center gap-2">
+            <AlertTriangle className="h-5 w-5" />
+            Warning Letters Count
           </CardTitle>
         </CardHeader>
+
         <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className="border px-3 py-2 bg-muted/50 text-left text-xs font-semibold text-muted-foreground h-16">
-                    <div className="flex items-center h-full">Month / Week</div>
-                  </th>
-                  {months.map((month) => {
-                    const weeksCount = getWeeksInMonth(months.indexOf(month), parseInt(selectedYear));
-                    return (
-                      <th
-                        key={month.key}
-                        className="border px-2 py-2 bg-muted/50 text-center text-xs font-semibold text-muted-foreground"
-                        colSpan={weeksCount}
-                      >
-                        {month.name}
+          <div className="space-y-6">
+            {/* Summary Section - Top */}
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold text-muted-foreground">Summary</h3>
+              <div className="flex items-center gap-8">
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">Total This Year</p>
+                  <p className="text-3xl font-bold text-blue-600">{yearTotal}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">Total Previous Year</p>
+                  <p className="text-2xl font-bold text-gray-600">
+                    {disciplineData?.previousYearTotal || 0}
+                  </p>
+                </div>
+              </div>
+              <div className="border-t pt-4"></div>
+            </div>
+
+            {/* Chart Section - Full Width Below */}
+            <div className="space-y-6">
+              {/* Year Selector */}
+              <div>
+                <Select value={selectedYear} onValueChange={setSelectedYear}>
+                  <SelectTrigger className="w-[120px]">
+                    <SelectValue placeholder="Select year" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {years.map((year) => (
+                      <SelectItem key={year} value={String(year)}>
+                        {year}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* First Half - Months 1-6 */}
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th className="border px-2 py-1 bg-muted/50 text-left text-xs font-semibold text-muted-foreground w-28">
+                        Month / Week
                       </th>
-                    );
-                  })}
-                </tr>
-                <tr>
-                  <th className="border px-3 py-2 bg-muted/30 text-left text-xs font-semibold text-muted-foreground"></th>
-                  {months.map((month) => {
-                    const weeksCount = getWeeksInMonth(months.indexOf(month), parseInt(selectedYear));
-                    return Array.from({ length: weeksCount }, (_, i) => (
-                      <th
-                        key={`${month.key}-week${i + 1}`}
-                        className="border px-2 py-2 bg-muted/30 text-center text-xs font-semibold text-muted-foreground w-12"
-                      >
-                        W{i + 1}
+                      {months.slice(0, 6).map((month) => {
+                        const weeksCount = getWeeksInMonth(months.indexOf(month), parseInt(selectedYear));
+                        return (
+                          <th
+                            key={month.key}
+                            className="border px-1 py-1 bg-muted/50 text-center text-xs font-semibold text-muted-foreground"
+                            colSpan={weeksCount}
+                          >
+                            {month.name}
+                          </th>
+                        );
+                      })}
+                    </tr>
+                    <tr>
+                      <th className="border px-2 py-1 bg-muted/30 text-left text-xs font-semibold text-muted-foreground w-28"></th>
+                      {months.slice(0, 6).map((month) => {
+                        const weeksCount = getWeeksInMonth(months.indexOf(month), parseInt(selectedYear));
+                        return Array.from({ length: weeksCount }, (_, i) => (
+                          <th
+                            key={`${month.key}-week${i + 1}`}
+                            className="border px-1 py-1 bg-muted/30 text-center text-xs font-semibold text-muted-foreground w-8"
+                          >
+                            W{i + 1}
+                          </th>
+                        ));
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="border px-2 py-2 bg-muted/20 font-medium text-xs w-28">
+                        Count
+                      </td>
+                      {disciplineData &&
+                        months.slice(0, 6).map((month) => {
+                          const weeksCount = getWeeksInMonth(months.indexOf(month), parseInt(selectedYear));
+                          const weekData = disciplineData.monthlyData[month.key] || [];
+                          return Array.from({ length: weeksCount }, (_, i) => (
+                            <td
+                              key={`${month.key}-week${i + 1}`}
+                              className="border px-1 py-2 text-center"
+                            >
+                              <div className="flex items-center justify-center">
+                                {weekData[i] !== undefined ? (
+                                  <Badge
+                                    variant={weekData[i] > 0 ? 'destructive' : 'outline'}
+                                    className="text-xs font-semibold"
+                                  >
+                                    {weekData[i]}
+                                  </Badge>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">—</span>
+                                )}
+                              </div>
+                            </td>
+                          ));
+                        })}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Second Half - Months 7-12 */}
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th className="border px-2 py-1 bg-muted/50 text-left text-xs font-semibold text-muted-foreground w-28">
+                        Month / Week
                       </th>
-                    ));
-                  })}
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="border px-3 py-4 bg-muted/20 font-medium text-sm">
-                    Warning Count
-                  </td>
-                  {disciplineData &&
-                    months.map((month) => {
-                      const weeksCount = getWeeksInMonth(months.indexOf(month), parseInt(selectedYear));
-                      const weekData = disciplineData.monthlyData[month.key] || [];
-                      return Array.from({ length: weeksCount }, (_, i) => (
-                        <td
-                          key={`${month.key}-week${i + 1}`}
-                          className="border px-2 py-4 text-center"
-                        >
-                          <div className="flex items-center justify-center">
-                            {weekData[i] ? (
-                              <Badge
-                                variant={weekData[i] > 0 ? 'destructive' : 'outline'}
-                                className="text-xs font-semibold"
-                              >
-                                {weekData[i]}
-                              </Badge>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">—</span>
-                            )}
-                          </div>
-                        </td>
-                      ));
-                    })}
-                </tr>
-              </tbody>
-            </table>
+                      {months.slice(6, 12).map((month) => {
+                        const weeksCount = getWeeksInMonth(months.indexOf(month), parseInt(selectedYear));
+                        return (
+                          <th
+                            key={month.key}
+                            className="border px-1 py-1 bg-muted/50 text-center text-xs font-semibold text-muted-foreground"
+                            colSpan={weeksCount}
+                          >
+                            {month.name}
+                          </th>
+                        );
+                      })}
+                    </tr>
+                    <tr>
+                      <th className="border px-2 py-1 bg-muted/30 text-left text-xs font-semibold text-muted-foreground w-28"></th>
+                      {months.slice(6, 12).map((month) => {
+                        const weeksCount = getWeeksInMonth(months.indexOf(month), parseInt(selectedYear));
+                        return Array.from({ length: weeksCount }, (_, i) => (
+                          <th
+                            key={`${month.key}-week${i + 1}`}
+                            className="border px-1 py-1 bg-muted/30 text-center text-xs font-semibold text-muted-foreground w-8"
+                          >
+                            W{i + 1}
+                          </th>
+                        ));
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="border px-2 py-2 bg-muted/20 font-medium text-xs w-28">
+                        Count
+                      </td>
+                      {disciplineData &&
+                        months.slice(6, 12).map((month) => {
+                          const weeksCount = getWeeksInMonth(months.indexOf(month), parseInt(selectedYear));
+                          const weekData = disciplineData.monthlyData[month.key] || [];
+                          return Array.from({ length: weeksCount }, (_, i) => (
+                            <td
+                              key={`${month.key}-week${i + 1}`}
+                              className="border px-1 py-2 text-center"
+                            >
+                              <div className="flex items-center justify-center">
+                                {weekData[i] !== undefined ? (
+                                  <Badge
+                                    variant={weekData[i] > 0 ? 'destructive' : 'outline'}
+                                    className="text-xs font-semibold"
+                                  >
+                                    {weekData[i]}
+                                  </Badge>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">—</span>
+                                )}
+                              </div>
+                            </td>
+                          ));
+                        })}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Footer Note */}
+              <div className="mt-4 pt-4 border-t text-xs text-muted-foreground">
+                <p>
+                  This chart displays warning letters issued during each week of the selected year.
+                </p>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Warning Letter Documents Section */}
+      <Card>
+        <CardHeader className="flex flex-col gap-4 space-y-0 pb-4">
+          <div className="flex flex-row items-center justify-between">
+            <CardTitle>Warning Letters</CardTitle>
           </div>
 
-          {/* Footer Note */}
-          <div className="mt-4 pt-4 border-t text-xs text-muted-foreground">
-            <p>
-              This chart displays warning letters issued during each week of the selected year.
-            </p>
+          {/* Search Row */}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1 sm:max-w-xs">
+              <Input
+                placeholder="Search by document no or file name..."
+                value={warningLetterSearchQuery}
+                onChange={(e) => setWarningLetterSearchQuery(e.target.value)}
+                className="w-full"
+              />
+            </div>
           </div>
+        </CardHeader>
+
+        <CardContent>
+          {filteredWarningLetters.length > 0 ? (
+            <div className="space-y-4">
+              <TooltipProvider>
+                <div className="rounded-lg border overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/50">
+                        <TableHead className="font-semibold">
+                          Type
+                        </TableHead>
+                        <TableHead className="font-semibold">
+                          Document No
+                        </TableHead>
+                        <TableHead className="font-semibold">
+                          File Name
+                        </TableHead>
+                        <TableHead className="font-semibold">
+                          Issue Date
+                        </TableHead>
+                        <TableHead className="font-semibold">
+                          Expiry Date
+                        </TableHead>
+                        <TableHead className="font-semibold">
+                          Uploaded
+                        </TableHead>
+                        <TableHead className="text-right font-semibold">
+                          Actions
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredWarningLetters.map((doc) => (
+                        <TableRow
+                          key={doc.id}
+                          className="hover:bg-muted/30 transition-colors"
+                        >
+                          <TableCell>
+                            <Badge
+                              variant="secondary"
+                              className="font-medium"
+                            >
+                              {doc.document_type}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-mono text-sm">
+                            {doc.document_no || (
+                              <span className="text-muted-foreground">
+                                N/A
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="max-w-[250px]">
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <div className="truncate cursor-help text-sm">
+                                  {doc.file_name}
+                                </div>
+                              </TooltipTrigger>
+                              <TooltipContent
+                                side="top"
+                                className="max-w-md"
+                              >
+                                <p className="break-all">
+                                  {doc.file_name}
+                                </p>
+                              </TooltipContent>
+                            </Tooltip>
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {doc.issue_date ? formatDate(doc.issue_date) : 'N/A'}
+                          </TableCell>
+                          <TableCell className="text-sm">
+                            {doc.expiry_date ? (
+                              <Badge
+                                variant={
+                                  new Date(doc.expiry_date) < new Date()
+                                    ? 'destructive'
+                                    : new Date(doc.expiry_date).getTime() - new Date().getTime() < 30 * 24 * 60 * 60 * 1000
+                                      ? 'secondary'
+                                      : 'outline'
+                                }
+                              >
+                                {formatDate(doc.expiry_date)}
+                              </Badge>
+                            ) : (
+                              <span className="text-muted-foreground">N/A</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {formatDate(doc.uploaded_at)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="hover:bg-primary/10 hover:text-primary"
+                              onClick={() => handleDownloadDocument(doc)}
+                            >
+                              <Download className="h-4 w-4 mr-1" />
+                              <span className="text-xs">Download</span>
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </TooltipProvider>
+            </div>
+          ) : (
+            <div className="text-center py-12">
+              <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
+              <p className="text-muted-foreground">No Warning Letters</p>
+              <p className="text-sm text-muted-foreground">
+                Warning letter documents will appear here once uploaded.
+              </p>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

@@ -1880,7 +1880,7 @@ export default function EmployeeDetailPage() {
           </TabsContent>
 
           <TabsContent value="discipline" className="space-y-6 mt-6">
-            <DisciplineTab employeeNo={basicInfo.employee_no} />
+            <DisciplineTab employeeId={Number(params.id)} />
           </TabsContent>
 
           <TabsContent value="payroll" className="space-y-6 mt-6">
