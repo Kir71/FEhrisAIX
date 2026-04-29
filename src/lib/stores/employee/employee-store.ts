@@ -561,11 +561,7 @@ interface FamilyMember {
   is_emergency_contact: boolean;
   relationship_code: string;
   relationship_name: string;
-<<<<<<< HEAD
-  nric: string | null
-=======
   nric: string | null;
->>>>>>> sandbox/FRhris015
 }
 
 interface WorkModelAssignment {
