@@ -224,11 +224,11 @@ export default function AddEmployeePage() {
       }
 
       const blob = new Blob([response.data as BlobPart], {
-        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        type: 'application/pdf',
       });
       const element = document.createElement('a');
       element.href = URL.createObjectURL(blob);
-      element.download = '[Jurunilai] Interview Application Form.docx';
+      element.download = '[Jurunilai] Interview Application Form.pdf';
       element.style.display = 'none';
       document.body.appendChild(element);
       element.click();
@@ -251,8 +251,6 @@ export default function AddEmployeePage() {
       'application/pdf',
       'image/jpeg',
       'image/png',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     ];
 
     if (!allowedTypes.includes(file.type)) {
