@@ -233,11 +233,11 @@ const menuItems: MenuItem[] = [
           //   href: '/dashboard',
           //   icon: LayoutDashboard,
           // },
-          // {
-          //   title: 'Employee Management',
-          //   href: '/employee-management',
-          //   icon: Users,
-          // },
+          {
+            title: 'Employee Management',
+            href: '/employee-management',
+            icon: Users,
+          },
           // {
           //   title: 'Workforce Analytics',
           //   href: '/workforce-analytics',

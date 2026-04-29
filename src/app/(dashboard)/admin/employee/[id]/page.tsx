@@ -1163,7 +1163,6 @@ export default function EmployeeDetailPage() {
                             </h3>
                             <p className="text-sm text-muted-foreground">
                               {member.relationship_name || 'N/A'}{' '}/{' '}<strong>{member.nric || 'N/A'}</strong>
-
                             </p>
                           </div>
                           <div className="flex gap-2">
@@ -2348,10 +2347,32 @@ export default function EmployeeDetailPage() {
                       <p className="text-sm font-semibold">
                         Year: {new Date().getFullYear()}
                       </p>
-                      <Badge variant="outline" className="text-xs bg-gray-100">
+                      {/* <Badge variant="outline" className="text-xs bg-gray-100">
                         Coming Soon
-                      </Badge>
+                      </Badge> */}
                     </div>
+
+                   
+                      <div className="mt-4 p-4 bg-white rounded-lg border">
+                        <div className="grid grid-cols-4 gap-4 text-center">
+                          <div>
+                            <p className="text-xs text-muted-foreground">Resigned Year</p>
+                            <p className="text-lg font-bold text-gray-400">2026</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground">Resigned Date</p>
+                            <p className="text-lg font-bold text-gray-400">dd/mm/yyyy</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground">Remaining Earn Leave (Day)</p>
+                            <p className="text-lg font-bold text-gray-400">-- days</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground">Full Year Entitlement</p>
+                            <p className="text-lg font-bold text-gray-400">-- days</p>
+                          </div>
+                        </div>
+                      </div>
 
                     {/* <div className="border border-dashed rounded-lg p-6 bg-gray-50/50">
                       <div className="text-center mb-6">
