@@ -333,9 +333,9 @@ export default function EditAddressPage() {
                       variant="outline"
                       size="sm"
                       onClick={cityModal.open}
-                      className="h-6 px-2 text-xs gap-1"
+                      className="h-4 px-2 text-xs gap-1"
                     >
-                      <Plus className="h-3 w-3" />
+                      <Plus className="h-5 w-4" />
                       Add
                     </Button>
                   </div>

@@ -180,7 +180,7 @@ export default function EditCareerHistoryPage() {
         toast.success('Success', {
           description: 'Career history has been updated successfully.',
         });
-        router.push(`/admin/employee/${params.id}?tab=employee`);
+        router.push(`/admin/employee/${params.id}?tab=career`);
       } else {
         toast.error('Update Failed', {
           description:
