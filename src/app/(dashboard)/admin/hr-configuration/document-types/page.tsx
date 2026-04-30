@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Plus, Edit, Trash2, ChevronDown } from 'lucide-react';
+import { Plus, Edit, Trash2, ChevronDown, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -48,6 +48,7 @@ export default function DocumentTypePage() {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<DocumentType | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [form, setForm] = useState({
@@ -67,7 +68,18 @@ export default function DocumentTypePage() {
     getAll();
   }, []);
 
-  const sortedDocumentTypes = [...documentTypes].sort(
+  const filteredDocumentTypes = documentTypes.filter((documentType) => {
+    const normalizedSearch = searchTerm.toLowerCase();
+
+    return (
+      documentType.code.toLowerCase().includes(normalizedSearch) ||
+      documentType.name.toLowerCase().includes(normalizedSearch) ||
+      documentType.category.toLowerCase().includes(normalizedSearch) ||
+      (documentType.description || '').toLowerCase().includes(normalizedSearch)
+    );
+  });
+
+  const sortedDocumentTypes = [...filteredDocumentTypes].sort(
     (a: DocumentType, b: DocumentType) => a.sort_order - b.sort_order
   );
   const totalPages = Math.max(1, Math.ceil(sortedDocumentTypes.length / pageSize));
@@ -81,6 +93,10 @@ export default function DocumentTypePage() {
       setCurrentPage(totalPages);
     }
   }, [currentPage, totalPages]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm]);
 
   const resetForm = () => {
     setForm({
@@ -223,6 +239,19 @@ export default function DocumentTypePage() {
         </Button>
       </div>
 
+      <div className="mb-6">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 transform text-gray-400" />
+          <Input
+            type="text"
+            placeholder="Search document types..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-10"
+          />
+        </div>
+      </div>
+
       <div className="border rounded-lg overflow-x-auto">
         <Table className="w-full">
           <TableHeader className="bg-gray-50">
@@ -240,7 +269,7 @@ export default function DocumentTypePage() {
               <TableRow>
                 <TableCell colSpan={5} className="text-center py-4">Loading...</TableCell>
               </TableRow>
-            ) : documentTypes?.length === 0 ? (
+            ) : sortedDocumentTypes.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={5} className="text-center py-4">No data</TableCell>
               </TableRow>
@@ -279,7 +308,7 @@ export default function DocumentTypePage() {
         </Table>
       </div>
 
-      {!loading && documentTypes.length > 0 && (
+      {!loading && sortedDocumentTypes.length > 0 && (
         <div className="flex flex-col gap-4 border border-t-0 rounded-b-lg px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <span>Rows per page</span>
