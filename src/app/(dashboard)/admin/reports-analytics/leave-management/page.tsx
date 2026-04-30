@@ -19,10 +19,19 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  Building2,
-  Layers,
 } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { useRouter } from 'next/navigation';
+import * as XLSX from 'xlsx';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -63,6 +72,11 @@ import { useBranchStore } from '@/lib/stores/hr/branch';
 import { useDepartmentStore } from '@/lib/stores/hr/department';
 import { useDivisionStore } from '@/lib/stores/hr/division';
 import { formatDayType } from '@/components/utils/dayTypeFormat';
+import {
+  getEmployeeManagementReport,
+  type EmployeeManagementEmployeeItem,
+  type EmployeeManagementLeaveCategoryItem,
+} from '@/services/api/employee-management-report';
 
 // Leave Status Configuration
 const STATUS_CONFIG: Record<string, { color: string; bgColor: string; icon: React.ReactNode }> = {
@@ -114,6 +128,126 @@ const generateYears = () => {
 
 const YEARS = generateYears();
 
+const EMPLOYEE_LEAVE_SUMMARY_KEYS = [
+  'annual',
+  'medical',
+  'hospitalization',
+  'compassionate',
+  'marriage',
+  'hajj',
+  'paternity',
+  'maternity',
+  'meeting_seminar',
+] as const;
+
+const CHART_COLORS = ['#0f766e', '#2563eb', '#d97706', '#7c3aed', '#dc2626', '#059669'];
+
+type EntitlementColumn = {
+  key: string;
+  name: string;
+  code?: string | null;
+};
+
+type GroupBreakdown = {
+  applications: number;
+  totalDays: number;
+  entitlementCounts: Record<string, number>;
+};
+
+type EmployeeLeaveMetric = {
+  leaveTypeName: string;
+  leaveTypeCode?: string | null;
+  usedDays: number;
+  balanceDays: number;
+  entitledDays: number;
+};
+
+const normalizeLeaveTypeKey = (value?: string | null) =>
+  value
+    ?.toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '') || 'unknown_leave_type';
+
+const formatPercentage = (value: number) => `${value.toFixed(2)}%`;
+
+const buildDynamicColumnWidths = (rows: Record<string, unknown>[]) => {
+  const headers = rows.flatMap((row) => Object.keys(row));
+
+  return Array.from(new Set(headers)).map((header) => {
+    const width = rows.reduce((maxWidth, row) => {
+      const cellValue = row[header];
+      const cellLength = String(cellValue ?? '').length;
+      return Math.max(maxWidth, cellLength, header.length);
+    }, 10);
+
+    return { wch: Math.min(Math.max(width + 2, 12), 28) };
+  });
+};
+
+const appendWorksheet = (
+  workbook: XLSX.WorkBook,
+  name: string,
+  rows: Record<string, unknown>[]
+) => {
+  const worksheet = XLSX.utils.json_to_sheet(rows);
+  worksheet['!cols'] = buildDynamicColumnWidths(rows);
+  XLSX.utils.book_append_sheet(workbook, worksheet, name.slice(0, 31));
+};
+
+const getLeaveMetricFromCategory = (
+  category?: EmployeeManagementLeaveCategoryItem | null
+): EmployeeLeaveMetric | null => {
+  if (!category?.leave_type_name && !category?.leave_type_code) {
+    return null;
+  }
+
+  return {
+    leaveTypeName: category.leave_type_name || category.leave_type_code || 'Unknown',
+    leaveTypeCode: category.leave_type_code,
+    usedDays: Number(category.used_days || 0),
+    balanceDays: Number(category.balance_days || 0),
+    entitledDays: Number(category.entitled_days || 0),
+  };
+};
+
+const extractEmployeeLeaveMetrics = (
+  employee: EmployeeManagementEmployeeItem
+): Record<string, EmployeeLeaveMetric> => {
+  const metrics: Record<string, EmployeeLeaveMetric> = {};
+
+  for (const key of EMPLOYEE_LEAVE_SUMMARY_KEYS) {
+    const metric = getLeaveMetricFromCategory(employee.leave_summary?.[key]);
+
+    if (!metric) {
+      continue;
+    }
+
+    metrics[normalizeLeaveTypeKey(metric.leaveTypeName || metric.leaveTypeCode)] = metric;
+  }
+
+  return metrics;
+};
+
+const createEmptyBreakdown = (): GroupBreakdown => ({
+  applications: 0,
+  totalDays: 0,
+  entitlementCounts: {},
+});
+
+const updateBreakdownMap = (
+  map: Map<string, GroupBreakdown>,
+  groupKey: string,
+  leaveTypeKey: string,
+  totalDays: number
+) => {
+  const current = map.get(groupKey) || createEmptyBreakdown();
+  current.applications += 1;
+  current.totalDays += Number(totalDays || 0);
+  current.entitlementCounts[leaveTypeKey] =
+    (current.entitlementCounts[leaveTypeKey] || 0) + 1;
+  map.set(groupKey, current);
+};
+
 export default function LeaveManagementReportPage() {
   const router = useRouter();
 
@@ -122,9 +256,7 @@ export default function LeaveManagementReportPage() {
     reportData,
     loading,
     error,
-    exporting,
     fetchMonthlyLeaveReport,
-    exportReport,
     clearReport,
   } = useLeaveReportStore();
 
@@ -139,20 +271,22 @@ export default function LeaveManagementReportPage() {
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
   const [selectedDepartmentId, setSelectedDepartmentId] = useState<string>('');
   const [selectedDivisionId, setSelectedDivisionId] = useState<string>('');
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
-  const [selectedLeaveTypeId, setSelectedLeaveTypeId] = useState<string>('');
   const [selectedStatusId, setSelectedStatusId] = useState<string>('');
 
   // Search and pagination
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [exportingWorkbook, setExportingWorkbook] = useState(false);
+  const [employeeLeaveMetrics, setEmployeeLeaveMetrics] = useState<
+    Record<number, Record<string, EmployeeLeaveMetric>>
+  >({});
+  const [employeeLeaveMetricsLoading, setEmployeeLeaveMetricsLoading] = useState(false);
 
   // Popover states
   const [branchPopoverOpen, setBranchPopoverOpen] = useState(false);
   const [departmentPopoverOpen, setDepartmentPopoverOpen] = useState(false);
   const [divisionPopoverOpen, setDivisionPopoverOpen] = useState(false);
-  const [employeePopoverOpen, setEmployeePopoverOpen] = useState(false);
 
   // Fetch branches, departments, and divisions on mount
   useEffect(() => {
@@ -182,34 +316,169 @@ export default function LeaveManagementReportPage() {
       branch_id: parseInt(selectedBranchId),
       department_id: selectedDepartmentId ? parseInt(selectedDepartmentId) : undefined,
       division_id: selectedDivisionId ? parseInt(selectedDivisionId) : undefined,
-      employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
-      leave_type_id: selectedLeaveTypeId ? parseInt(selectedLeaveTypeId) : undefined,
       status_id: selectedStatusId ? parseInt(selectedStatusId) : undefined,
     });
 
     setCurrentPage(1);
   };
 
-  // Handle export
-  // FIX: Same fix applied here for department_id and division_id
   const handleExport = async () => {
+    if (!reportData) {
+      toast.error('Please generate the report before exporting');
+      return;
+    }
+
     if (!selectedBranchId) {
       toast.error('Please select a branch');
       return;
     }
 
-    await exportReport({
-      year: selectedYear,
-      month: selectedMonth,
-      branch_id: parseInt(selectedBranchId),
-      department_id: selectedDepartmentId ? parseInt(selectedDepartmentId) : undefined,
-      division_id: selectedDivisionId ? parseInt(selectedDivisionId) : undefined,
-      employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
-      leave_type_id: selectedLeaveTypeId ? parseInt(selectedLeaveTypeId) : undefined,
-      status_id: selectedStatusId ? parseInt(selectedStatusId) : undefined,
-    });
+    setExportingWorkbook(true);
 
-    toast.success('Report exported successfully');
+    try {
+      const workbook = XLSX.utils.book_new();
+
+      const overviewRows = [
+        {
+          Period: `${reportData.report_period.month_name} ${reportData.report_period.year}`,
+          Branch: reportData.branch.name,
+          'Start Date': reportData.report_period.start_date,
+          'End Date': reportData.report_period.end_date,
+          'Total Applications': reportData.summary.total_applications,
+          'Total Days': reportData.summary.total_days,
+          Employees: reportData.summary.by_employee.length,
+          'Leave Types': reportData.summary.by_leave_type.length,
+        },
+      ];
+
+      const detailsRows = reportData.details.map((item) => ({
+        'Employee No': item.employee_no,
+        'Employee Name': item.employee_name,
+        Department: item.department_name || '-',
+        Division: item.division_name || '-',
+        'Leave Type': item.leave_type,
+        'Start Date': formatDate(item.start_date),
+        'End Date': formatDate(item.end_date),
+        'Leave Duration': `${item.total_days} Days (${formatDayType(item.day_type)})`,
+        Status: item.status,
+        Applied: formatDateTime(item.applied_at),
+        'Approved By': item.approved_by_name || '-',
+        'Approved At': formatDateTime(item.approved_at),
+      }));
+
+      const statusSheetRows = statusRows.map((item) => {
+        const row: Record<string, unknown> = {
+          Status: item.status,
+          Applications: item.count,
+          'Total Days': item.total_days,
+        };
+
+        entitlementColumns.forEach((column) => {
+          row[`${column.name} Count`] = item.entitlementCounts[column.key] || 0;
+        });
+
+        return row;
+      });
+
+      const leaveTypeSheetRows = leaveTypeRows.map((item) => ({
+        'Leave Type': item.leave_type,
+        Applications: item.count,
+        'Total Days': item.total_days,
+        Percentage: formatPercentage(item.percentage),
+      }));
+
+      const leaveTypeChartRows = leaveTypeChartData.map((item) => ({
+        'Leave Type': item.leave_type,
+        Applications: item.applications,
+        'Available Leave Entitlement Balance': item.available_balance,
+        Percentage: formatPercentage(item.percentage),
+      }));
+
+      const departmentSheetRows = departmentRows.map((item) => {
+        const row: Record<string, unknown> = {
+          Department: item.department_name || 'Unassigned',
+          Applications: item.count,
+          'Total Days': item.total_days,
+        };
+
+        entitlementColumns.forEach((column) => {
+          row[`${column.name} Count`] = item.entitlementCounts[column.key] || 0;
+        });
+
+        return row;
+      });
+
+      const divisionSheetRows = divisionRows.map((item) => {
+        const row: Record<string, unknown> = {
+          Division: item.division_name || 'Unassigned',
+          Applications: item.count,
+          'Total Days': item.total_days,
+        };
+
+        entitlementColumns.forEach((column) => {
+          row[`${column.name} Count`] = item.entitlementCounts[column.key] || 0;
+        });
+
+        return row;
+      });
+
+      const employeeSheetRows = employeeRows.map((item) => {
+        const row: Record<string, unknown> = {
+          'Employee No': item.employee_no,
+          'Employee Name': item.employee_name,
+          Department: item.department_name || '-',
+          Division: item.division_name || '-',
+          Applications: item.total_applications,
+          'Total Days': item.total_days,
+        };
+
+        entitlementColumns.forEach((column) => {
+          const metric = item.leaveMetrics[column.key];
+          row[`${column.name} (used/balance)`] = metric
+            ? `${metric.usedDays}/${metric.balanceDays}`
+            : '-';
+        });
+
+        return row;
+      });
+
+      appendWorksheet(workbook, 'Overview', overviewRows);
+      appendWorksheet(workbook, 'Leave Details', detailsRows);
+      appendWorksheet(workbook, 'By Status', statusSheetRows);
+      appendWorksheet(workbook, 'By Leave Type', leaveTypeSheetRows);
+      appendWorksheet(workbook, 'Leave Type Chart Data', leaveTypeChartRows);
+      appendWorksheet(workbook, 'By Department', departmentSheetRows);
+      appendWorksheet(workbook, 'By Division', divisionSheetRows);
+      appendWorksheet(workbook, 'By Employee', employeeSheetRows);
+
+      if (selectedBranchId === '0' && branchRows.length > 0) {
+        appendWorksheet(
+          workbook,
+          'By Branch',
+          branchRows.map((item) => ({
+            Branch: item.branch_name || 'Unassigned',
+            Applications: item.count,
+            'Total Days': item.total_days,
+          }))
+        );
+      }
+
+      XLSX.writeFile(
+        workbook,
+        `Leave_Report_${selectedYear}_${String(selectedMonth).padStart(2, '0')}.xlsx`,
+        { compression: true }
+      );
+
+      toast.success('Report exported successfully');
+    } catch (exportError) {
+      toast.error(
+        exportError instanceof Error
+          ? exportError.message
+          : 'Failed to export report'
+      );
+    } finally {
+      setExportingWorkbook(false);
+    }
   };
 
   // Filter details by search term
@@ -236,24 +505,246 @@ export default function LeaveManagementReportPage() {
     currentPage * pageSize
   );
 
-  // Get unique leave types from report data for filter
-  const leaveTypes = useMemo(() => {
-    if (!reportData?.summary?.by_leave_type) return [];
-    return reportData.summary.by_leave_type.map((lt) => ({
-      id: lt.leave_type_id,
-      description: lt.leave_type,
-    }));
-  }, [reportData?.summary?.by_leave_type]);
+  useEffect(() => {
+    const targetEmployees = reportData?.summary.by_employee || [];
 
-  // Get unique employees from report data for filter
-  const employees = useMemo(() => {
-    if (!reportData?.summary?.by_employee) return [];
-    return reportData.summary.by_employee.map((emp) => ({
-      id: emp.employee_id,
-      employee_no: emp.employee_no,
-      name: emp.employee_name,
+    if (targetEmployees.length === 0) {
+      setEmployeeLeaveMetrics({});
+      setEmployeeLeaveMetricsLoading(false);
+      return;
+    }
+
+    let ignore = false;
+
+    const loadEmployeeLeaveMetrics = async () => {
+      setEmployeeLeaveMetricsLoading(true);
+      setEmployeeLeaveMetrics({});
+
+      try {
+        const pendingEmployeeIds = new Set(
+          targetEmployees.map((employee) => employee.employee_id)
+        );
+        const metricsByEmployee: Record<number, Record<string, EmployeeLeaveMetric>> = {};
+        let page = 1;
+        let totalPages = 1;
+
+        do {
+          const response = await getEmployeeManagementReport({
+            branch_id: selectedBranchId === '0' ? undefined : Number(selectedBranchId),
+            department_id: selectedDepartmentId ? Number(selectedDepartmentId) : undefined,
+            division_id: selectedDivisionId ? Number(selectedDivisionId) : undefined,
+            employee_status: 'all',
+            leave_year: selectedYear,
+            page,
+            limit: 5000,
+          });
+
+          if (!response.ok || !response.data?.success || !response.data.data) {
+            break;
+          }
+
+          const employeeReport = response.data.data;
+          totalPages = employeeReport.pagination.total_pages || 1;
+
+          employeeReport.employees.forEach((employee) => {
+            if (!pendingEmployeeIds.has(employee.id)) {
+              return;
+            }
+
+            metricsByEmployee[employee.id] = extractEmployeeLeaveMetrics(employee);
+            pendingEmployeeIds.delete(employee.id);
+          });
+
+          page += 1;
+        } while (page <= totalPages && pendingEmployeeIds.size > 0);
+
+        if (!ignore) {
+          setEmployeeLeaveMetrics(metricsByEmployee);
+        }
+      } catch (loadError) {
+        if (!ignore) {
+          setEmployeeLeaveMetrics({});
+        }
+
+        console.error('Failed to load employee leave metrics', loadError);
+      } finally {
+        if (!ignore) {
+          setEmployeeLeaveMetricsLoading(false);
+        }
+      }
+    };
+
+    loadEmployeeLeaveMetrics();
+
+    return () => {
+      ignore = true;
+    };
+  }, [reportData, selectedBranchId, selectedDepartmentId, selectedDivisionId, selectedYear]);
+
+  const entitlementColumns = useMemo<EntitlementColumn[]>(() => {
+    const columns = new Map<string, EntitlementColumn>();
+
+    reportData?.summary.by_leave_type.forEach((item) => {
+      const key = normalizeLeaveTypeKey(item.leave_type || item.leave_type_code);
+      columns.set(key, {
+        key,
+        name: item.leave_type,
+        code: item.leave_type_code,
+      });
+    });
+
+    Object.values(employeeLeaveMetrics).forEach((metrics) => {
+      Object.entries(metrics).forEach(([key, metric]) => {
+        if (!columns.has(key)) {
+          columns.set(key, {
+            key,
+            name: metric.leaveTypeName,
+            code: metric.leaveTypeCode,
+          });
+        }
+      });
+    });
+
+    return Array.from(columns.values());
+  }, [employeeLeaveMetrics, reportData?.summary.by_leave_type]);
+
+  const breakdownMaps = useMemo(() => {
+    const byStatus = new Map<string, GroupBreakdown>();
+    const byDepartment = new Map<string, GroupBreakdown>();
+    const byDivision = new Map<string, GroupBreakdown>();
+    const byBranch = new Map<string, GroupBreakdown>();
+
+    for (const item of reportData?.details || []) {
+      const leaveTypeKey = normalizeLeaveTypeKey(item.leave_type || item.leave_type_code);
+      const statusKey = item.status_id?.toString() || item.status_code || item.status;
+      const departmentKey =
+        item.department_id !== null && item.department_id !== undefined
+          ? item.department_id.toString()
+          : item.department_name || 'unassigned_department';
+      const divisionKey =
+        item.division_id !== null && item.division_id !== undefined
+          ? item.division_id.toString()
+          : item.division_name || 'unassigned_division';
+      const branchKey = reportData?.branch.id?.toString() || reportData?.branch.name || 'branch';
+
+      updateBreakdownMap(byStatus, statusKey, leaveTypeKey, item.total_days);
+      updateBreakdownMap(byDepartment, departmentKey, leaveTypeKey, item.total_days);
+      updateBreakdownMap(byDivision, divisionKey, leaveTypeKey, item.total_days);
+      updateBreakdownMap(byBranch, branchKey, leaveTypeKey, item.total_days);
+    }
+
+    return {
+      byStatus,
+      byDepartment,
+      byDivision,
+      byBranch,
+    };
+  }, [reportData]);
+
+  const statusRows = useMemo(() => {
+    return (reportData?.summary.by_status || []).map((item) => {
+      const breakdown =
+        breakdownMaps.byStatus.get(item.status_id.toString()) ||
+        breakdownMaps.byStatus.get(item.status_code) ||
+        createEmptyBreakdown();
+
+      return {
+        ...item,
+        entitlementCounts: breakdown.entitlementCounts,
+      };
+    });
+  }, [breakdownMaps.byStatus, reportData?.summary.by_status]);
+
+  const departmentRows = useMemo(() => {
+    return (reportData?.summary.by_department || []).map((item, index) => {
+      const breakdown =
+        breakdownMaps.byDepartment.get(
+          item.department_id !== null && item.department_id !== undefined
+            ? item.department_id.toString()
+            : item.department_name || `department-${index}`
+        ) || createEmptyBreakdown();
+
+      return {
+        ...item,
+        entitlementCounts: breakdown.entitlementCounts,
+      };
+    });
+  }, [breakdownMaps.byDepartment, reportData?.summary.by_department]);
+
+  const divisionRows = useMemo(() => {
+    return (reportData?.summary.by_division || []).map((item, index) => {
+      const breakdown =
+        breakdownMaps.byDivision.get(
+          item.division_id !== null && item.division_id !== undefined
+            ? item.division_id.toString()
+            : item.division_name || `division-${index}`
+        ) || createEmptyBreakdown();
+
+      return {
+        ...item,
+        entitlementCounts: breakdown.entitlementCounts,
+      };
+    });
+  }, [breakdownMaps.byDivision, reportData?.summary.by_division]);
+
+  const branchRows = useMemo(() => {
+    return (reportData?.summary.by_branch || []).map((item, index) => {
+      const breakdown =
+        breakdownMaps.byBranch.get(
+          item.branch_id !== null && item.branch_id !== undefined
+            ? item.branch_id.toString()
+            : item.branch_name || `branch-${index}`
+        ) || createEmptyBreakdown();
+
+      return {
+        ...item,
+        entitlementCounts: breakdown.entitlementCounts,
+      };
+    });
+  }, [breakdownMaps.byBranch, reportData?.summary.by_branch]);
+
+  const leaveTypeRows = useMemo(() => {
+    const totalApplications = reportData?.summary.total_applications || 0;
+    const balanceTotals = entitlementColumns.reduce<Record<string, number>>((totals, column) => {
+      totals[column.key] = 0;
+      return totals;
+    }, {});
+
+    Object.values(employeeLeaveMetrics).forEach((employeeMetricsByType) => {
+      Object.entries(employeeMetricsByType).forEach(([key, metric]) => {
+        balanceTotals[key] = (balanceTotals[key] || 0) + metric.balanceDays;
+      });
+    });
+
+    return (reportData?.summary.by_leave_type || []).map((item) => {
+      const key = normalizeLeaveTypeKey(item.leave_type || item.leave_type_code);
+      const percentage =
+        totalApplications > 0 ? (item.count / totalApplications) * 100 : 0;
+
+      return {
+        ...item,
+        key,
+        percentage,
+        availableBalance: balanceTotals[key] || 0,
+      };
+    });
+  }, [employeeLeaveMetrics, entitlementColumns, reportData?.summary]);
+
+  const employeeRows = useMemo(() => {
+    return (reportData?.summary.by_employee || []).map((item) => ({
+      ...item,
+      leaveMetrics: employeeLeaveMetrics[item.employee_id] || {},
     }));
-  }, [reportData?.summary?.by_employee]);
+  }, [employeeLeaveMetrics, reportData?.summary.by_employee]);
+
+  const leaveTypeChartData = useMemo(() => {
+    return leaveTypeRows.map((item) => ({
+      leave_type: item.leave_type,
+      applications: item.count,
+      available_balance: item.availableBalance,
+      percentage: Number(item.percentage.toFixed(2)),
+    }));
+  }, [leaveTypeRows]);
 
   // Format date
   const formatDate = (dateString: string) => {
@@ -314,10 +805,10 @@ export default function LeaveManagementReportPage() {
               <Button
                 variant="outline"
                 onClick={handleExport}
-                disabled={!reportData || exporting}
+                disabled={!reportData || exportingWorkbook || employeeLeaveMetricsLoading}
               >
                 <Download className="h-4 w-4 mr-2" />
-                {exporting ? 'Exporting...' : 'Export Excel'}
+                {exportingWorkbook ? 'Exporting...' : 'Export Excel'}
               </Button>
             </div>
           </div>
@@ -872,17 +1363,22 @@ export default function LeaveManagementReportPage() {
                     <CardTitle className="text-base">Summary by Status</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="rounded-md border">
-                      <Table>
+                    <div className="overflow-x-auto rounded-md border">
+                      <Table className="min-w-max">
                         <TableHeader>
                           <TableRow>
                             <TableHead>Status</TableHead>
                             <TableHead className="text-center">Applications</TableHead>
                             <TableHead className="text-center">Total Days</TableHead>
+                            {entitlementColumns.map((column) => (
+                              <TableHead key={column.key} className="text-center">
+                                {column.name} Count
+                              </TableHead>
+                            ))}
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {reportData.summary.by_status.map((item) => (
+                          {statusRows.map((item) => (
                             <TableRow key={item.status_id}>
                               <TableCell>
                                 {getStatusBadge(item.status_code, item.status)}
@@ -891,6 +1387,11 @@ export default function LeaveManagementReportPage() {
                                 {item.count}
                               </TableCell>
                               <TableCell className="text-center">{item.total_days}</TableCell>
+                              {entitlementColumns.map((column) => (
+                                <TableCell key={column.key} className="text-center">
+                                  {item.entitlementCounts[column.key] || 0}
+                                </TableCell>
+                              ))}
                             </TableRow>
                           ))}
                         </TableBody>
@@ -902,33 +1403,103 @@ export default function LeaveManagementReportPage() {
 
               {/* By Leave Type Tab */}
               <TabsContent value="by-leave-type">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Summary by Leave Type</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="rounded-md border">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Leave Type</TableHead>
-                            <TableHead className="text-center">Applications</TableHead>
-                            <TableHead className="text-center">Total Days</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {reportData.summary.by_leave_type.map((item) => (
-                            <TableRow key={item.leave_type_id}>
-                              <TableCell className="font-medium">{item.leave_type}</TableCell>
-                              <TableCell className="text-center">{item.count}</TableCell>
-                              <TableCell className="text-center">{item.total_days}</TableCell>
+                <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">Summary by Leave Type</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="overflow-x-auto rounded-md border">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Leave Type</TableHead>
+                              <TableHead className="text-center">Applications</TableHead>
+                              <TableHead className="text-center">Total Days</TableHead>
+                              <TableHead className="text-center">Percentage</TableHead>
                             </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </div>
-                  </CardContent>
-                </Card>
+                          </TableHeader>
+                          <TableBody>
+                            {leaveTypeRows.map((item) => (
+                              <TableRow key={item.leave_type_id}>
+                                <TableCell className="font-medium">{item.leave_type}</TableCell>
+                                <TableCell className="text-center">{item.count}</TableCell>
+                                <TableCell className="text-center">{item.total_days}</TableCell>
+                                <TableCell className="text-center">
+                                  {formatPercentage(item.percentage)}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">
+                        Leave Days Taken Trend By Leave Type
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      {leaveTypeChartData.length === 0 ? (
+                        <div className="flex h-[320px] items-center justify-center text-sm text-muted-foreground">
+                          No leave type chart data available
+                        </div>
+                      ) : (
+                        <div className="h-[320px]">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart
+                              data={leaveTypeChartData}
+                              margin={{ top: 12, right: 16, left: 0, bottom: 20 }}
+                            >
+                              <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                              <XAxis
+                                dataKey="leave_type"
+                                angle={-20}
+                                textAnchor="end"
+                                height={70}
+                                interval={0}
+                                tickLine={false}
+                                axisLine={false}
+                              />
+                              <YAxis tickLine={false} axisLine={false} />
+                              <Tooltip
+                                formatter={(value: number, name: string) => [
+                                  name === 'available_balance'
+                                    ? `${value} days`
+                                    : value,
+                                  name === 'available_balance'
+                                    ? 'Available Entitlement Balance'
+                                    : 'Applications',
+                                ]}
+                              />
+                              <Bar
+                                dataKey="applications"
+                                name="Applications"
+                                radius={[6, 6, 0, 0]}
+                              >
+                                {leaveTypeChartData.map((item, index) => (
+                                  <Cell
+                                    key={`${item.leave_type}-${index}`}
+                                    fill={CHART_COLORS[index % CHART_COLORS.length]}
+                                  />
+                                ))}
+                              </Bar>
+                              <Bar
+                                dataKey="available_balance"
+                                name="Available Entitlement Balance"
+                                fill="#cbd5e1"
+                                radius={[6, 6, 0, 0]}
+                              />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
               </TabsContent>
 
               {/* By Department Tab */}
@@ -938,30 +1509,43 @@ export default function LeaveManagementReportPage() {
                     <CardTitle className="text-base">Summary by Department</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="rounded-md border">
-                      <Table>
+                    <div className="overflow-x-auto rounded-md border">
+                      <Table className="min-w-max">
                         <TableHeader>
                           <TableRow>
                             <TableHead>Department</TableHead>
                             <TableHead className="text-center">Applications</TableHead>
                             <TableHead className="text-center">Total Days</TableHead>
+                            {entitlementColumns.map((column) => (
+                              <TableHead key={column.key} className="text-center">
+                                {column.name} Count
+                              </TableHead>
+                            ))}
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {reportData.summary.by_department?.length === 0 ? (
+                          {departmentRows.length === 0 ? (
                             <TableRow>
-                              <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
+                              <TableCell
+                                colSpan={3 + entitlementColumns.length}
+                                className="text-center py-8 text-muted-foreground"
+                              >
                                 No department data available
                               </TableCell>
                             </TableRow>
                           ) : (
-                            reportData.summary.by_department?.map((item, index) => (
+                            departmentRows.map((item, index) => (
                               <TableRow key={item.department_id || `dept-${index}`}>
                                 <TableCell className="font-medium">
                                   {item.department_name || 'Unassigned'}
                                 </TableCell>
                                 <TableCell className="text-center">{item.count}</TableCell>
                                 <TableCell className="text-center">{item.total_days}</TableCell>
+                                {entitlementColumns.map((column) => (
+                                  <TableCell key={column.key} className="text-center">
+                                    {item.entitlementCounts[column.key] || 0}
+                                  </TableCell>
+                                ))}
                               </TableRow>
                             ))
                           )}
@@ -979,30 +1563,43 @@ export default function LeaveManagementReportPage() {
                     <CardTitle className="text-base">Summary by Division</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="rounded-md border">
-                      <Table>
+                    <div className="overflow-x-auto rounded-md border">
+                      <Table className="min-w-max">
                         <TableHeader>
                           <TableRow>
                             <TableHead>Division</TableHead>
                             <TableHead className="text-center">Applications</TableHead>
                             <TableHead className="text-center">Total Days</TableHead>
+                            {entitlementColumns.map((column) => (
+                              <TableHead key={column.key} className="text-center">
+                                {column.name} Count
+                              </TableHead>
+                            ))}
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {reportData.summary.by_division?.length === 0 ? (
+                          {divisionRows.length === 0 ? (
                             <TableRow>
-                              <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
+                              <TableCell
+                                colSpan={3 + entitlementColumns.length}
+                                className="text-center py-8 text-muted-foreground"
+                              >
                                 No division data available
                               </TableCell>
                             </TableRow>
                           ) : (
-                            reportData.summary.by_division?.map((item, index) => (
+                            divisionRows.map((item, index) => (
                               <TableRow key={item.division_id || `div-${index}`}>
                                 <TableCell className="font-medium">
                                   {item.division_name || 'Unassigned'}
                                 </TableCell>
                                 <TableCell className="text-center">{item.count}</TableCell>
                                 <TableCell className="text-center">{item.total_days}</TableCell>
+                                {entitlementColumns.map((column) => (
+                                  <TableCell key={column.key} className="text-center">
+                                    {item.entitlementCounts[column.key] || 0}
+                                  </TableCell>
+                                ))}
                               </TableRow>
                             ))
                           )}
@@ -1017,11 +1614,18 @@ export default function LeaveManagementReportPage() {
               <TabsContent value="by-employee">
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-base">Summary by Employee</CardTitle>
+                    <div className="flex items-center justify-between gap-4">
+                      <CardTitle className="text-base">Summary by Employee</CardTitle>
+                      {employeeLeaveMetricsLoading && (
+                        <p className="text-sm text-muted-foreground">
+                          Loading leave entitlement balances...
+                        </p>
+                      )}
+                    </div>
                   </CardHeader>
                   <CardContent>
-                    <div className="rounded-md border">
-                      <Table>
+                    <div className="overflow-x-auto rounded-md border">
+                      <Table className="min-w-max">
                         <TableHeader>
                           <TableRow>
                             <TableHead>Employee No</TableHead>
@@ -1030,10 +1634,15 @@ export default function LeaveManagementReportPage() {
                             <TableHead>Division</TableHead>
                             <TableHead className="text-center">Applications</TableHead>
                             <TableHead className="text-center">Total Days</TableHead>
+                            {entitlementColumns.map((column) => (
+                              <TableHead key={column.key} className="text-center">
+                                {column.name} (used/balance)
+                              </TableHead>
+                            ))}
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {reportData.summary.by_employee.map((item) => (
+                          {employeeRows.map((item) => (
                             <TableRow key={item.employee_id}>
                               <TableCell className="font-medium">{item.employee_no}</TableCell>
                               <TableCell>{item.employee_name}</TableCell>
@@ -1041,6 +1650,17 @@ export default function LeaveManagementReportPage() {
                               <TableCell>{item.division_name || '-'}</TableCell>
                               <TableCell className="text-center">{item.total_applications}</TableCell>
                               <TableCell className="text-center">{item.total_days}</TableCell>
+                              {entitlementColumns.map((column) => {
+                                const metric = item.leaveMetrics[column.key];
+
+                                return (
+                                  <TableCell key={column.key} className="text-center">
+                                    {metric
+                                      ? `${metric.usedDays}/${metric.balanceDays}`
+                                      : '-'}
+                                  </TableCell>
+                                );
+                              })}
                             </TableRow>
                           ))}
                         </TableBody>
@@ -1067,14 +1687,14 @@ export default function LeaveManagementReportPage() {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {reportData.summary.by_branch?.length === 0 ? (
+                          {branchRows.length === 0 ? (
                             <TableRow>
                               <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
                                 No division data available
                               </TableCell>
                             </TableRow>
                           ) : (
-                            reportData.summary.by_branch?.map((item, index) => (
+                            branchRows.map((item, index) => (
                               <TableRow key={item.branch_id || `div-${index}`}>
                                 <TableCell className="font-medium">
                                   {item.branch_name || 'Unassigned'}
