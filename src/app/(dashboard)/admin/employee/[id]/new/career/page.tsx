@@ -228,7 +228,7 @@ export default function NewCareerHistoryPage() {
                 <>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="company_id">Company</Label>
+                      <Label htmlFor="company_id">Company <span className="text-red-500">*</span></Label>
                       <Select
                         value={formData.company_id}
                         onValueChange={(value) =>
@@ -252,7 +252,7 @@ export default function NewCareerHistoryPage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="job_title_id">Job Title</Label>
+                      <Label htmlFor="job_title_id">Job Title <span className="text-red-500">*</span></Label>
                       <Select
                         value={formData.job_title_id}
                         onValueChange={(value) =>
@@ -346,28 +346,32 @@ export default function NewCareerHistoryPage() {
 
                     {/* Start Salary */}
                     <div className="space-y-2">
-                      <Label htmlFor="start_salary">Start Salary</Label>
-                      <Input
-                        id="start_salary"
-                        value={formData.start_salary}
-                        onChange={(e) =>
-                          setFormData({ ...formData, start_salary: e.target.value })
-                        }
-                        placeholder="Enter your start salary"
-                      />
-                    </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <Label htmlFor="start_salary">Start Salary</Label>
+                          <Input
+                            id="start_salary"
+                            value={formData.start_salary}
+                            onChange={(e) =>
+                              setFormData({ ...formData, start_salary: e.target.value })
+                            }
+                            placeholder="Enter your start salary"
+                          />
+                        </div>
 
-                    {/* End Salary */}
-                    <div className="space-y-2">
-                      <Label htmlFor="end_salary">End Salary</Label>
-                      <Input
-                        id="end_salary"
-                        value={formData.end_salary}
-                        onChange={(e) =>
-                          setFormData({ ...formData, end_salary: e.target.value })
-                        }
-                        placeholder="Enter your end salary"
-                      />
+                        {/* End Salary */}
+                        <div className="space-y-1">
+                          <Label htmlFor="end_salary">End Salary</Label>
+                          <Input
+                            id="end_salary"
+                            value={formData.end_salary}
+                            onChange={(e) =>
+                              setFormData({ ...formData, end_salary: e.target.value })
+                            }
+                            placeholder="Enter your end salary"
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </>
@@ -377,7 +381,7 @@ export default function NewCareerHistoryPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="external_company_name">
-                        Company Name
+                        Company Name <span className="text-red-500">*</span>
                       </Label>
                       <Input
                         id="external_company_name"
@@ -393,7 +397,7 @@ export default function NewCareerHistoryPage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="custom_job_title">Job Title</Label>
+                      <Label htmlFor="custom_job_title">Job Title <span className="text-red-500">*</span></Label>
                       <Input
                         id="custom_job_title"
                         value={formData.custom_job_title}
@@ -455,7 +459,7 @@ export default function NewCareerHistoryPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="start_date">Start Date</Label>
+                  <Label htmlFor="start_date">Start Date <span className="text-red-500">*</span></Label>
                   <Input
                     id="start_date"
                     type="date"
@@ -467,7 +471,7 @@ export default function NewCareerHistoryPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="end_date">End Date</Label>
+                  <Label htmlFor="end_date">End Date <span className="text-red-500">*</span></Label>
                   <Input
                     id="end_date"
                     type="date"

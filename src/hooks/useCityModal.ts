@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 export interface CityEntry {
+  id?: number; 
   state: string;
   city: string;
 }
@@ -18,18 +19,16 @@ export function useCityModal() {
     setEditIndex(null);
   };
 
-  const handleSave = () => {
+  const handleSave = (newId?: number) => { // accept id from API response
     if (!form.state || !form.city) return;
 
     if (editIndex !== null) {
-      // Update existing entry
       setCityList((prev) =>
-        prev.map((item, i) => (i === editIndex ? form : item))
+        prev.map((item, i) => (i === editIndex ? { ...form } : item))
       );
       setEditIndex(null);
     } else {
-      // Add new entry
-      setCityList((prev) => [...prev, form]);
+      setCityList((prev) => [...prev, { ...form, id: newId }]); // store id
     }
 
     setForm({ state: "", city: "" });

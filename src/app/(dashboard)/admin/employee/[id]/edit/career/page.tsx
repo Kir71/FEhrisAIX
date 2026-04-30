@@ -100,17 +100,17 @@ export default function EditCareerHistoryPage() {
         department_id: selectedCareer.department_id?.toString() || '',
         division_id: selectedCareer.division_id?.toString() || '',
         branch_id: selectedCareer.branch_id?.toString() || '',
-        start_salary: selectedCareer.start_salary 
-          ? (Number (selectedCareer.start_salary) / 100).toLocaleString('en-MY', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            }) 
+        start_salary: selectedCareer.start_salary
+          ? (Number(selectedCareer.start_salary) / 100).toLocaleString('en-MY', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })
           : '',
-        end_salary: selectedCareer.end_salary 
-          ? (Number (selectedCareer.end_salary) / 100).toLocaleString('en-MY', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            }) 
+        end_salary: selectedCareer.end_salary
+          ? (Number(selectedCareer.end_salary) / 100).toLocaleString('en-MY', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })
           : '',
         start_date: selectedCareer.start_date
           ? selectedCareer.start_date.split('T')[0]
@@ -139,10 +139,10 @@ export default function EditCareerHistoryPage() {
         work_model_id: formData.work_model_id
           ? Number(formData.work_model_id)
           : null,
-        start_salary: formData.start_salary 
+        start_salary: formData.start_salary
           ? Math.round(Number(formData.start_salary.replace(/[^0-9.]/g, '')) * 100)
           : null,
-        end_salary: formData.end_salary 
+        end_salary: formData.end_salary
           ? Math.round(Number(formData.end_salary.replace(/[^0-9.]/g, '')) * 100)
           : null,
         start_date: formData.start_date,
@@ -279,7 +279,7 @@ export default function EditCareerHistoryPage() {
                 <>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="company_id">Company</Label>
+                      <Label htmlFor="company_id">Company <span className="text-red-500">*</span></Label>
                       <Select
                         value={formData.company_id}
                         onValueChange={(value) =>
@@ -303,7 +303,7 @@ export default function EditCareerHistoryPage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="job_title_id">Job Title</Label>
+                      <Label htmlFor="job_title_id">Job Title <span className="text-red-500">*</span></Label>
                       <Select
                         value={formData.job_title_id}
                         onValueChange={(value) =>
@@ -451,7 +451,7 @@ export default function EditCareerHistoryPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="external_company_name">
-                        Company Name
+                        Company Name <span className="text-red-500">*</span>
                       </Label>
                       <Input
                         id="external_company_name"
@@ -467,7 +467,7 @@ export default function EditCareerHistoryPage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="custom_job_title">Job Title</Label>
+                      <Label htmlFor="custom_job_title">Job Title <span className="text-red-500">*</span></Label>
                       <Input
                         id="custom_job_title"
                         value={formData.custom_job_title}
@@ -478,6 +478,31 @@ export default function EditCareerHistoryPage() {
                           })
                         }
                         placeholder="Enter job title"
+                      />
+                    </div>
+                    {/* Start Salary */}
+                    <div className="space-y-2">
+                      <Label htmlFor="start_salary">Start Salary</Label>
+                      <Input
+                        id="start_salary"
+                        value={formData.start_salary}
+                        onChange={(e) =>
+                          setFormData({ ...formData, start_salary: e.target.value })
+                        }
+                        placeholder="Enter your start salary"
+                      />
+                    </div>
+
+                    {/* End Salary */}
+                    <div className="space-y-2">
+                      <Label htmlFor="end_salary">End Salary</Label>
+                      <Input
+                        id="end_salary"
+                        value={formData.end_salary}
+                        onChange={(e) =>
+                          setFormData({ ...formData, end_salary: e.target.value })
+                        }
+                        placeholder="Enter your end salary"
                       />
                     </div>
                   </div>
@@ -529,7 +554,7 @@ export default function EditCareerHistoryPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="start_date">Start Date</Label>
+                  <Label htmlFor="start_date">Start Date <span className="text-red-500">*</span></Label>
                   <Input
                     id="start_date"
                     type="date"
@@ -541,7 +566,7 @@ export default function EditCareerHistoryPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="end_date">End Date</Label>
+                  <Label htmlFor="end_date">End Date <span className="text-red-500">*</span></Label>
                   <Input
                     id="end_date"
                     type="date"

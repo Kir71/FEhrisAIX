@@ -174,7 +174,7 @@ export default function EditEducationPage() {
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                  <Label htmlFor="institution_name">Institution Name</Label>
+                  <Label htmlFor="institution_name">Institution Name <span className="text-red-500">*</span></Label>
                   <Input
                     id="institution_name"
                     value={formData.institution_name}
@@ -190,7 +190,7 @@ export default function EditEducationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="country_id">Country</Label>
+                  <Label htmlFor="country_id">Country <span className="text-red-500">*</span></Label>
                   <select
                     id="country_id"
                     value={formData.country_id}
@@ -203,7 +203,7 @@ export default function EditEducationPage() {
                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                     required
                   >
-                    <option value="">Select a country</option>
+                    <option value="">Select a country </option>
                     {countries.map((country) => (
                       <option key={country.id} value={country.id}>
                         {country.name}
@@ -213,7 +213,7 @@ export default function EditEducationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="qualification_id">Qualification</Label>
+                  <Label htmlFor="qualification_id">Qualification <span className="text-red-500">*</span></Label>
                   <select
                     id="qualification_id"
                     value={formData.qualification_id}
@@ -236,7 +236,7 @@ export default function EditEducationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="field_of_study">Field of Study</Label>
+                  <Label htmlFor="field_of_study">Field of Study <span className="text-red-500">*</span></Label>
                   <Input
                     id="field_of_study"
                     value={formData.field_of_study}
@@ -252,7 +252,7 @@ export default function EditEducationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="start_date">Start Date</Label>
+                  <Label htmlFor="start_date">Start Date <span className="text-red-500">*</span></Label>
                   <Input
                     id="start_date"
                     type="date"
@@ -265,7 +265,7 @@ export default function EditEducationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="end_date">End Date</Label>
+                  <Label htmlFor="end_date">End Date <span className="text-red-500">*</span></Label>
                   <Input
                     id="end_date"
                     type="date"

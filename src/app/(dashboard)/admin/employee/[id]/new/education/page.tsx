@@ -111,7 +111,7 @@ export default function NewEducationPage() {
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="institution_name">Institution Name</Label>
+                  <Label htmlFor="institution_name">Institution Name <span className="text-red-500">*</span></Label>
                   <Input
                     id="institution_name"
                     value={formData.institution_name}
@@ -127,7 +127,7 @@ export default function NewEducationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="country_id">Country</Label>
+                  <Label htmlFor="country_id">Country <span className="text-red-500">*</span></Label>
                   <Select
                     value={formData.country_id}
                     onValueChange={(value) =>
@@ -152,7 +152,7 @@ export default function NewEducationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="qualification_id">Qualification</Label>
+                  <Label htmlFor="qualification_id">Qualification <span className="text-red-500">*</span></Label>
                   <Select
                     value={formData.qualification_id}
                     onValueChange={(value) =>
@@ -174,7 +174,7 @@ export default function NewEducationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="field_of_study">Field of Study</Label>
+                  <Label htmlFor="field_of_study">Field of Study <span className="text-red-500">*</span></Label>
                   <Input
                     id="field_of_study"
                     value={formData.field_of_study}
@@ -190,7 +190,7 @@ export default function NewEducationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="start_date">Start Date</Label>
+                  <Label htmlFor="start_date">Start Date <span className="text-red-500">*</span></Label>
                   <Input
                     id="start_date"
                     type="date"
@@ -203,7 +203,7 @@ export default function NewEducationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="end_date">End Date</Label>
+                  <Label htmlFor="end_date">End Date <span className="text-red-500">*</span></Label>
                   <Input
                     id="end_date"
                     type="date"

@@ -366,6 +366,7 @@ export default function EditAddressPage() {
                 onEdit={cityModal.handleEdit}
                 onDelete={cityModal.handleDelete}
                 stateList={states}
+                onSuccess={async () => await getFnCities()}
               />
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

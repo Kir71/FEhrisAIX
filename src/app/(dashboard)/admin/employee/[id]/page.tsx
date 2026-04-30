@@ -144,6 +144,7 @@ export default function EmployeeDetailPage() {
   const { getEmployeeCompleteProfile, completeProfile, loading } =
     useEmployeeStore();
   const [error, setError] = useState<string | null>(null);
+  const earnedLeaveResigned = completeProfile?.earned_leave_resigned;
 
   const {
     isUploading: isImageUploading,
@@ -2344,35 +2345,37 @@ export default function EmployeeDetailPage() {
                   {/* Earned Leave Sub-tab - Placeholder */}
                   <TabsContent value="earned" className="space-y-4">
                     <div className="flex items-center justify-between mb-4">
-                      <p className="text-sm font-semibold">
+                      {/* <p className="text-sm font-semibold">
                         Year: {new Date().getFullYear()}
-                      </p>
-                      {/* <Badge variant="outline" className="text-xs bg-gray-100">
-                        Coming Soon
-                      </Badge> */}
+                      </p> */}
                     </div>
 
-                   
-                      <div className="mt-4 p-4 bg-white rounded-lg border">
-                        <div className="grid grid-cols-4 gap-4 text-center">
-                          <div>
-                            <p className="text-xs text-muted-foreground">Resigned Year</p>
-                            <p className="text-lg font-bold text-gray-400">2026</p>
-                          </div>
-                          <div>
-                            <p className="text-xs text-muted-foreground">Resigned Date</p>
-                            <p className="text-lg font-bold text-gray-400">dd/mm/yyyy</p>
-                          </div>
-                          <div>
-                            <p className="text-xs text-muted-foreground">Remaining Earn Leave (Day)</p>
-                            <p className="text-lg font-bold text-gray-400">-- days</p>
-                          </div>
-                          <div>
-                            <p className="text-xs text-muted-foreground">Full Year Entitlement</p>
-                            <p className="text-lg font-bold text-gray-400">-- days</p>
-                          </div>
+                    <div className="mt-4 p-4 bg-white rounded-lg border">
+                      <div className="grid grid-cols-3 gap-4 text-center">
+                        <div>
+                          <p className="text-xs text-muted-foreground">Resigned Year</p>
+                          <p className="text-lg font-bold text-black">
+                            {earnedLeaveResigned?.year ?? '—-'}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Resigned Date</p>
+                          <p className="text-lg font-bold text-black">
+                            {employmentInfo?.resigned_date
+                              ? new Date(employmentInfo.resigned_date).toLocaleDateString('en-GB') // dd/mm/yyyy
+                              : '--'}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Remaining Earn Leave (Day)</p>
+                          <p className="text-lg font-bold text-black">
+                            {earnedLeaveResigned?.earned_resigned_days
+                              ? `${parseFloat(earnedLeaveResigned.earned_resigned_days)} days`
+                              : '--'}
+                          </p>
                         </div>
                       </div>
+                    </div>
 
                     {/* <div className="border border-dashed rounded-lg p-6 bg-gray-50/50">
                       <div className="text-center mb-6">

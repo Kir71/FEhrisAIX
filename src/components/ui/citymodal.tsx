@@ -21,6 +21,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import type { CityEntry } from "@/hooks/useCityModal";
+import { createCity, deleteCity } from '@/services/api/city';
 
 interface CityModalProps {
   isOpen: boolean;
@@ -29,10 +30,11 @@ interface CityModalProps {
   setForm: (form: CityEntry) => void;
   cityList: CityEntry[];
   editIndex: number | null;
-  onSave: () => void;
+  onSave: (newId?: number) => void; 
   onEdit: (index: number) => void;
   onDelete: (index: number) => void;
-  stateList: { name: string }[];
+  stateList: { id: number; name: string }[];
+  onSuccess: () => Promise<void>;
 }
 
 export function CityModal({
@@ -46,6 +48,7 @@ export function CityModal({
   onEdit,
   onDelete,
   stateList,
+  onSuccess,
 }: CityModalProps) {
   const [showConfirm, setShowConfirm] = useState(false);
 
@@ -54,9 +57,43 @@ export function CityModal({
     setShowConfirm(true);
   };
 
-  const handleConfirm = () => {
-    onSave();
+  const handleConfirm = async () => {
+    const selectedState = stateList.find((s) => s.name === form.state);
+    if (!selectedState) return;
+
+    const response = await createCity({
+      state_id: selectedState.id,
+      name: form.city,
+      is_active: true,
+    });
+
+    if (response.ok) {
+      console.log('create response:', response.data); 
+      const newId = (response.data as any)?.data?.city?.id; 
+      console.log('newId:', newId);
+      onSave(newId);
+      await onSuccess();
+    }
     setShowConfirm(false);
+  };
+
+  const handleDelete = async (index: number) => {
+    const city = cityList[index];
+    console.log('city to delete:', city);
+
+    if (city.id) {
+      // has API id - call delete API
+      const response = await deleteCity(city.id);
+      console.log('delete response:', response);
+      if (response.ok) {
+        onDelete(index);
+        await onSuccess(); // refetch cities
+        //console.log('cities after refetch:', cities);
+      }
+    } else {
+      // local only entry - just remove from list
+      onDelete(index);
+    }
   };
 
   return (
@@ -134,7 +171,7 @@ export function CityModal({
                           variant="ghost"
                           size="icon"
                           className="h-7 w-7"
-                          onClick={() => onDelete(index)}
+                          onClick={() => handleDelete(index)} 
                         >
                           <Trash2 className="h-3.5 w-3.5 text-red-400" />
                         </Button>

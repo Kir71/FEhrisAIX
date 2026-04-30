@@ -173,6 +173,16 @@ export interface EmergencyContact {
   priority_order: number;
 }
 
+export interface EarnedLeaveResigned {
+  id: number;
+  employee_id: number;
+  year: number;
+  leave_type_id: number;
+  earned_resigned_days: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface SystemAccess {
   id: number;
   employee_id: number;
@@ -358,6 +368,7 @@ export interface CompleteEmployeeProfile {
   careerHistory: CareerHistory[];
   educationHistory: EducationHistory[];
   familyMembers: FamilyMember[];
+  earned_leave_resigned: EarnedLeaveResigned | null;
   workModelAssignments: WorkModelAssignment[];
   leaveEntitlements: LeaveEntitlement[];
   leaveBalances: LeaveBalance[];
@@ -584,6 +595,7 @@ interface EmployeeState {
   employees: Employee[];
   selectedEmployee: Employee | null;
   completeProfile: CompleteEmployeeProfile | null;
+  earned_leave_resigned: EarnedLeaveResigned | null;
   managers: Manager[];
   loading: boolean;
   error: string | null;
@@ -626,6 +638,7 @@ export const useEmployeeStore = create<EmployeeState>((set, get) => ({
   selectedEmployee: null,
   completeProfile: null,
   managers: [],
+  earned_leave_resigned: null,
   loading: false,
   error: null,
 

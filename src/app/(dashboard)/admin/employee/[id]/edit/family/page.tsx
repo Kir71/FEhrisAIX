@@ -231,7 +231,7 @@ export default function EditFamilyMemberPage() {
                 </div>
                 {/* Relationship */}
                 <div className="space-y-2">
-                  <Label htmlFor="relationship_id">Relationship</Label>
+                  <Label htmlFor="relationship_id">Relationship <span className="text-red-500">*</span></Label>
                   <Popover
                     open={relationshipOpen}
                     onOpenChange={setRelationshipOpen}
@@ -291,7 +291,7 @@ export default function EditFamilyMemberPage() {
 
                 {/* Full Name */}
                 <div className="space-y-2">
-                  <Label htmlFor="full_name">Full Name</Label>
+                  <Label htmlFor="full_name">Full Name <span className="text-red-500">*</span></Label>
                   <Input
                     id="full_name"
                     value={formData.full_name}
