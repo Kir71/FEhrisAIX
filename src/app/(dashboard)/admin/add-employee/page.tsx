@@ -21,7 +21,7 @@ import {
   CommandInput,
   CommandList,
 } from '@/components/ui/command';
-import { Check, ChevronsUpDown, Save, ArrowLeft } from 'lucide-react';
+import { Check, ChevronsUpDown, Save, ArrowLeft, Download, Upload, FileUp, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useRefStore } from '@/lib/stores/ref';
@@ -34,6 +34,7 @@ import { useBranchStore } from '@/lib/stores/hr/branch';
 import { PhoneInput } from '@/components/custom/phone-input';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import { useLeaveTypeStore } from '@/lib/stores/hr/leave-types';
+import { getInterviewForm, processInterviewOcr, type InterviewFormOcrResult, type OcrApiResponse } from '@/services/api/employee-creation';
 
 export default function AddEmployeePage() {
   const router = useRouter();
@@ -116,9 +117,16 @@ export default function AddEmployeePage() {
     Record<number, string>
   >({});
 
-  const [activeTab, setActiveTab] = useState('basic');
+  const [activeTab, setActiveTab] = useState('manual');
 
   const [openPopovers, setOpenPopovers] = useState<Record<string, boolean>>({});
+
+  // ── OCR state ─────────────────────────────────────────────────────────────────
+  const [ocrFile, setOcrFile]                     = useState<File | null>(null);
+  const [ocrProcessing, setOcrProcessing]         = useState(false);
+  const [ocrExtractedData, setOcrExtractedData]   = useState<InterviewFormOcrResult | null>(null);
+  const [ocrMeta, setOcrMeta]                     = useState<OcrApiResponse['ocr'] | null>(null);
+  const [ocrError, setOcrError]                   = useState<string | null>(null);
 
   const togglePopover = (key: string) => {
     setOpenPopovers((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -203,6 +211,188 @@ export default function AddEmployeePage() {
           </Command>
         </PopoverContent>
       </Popover>
+    );
+  };
+
+  // ── Step 1 fix: binary-safe download ─────────────────────────────────────────
+  const handleDownloadInterviewForm = async () => {
+    try {
+      const response = await getInterviewForm();
+
+      if (!response.ok || !response.data) {
+        throw new Error(response.error || 'Failed to download file');
+      }
+
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href     = url;
+      a.download = '[Jurunilai] Interview Application Form.pdf';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      toast.success('Interview form downloaded successfully');
+    } catch (error) {
+      console.error('Download error:', error);
+      toast.error('Failed to download interview form. Please try again.');
+    }
+  };
+
+  // ── File selection — PDF only ─────────────────────────────────────────────────
+  const handleOcrFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.type !== 'application/pdf') {
+      setOcrError('Please upload a PDF file. Fill in the form and save/print it as PDF before uploading.');
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      setOcrError('File size exceeds the 10 MB limit.');
+      return;
+    }
+
+    setOcrFile(file);
+    setOcrError(null);
+    // Reset previous results when a new file is selected
+    setOcrExtractedData(null);
+    setOcrMeta(null);
+  };
+
+  // ── Step 4: real OCR API call ─────────────────────────────────────────────────
+  const handleProcessOcr = async () => {
+    if (!ocrFile) {
+      setOcrError('Please select a PDF file to process.');
+      return;
+    }
+
+    setOcrProcessing(true);
+    setOcrError(null);
+
+    try {
+      const response = await processInterviewOcr(ocrFile);
+
+      if (!response.ok || !response.data) {
+        const msg = response.errorType === 'password_required'
+          ? 'The PDF is password protected. Please remove the password and try again.'
+          : response.error || 'OCR processing failed. Please try again.';
+        setOcrError(msg);
+        toast.error('OCR processing failed');
+        return;
+      }
+
+      setOcrExtractedData(response.data.extractedFields);
+      setOcrMeta(response.data.ocr);
+      toast.success('OCR processing completed. Please review the extracted data.');
+    } catch (error) {
+      setOcrError('An unexpected error occurred during OCR processing.');
+      toast.error('OCR processing failed');
+    } finally {
+      setOcrProcessing(false);
+    }
+  };
+
+  // ── Step 5: complete field mapping ───────────────────────────────────────────
+  const handleApplyOcrData = () => {
+    if (!ocrExtractedData) return;
+
+    // ── Name: split full_name into first + last ───────────────────────────────
+    const nameParts   = (ocrExtractedData.full_name || '').trim().split(/\s+/);
+    const firstName   = nameParts[0]              || currentEmployee.first_name  || '';
+    const lastName    = nameParts.slice(1).join(' ') || currentEmployee.last_name   || '';
+
+    // ── Gender: match description to code ────────────────────────────────────
+    const matchedGender = genders.find(
+      (g) => g.description.toLowerCase() === (ocrExtractedData.gender || '').toLowerCase()
+    );
+
+    // ── Race: match description to code ──────────────────────────────────────
+    const matchedRace = races.find(
+      (r) => r.description.toLowerCase().includes((ocrExtractedData.race || '').toLowerCase())
+    );
+
+    // ── Qualification: match description to code ──────────────────────────────
+    const qualMap: Record<string, string> = {
+      "diploma"         : "DIP",
+      "certificate"     : "CERT",
+      "stpm"            : "STPM",
+      "spm"             : "SPM",
+      "bachelor's degree": "BCS",
+      "master's degree" : "MCS",
+      "doctorate"       : "PHD",
+    };
+    const qualKey     = (ocrExtractedData.highest_qualification || '').toLowerCase();
+    const qualCode    = qualMap[qualKey] || qualifications.find(
+      (q) => q.description.toLowerCase() === qualKey
+    )?.code || currentEmployee.qualification || '';
+
+    // ── Apply personal info ───────────────────────────────────────────────────
+    updateCurrentEmployee({
+      first_name    : firstName,
+      last_name     : lastName,
+      email         : ocrExtractedData.email         || currentEmployee.email         || '',
+      phone         : ocrExtractedData.contact_number || currentEmployee.phone         || '',
+      nric          : (ocrExtractedData.nric_no || '').replace(/\D/g, ''),
+      gender        : matchedGender?.code             || currentEmployee.gender        || '',
+      birthDate     : ocrExtractedData.date_of_birth  || currentEmployee.birthDate     || '',
+      race          : matchedRace?.code               || currentEmployee.race          || '',
+      qualification : qualCode,
+    });
+
+    // ── Apply employment history → addCareer ─────────────────────────────────
+    if (ocrExtractedData.employment_history?.length > 0) {
+      ocrExtractedData.employment_history.forEach((job) => {
+        addCareer({
+          employer         : job.employer        || '',
+          position         : job.position        || '',
+          employment_type  : job.employment_type || '',
+          start_date       : job.start_date      || '',
+          end_date         : job.end_date        || '',
+          start_salary     : job.start_salary    || '',
+          end_salary       : job.end_salary      || '',
+          responsibilities : job.responsibilities || '',
+          achievements     : job.achievements    || '',
+        });
+      });
+    }
+
+    // ── Apply education → addEducation ────────────────────────────────────────
+    if (ocrExtractedData.highest_qualification) {
+      addEducation({
+        qualification : ocrExtractedData.highest_qualification || '',
+        institution   : ocrExtractedData.institution           || '',
+        start_date    : ocrExtractedData.education_start_date  || '',
+        end_date      : ocrExtractedData.education_end_date    || '',
+        grade_type    : ocrExtractedData.grade_type            || '',
+        grade_value   : ocrExtractedData.grade_value           || '',
+        status        : ocrExtractedData.education_status      || '',
+      });
+    }
+
+    // ── Apply family members → addFamilyMember ────────────────────────────────
+    if (ocrExtractedData.family_members?.length > 0) {
+      ocrExtractedData.family_members.forEach((member) => {
+        addFamilyMember({
+          name           : member.name           || '',
+          nric_no        : member.nric_no        || '',
+          date_of_birth  : member.date_of_birth  || '',
+          relationship   : member.relationship   || '',
+          contact_number : member.contact_number || '',
+          occupation     : member.occupation     || '',
+          employer       : member.employer       || '',
+          education      : member.education      || '',
+          address        : member.address        || '',
+        });
+      });
+    }
+
+    setActiveTab('manual');
+    toast.success(
+      'OCR data applied. Please review all fields and fill in any missing information before saving.'
     );
   };
 
@@ -481,26 +671,19 @@ export default function AddEmployeePage() {
 
   return (
     <div className="min-h-screen bg-background pb-20">
-      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <Button variant="outline" size="sm" onClick={handleBack}>
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
-
       <div className="p-6 bg-white">
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="inline-flex">
-            <TabsTrigger value="basic">Basic Info</TabsTrigger>
-          </TabsList>
+        <Card>
+          <CardHeader>
+            <CardTitle>Add Employee</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Tabs value={activeTab} onValueChange={setActiveTab}>
+              <TabsList className="inline-flex">
+                <TabsTrigger value="manual">Manual</TabsTrigger>
+                <TabsTrigger value="ocr">OCR</TabsTrigger>
+              </TabsList>
 
-          <TabsContent value="basic" className="space-y-6 mt-6">
+          <TabsContent value="manual" className="space-y-6 mt-6">
             <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
               <CardHeader>
                 <CardTitle className="text-blue-900 flex items-center gap-2">
@@ -986,7 +1169,286 @@ export default function AddEmployeePage() {
               </CardContent>
             </Card> */}
           </TabsContent>
+
+          <TabsContent value="ocr" className="space-y-6 mt-6">
+
+            {/* Download section */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Download className="h-5 w-5 text-blue-600" />
+                  Step 1 — Download Interview Form
+                </CardTitle>
+                <p className="text-sm text-gray-600 mt-1">
+                  Download the PDF form, fill it in, then upload the completed copy below.
+                </p>
+              </CardHeader>
+              <CardContent>
+                <Button onClick={handleDownloadInterviewForm} className="bg-blue-600 hover:bg-blue-700 text-white">
+                  <Download className="h-4 w-4 mr-2" />
+                  Download Interview Form (PDF)
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* Upload section */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <FileUp className="h-5 w-5 text-green-600" />
+                  Step 2 — Upload Completed Form
+                </CardTitle>
+                <p className="text-sm text-gray-600 mt-1">
+                  Upload the filled-in PDF. Only PDF files are accepted (max 10 MB).
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-4">
+
+                {/* Drop zone */}
+                <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition-colors">
+                  <input
+                    id="ocr-file-input"
+                    type="file"
+                    accept=".pdf"
+                    onChange={handleOcrFileUpload}
+                    className="hidden"
+                  />
+                  <label htmlFor="ocr-file-input" className="cursor-pointer flex flex-col items-center gap-2">
+                    <Upload className="h-8 w-8 text-gray-400" />
+                    <div>
+                      <p className="font-medium text-gray-900">
+                        {ocrFile ? ocrFile.name : 'Click to upload or drag and drop'}
+                      </p>
+                      <p className="text-sm text-gray-500 mt-1">PDF only (max 10 MB)</p>
+                    </div>
+                  </label>
+                </div>
+
+                {/* Error */}
+                {ocrError && (
+                  <div className="flex items-start gap-3 p-3 bg-red-50 border border-red-200 rounded-lg">
+                    <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm font-medium text-red-900">Error</p>
+                      <p className="text-sm text-red-700">{ocrError}</p>
+                    </div>
+                  </div>
+                )}
+
+                {/* File selected */}
+                {ocrFile && !ocrError && (
+                  <div className="flex items-center justify-between p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="h-5 w-5 text-blue-600" />
+                      <div>
+                        <p className="text-sm font-medium text-blue-900">{ocrFile.name}</p>
+                        <p className="text-xs text-blue-700">{(ocrFile.size / 1024 / 1024).toFixed(2)} MB</p>
+                      </div>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => { setOcrFile(null); setOcrExtractedData(null); setOcrMeta(null); }}>
+                      Remove
+                    </Button>
+                  </div>
+                )}
+
+                {/* Process button */}
+                <Button
+                  onClick={handleProcessOcr}
+                  disabled={!ocrFile || ocrProcessing}
+                  className="w-full bg-green-600 hover:bg-green-700 text-white"
+                >
+                  {ocrProcessing ? (
+                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Processing — this may take up to 30 seconds...</>
+                  ) : (
+                    <><FileUp className="h-4 w-4 mr-2" />Process with OCR</>
+                  )}
+                </Button>
+
+                {/* Confidence badge */}
+                {ocrMeta && (
+                  <p className="text-xs text-gray-500 text-center">
+                    OCR confidence: {ocrMeta.ocrConfidence ?? 'N/A'}%
+                    &nbsp;·&nbsp;
+                    {ocrMeta.pageCount ?? '—'} page(s)
+                    &nbsp;·&nbsp;
+                    {ocrMeta.processingTime ? `${(ocrMeta.processingTime / 1000).toFixed(1)}s` : '—'}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Step 6: Extracted data review */}
+            {ocrExtractedData && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <CheckCircle2 className="h-5 w-5 text-green-600" />
+                    Step 3 — Review Extracted Data
+                  </CardTitle>
+                  <p className="text-sm text-gray-600 mt-1">
+                    Review all extracted information carefully before applying to the form.
+                    {ocrExtractedData.extractionNotes && (
+                      <span className="block mt-1 text-amber-700 font-medium">
+                        ⚠ Note: {ocrExtractedData.extractionNotes}
+                      </span>
+                    )}
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-6">
+
+                  {/* Personal Information */}
+                  <div className="space-y-3">
+                    <h3 className="font-semibold text-gray-900 border-b pb-2">Personal Information</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {[
+                        { label: 'Full Name',         value: ocrExtractedData.full_name },
+                        { label: 'NRIC',              value: ocrExtractedData.nric_no },
+                        { label: 'Date of Birth',     value: ocrExtractedData.date_of_birth },
+                        { label: 'Gender',            value: ocrExtractedData.gender },
+                        { label: 'Race',              value: ocrExtractedData.race },
+                        { label: 'Contact Number',    value: ocrExtractedData.contact_number },
+                        { label: 'Email',             value: ocrExtractedData.email },
+                        { label: 'No. of Children',   value: ocrExtractedData.no_of_children?.toString() },
+                        { label: 'Address',           value: ocrExtractedData.address },
+                      ].map(({ label, value }) => (
+                        <div key={label} className="p-3 bg-gray-50 rounded-lg">
+                          <p className="text-xs text-gray-500 font-medium">{label}</p>
+                          <p className="text-sm font-semibold text-gray-900 mt-0.5">{value || <span className="text-gray-400 font-normal italic">Not found</span>}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Employment History */}
+                  {ocrExtractedData.employment_history?.length > 0 && (
+                    <div className="space-y-3">
+                      <h3 className="font-semibold text-gray-900 border-b pb-2">
+                        Employment History ({ocrExtractedData.employment_history.length} record{ocrExtractedData.employment_history.length > 1 ? 's' : ''})
+                      </h3>
+                      {ocrExtractedData.employment_history.map((job, i) => (
+                        <div key={i} className="p-3 bg-blue-50 border border-blue-100 rounded-lg space-y-2">
+                          <p className="text-sm font-semibold text-blue-900">
+                            {job.position || 'Unknown Position'} — {job.employer || 'Unknown Employer'}
+                          </p>
+                          <div className="grid grid-cols-2 gap-2 text-xs text-gray-600">
+                            <span>Type: {job.employment_type || '—'}</span>
+                            <span>Period: {job.start_date || '—'} → {job.end_date || 'Present'}</span>
+                            <span>Start Salary: {job.start_salary || '—'}</span>
+                            <span>End Salary: {job.end_salary || '—'}</span>
+                          </div>
+                          {job.responsibilities && (
+                            <p className="text-xs text-gray-600"><span className="font-medium">Responsibilities:</span> {job.responsibilities}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Education */}
+                  {ocrExtractedData.highest_qualification && (
+                    <div className="space-y-3">
+                      <h3 className="font-semibold text-gray-900 border-b pb-2">Education</h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {[
+                          { label: 'Qualification',  value: ocrExtractedData.highest_qualification },
+                          { label: 'Institution',    value: ocrExtractedData.institution },
+                          { label: 'Period',         value: `${ocrExtractedData.education_start_date || '—'} → ${ocrExtractedData.education_end_date || '—'}` },
+                          { label: 'Grade',          value: ocrExtractedData.grade_value ? `${ocrExtractedData.grade_type || ''} ${ocrExtractedData.grade_value}`.trim() : null },
+                          { label: 'Status',         value: ocrExtractedData.education_status },
+                        ].map(({ label, value }) => (
+                          <div key={label} className="p-3 bg-gray-50 rounded-lg">
+                            <p className="text-xs text-gray-500 font-medium">{label}</p>
+                            <p className="text-sm font-semibold text-gray-900 mt-0.5">{value || <span className="text-gray-400 font-normal italic">Not found</span>}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Skills & Availability */}
+                  {(ocrExtractedData.skills?.length > 0 || ocrExtractedData.availability) && (
+                    <div className="space-y-3">
+                      <h3 className="font-semibold text-gray-900 border-b pb-2">Skills & Availability</h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {ocrExtractedData.availability && (
+                          <div className="p-3 bg-gray-50 rounded-lg">
+                            <p className="text-xs text-gray-500 font-medium">Availability</p>
+                            <p className="text-sm font-semibold text-gray-900 mt-0.5">{ocrExtractedData.availability}</p>
+                          </div>
+                        )}
+                        {ocrExtractedData.skills?.length > 0 && (
+                          <div className="p-3 bg-gray-50 rounded-lg">
+                            <p className="text-xs text-gray-500 font-medium">Skills</p>
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {ocrExtractedData.skills.map((skill) => (
+                                <span key={skill} className="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">{skill}</span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Family Members */}
+                  {ocrExtractedData.family_members?.length > 0 && (
+                    <div className="space-y-3">
+                      <h3 className="font-semibold text-gray-900 border-b pb-2">
+                        Family Members ({ocrExtractedData.family_members.length})
+                      </h3>
+                      {ocrExtractedData.family_members.map((member, i) => (
+                        <div key={i} className="p-3 bg-green-50 border border-green-100 rounded-lg">
+                          <p className="text-sm font-semibold text-green-900">
+                            {member.name || 'Unknown'} — {member.relationship || 'Unknown relationship'}
+                          </p>
+                          <div className="grid grid-cols-2 gap-1 mt-1 text-xs text-gray-600">
+                            <span>NRIC: {member.nric_no || '—'}</span>
+                            <span>DOB: {member.date_of_birth || '—'}</span>
+                            <span>Contact: {member.contact_number || '—'}</span>
+                            <span>Occupation: {member.occupation || '—'}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Emergency Contact */}
+                  {ocrExtractedData.emergency_contact?.name && (
+                    <div className="space-y-3">
+                      <h3 className="font-semibold text-gray-900 border-b pb-2">Emergency Contact</h3>
+                      <div className="p-3 bg-amber-50 border border-amber-100 rounded-lg">
+                        <p className="text-sm font-semibold text-amber-900">
+                          {ocrExtractedData.emergency_contact.name} — {ocrExtractedData.emergency_contact.relationship || '—'}
+                        </p>
+                        <div className="grid grid-cols-2 gap-1 mt-1 text-xs text-gray-600">
+                          <span>Contact: {ocrExtractedData.emergency_contact.contact_number || '—'}</span>
+                          <span>Occupation: {ocrExtractedData.emergency_contact.occupation || '—'}</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Action buttons */}
+                  <div className="flex gap-3 pt-4 border-t">
+                    <Button onClick={handleApplyOcrData} className="flex-1 bg-blue-600 hover:bg-blue-700 text-white">
+                      <CheckCircle2 className="h-4 w-4 mr-2" />
+                      Apply to Form & Review
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => { setOcrExtractedData(null); setOcrFile(null); setOcrMeta(null); }}
+                    >
+                      Clear
+                    </Button>
+                  </div>
+
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
         </Tabs>
+          </CardContent>
+        </Card>
       </div>
 
       <div className="fixed bottom-0 left-0 right-0 border-t bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/90 z-50">
