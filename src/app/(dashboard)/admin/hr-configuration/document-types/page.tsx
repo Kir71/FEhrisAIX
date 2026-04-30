@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Plus, Edit, Trash2 } from 'lucide-react';
+import { Plus, Edit, Trash2, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,6 +13,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '@/components/ui/pagination';
 
 export default function DocumentTypePage() {
   const { documentTypes, loading, getAll, create, update, deleteDocType } =
@@ -46,6 +48,8 @@ export default function DocumentTypePage() {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<DocumentType | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [form, setForm] = useState({
     code: '',
     name: '',
@@ -62,6 +66,21 @@ export default function DocumentTypePage() {
   useEffect(() => {
     getAll();
   }, []);
+
+  const sortedDocumentTypes = [...documentTypes].sort(
+    (a: DocumentType, b: DocumentType) => a.sort_order - b.sort_order
+  );
+  const totalPages = Math.max(1, Math.ceil(sortedDocumentTypes.length / pageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const startIndex = (safeCurrentPage - 1) * pageSize;
+  const endIndex = startIndex + pageSize;
+  const paginatedDocumentTypes = sortedDocumentTypes.slice(startIndex, endIndex);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
 
   const resetForm = () => {
     setForm({
@@ -226,9 +245,7 @@ export default function DocumentTypePage() {
                 <TableCell colSpan={5} className="text-center py-4">No data</TableCell>
               </TableRow>
             ) : (
-              [...documentTypes]
-                .sort((a: DocumentType, b: DocumentType) => a.sort_order - b.sort_order)
-                .map((row: DocumentType) => (
+              paginatedDocumentTypes.map((row: DocumentType) => (
                 <TableRow key={row.id} className="border-t">
                   <TableCell className="px-4 py-2">{row.sort_order}</TableCell>
                   <TableCell className="px-4 py-2">{row.code}</TableCell>
@@ -261,6 +278,111 @@ export default function DocumentTypePage() {
           </TableBody>
         </Table>
       </div>
+
+      {!loading && documentTypes.length > 0 && (
+        <div className="flex flex-col gap-4 border border-t-0 rounded-b-lg px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span>Rows per page</span>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 border-gray-300 bg-transparent"
+                >
+                  {pageSize} <ChevronDown className="ml-1 h-3 w-3" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                {[10, 25, 50].map((size) => (
+                  <DropdownMenuItem
+                    key={size}
+                    onClick={() => {
+                      setPageSize(size);
+                      setCurrentPage(1);
+                    }}
+                  >
+                    {size}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <span>
+              Showing {startIndex + 1} to {Math.min(endIndex, sortedDocumentTypes.length)} of{' '}
+              {sortedDocumentTypes.length} results
+            </span>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <Pagination>
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationPrevious
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setCurrentPage((prev) => Math.max(1, prev - 1));
+                    }}
+                    className={
+                      safeCurrentPage === 1
+                        ? 'pointer-events-none opacity-50'
+                        : 'cursor-pointer'
+                    }
+                  />
+                </PaginationItem>
+                {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                  let pageNumber = i + 1;
+
+                  if (totalPages > 5) {
+                    if (safeCurrentPage <= 3) {
+                      pageNumber = i + 1;
+                    } else if (safeCurrentPage >= totalPages - 2) {
+                      pageNumber = totalPages - 4 + i;
+                    } else {
+                      pageNumber = safeCurrentPage - 2 + i;
+                    }
+                  }
+
+                  return (
+                    <PaginationItem key={pageNumber}>
+                      <PaginationLink
+                        href="#"
+                        isActive={pageNumber === safeCurrentPage}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setCurrentPage(pageNumber);
+                        }}
+                        className="cursor-pointer"
+                      >
+                        {pageNumber}
+                      </PaginationLink>
+                    </PaginationItem>
+                  );
+                })}
+                {totalPages > 5 && (
+                  <PaginationItem>
+                    <PaginationEllipsis />
+                  </PaginationItem>
+                )}
+                <PaginationItem>
+                  <PaginationNext
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setCurrentPage((prev) => Math.min(totalPages, prev + 1));
+                    }}
+                    className={
+                      safeCurrentPage === totalPages
+                        ? 'pointer-events-none opacity-50'
+                        : 'cursor-pointer'
+                    }
+                  />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          </div>
+        </div>
+      )}
 
       {/* FORM MODAL */}
       {showForm && (
