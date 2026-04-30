@@ -160,61 +160,113 @@ export interface CreatedEmployeeResponse {
         created_by: number;
         updated_by: number;
       };
-      documents?: Array<{
-        id: number;
-        employee_id: number;
-        document_type: string;
-        document_no: string;
-        issue_date: string;
-        expiry_date?: string;
-        document_url: string;
-        is_active: boolean;
-        version_number: number;
-        notes?: string;
-        created_at: string;
-        updated_at: string;
-        created_by: number;
-        updated_by: number;
-      }>;
-      emergencyContacts?: Array<{
-        id: number;
-        employee_id: number;
-        contact_name: string;
-        relationship: string;
-        contact_no: string;
-        email?: string;
-        address?: string;
-        is_primary: boolean;
-        priority_order: number;
-        created_at: string;
-        updated_at: string;
-        created_by: number;
-        updated_by: number;
-      }>;
-      systemAccess?: {
-        id: number;
-        employee_id: number;
-        device_id?: string;
-        platform?: string;
-        enable_notification: boolean;
-        last_login_at?: string | null;
-        login_attempts: number;
-        is_locked: boolean;
-        created_at: string;
-        updated_at: string;
-      };
     };
   };
 }
 
+// ── Typed OCR response shapes ─────────────────────────────────────────────────
+
+export interface OcrEmploymentHistory {
+  employer: string | null;
+  position: string | null;
+  employment_type: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  start_salary: string | null;
+  end_salary: string | null;
+  responsibilities: string | null;
+  achievements: string | null;
+}
+
+export interface OcrFamilyMember {
+  name: string | null;
+  nric_no: string | null;
+  date_of_birth: string | null;
+  relationship: string | null;
+  contact_number: string | null;
+  occupation: string | null;
+  employer: string | null;
+  education: string | null;
+  address: string | null;
+}
+
+export interface OcrEmergencyContact {
+  name: string | null;
+  nric_no: string | null;
+  date_of_birth: string | null;
+  relationship: string | null;
+  contact_number: string | null;
+  occupation: string | null;
+  employer: string | null;
+  address: string | null;
+}
+
+export interface OcrReference {
+  name: string | null;
+  relationship: string | null;
+  contact_number: string | null;
+}
+
+export interface InterviewFormOcrResult {
+  // Personal
+  full_name: string | null;
+  nric_no: string | null;
+  date_of_birth: string | null;
+  gender: string | null;
+  race: string | null;
+  contact_number: string | null;
+  email: string | null;
+  address: string | null;
+  no_of_children: number | null;
+  // Employment
+  employment_history: OcrEmploymentHistory[];
+  // Education
+  highest_qualification: string | null;
+  institution: string | null;
+  education_start_date: string | null;
+  education_end_date: string | null;
+  grade_type: string | null;
+  grade_value: string | null;
+  education_status: string | null;
+  // Career
+  career_objectives: string | null;
+  availability: string | null;
+  skills: string[];
+  // Family & Emergency
+  family_members: OcrFamilyMember[];
+  emergency_contact: OcrEmergencyContact | null;
+  references: OcrReference[];
+  // Official use
+  interview_date: string | null;
+  position_applied: string | null;
+  // Meta
+  confidence: string | null;
+  extractionNotes: string | null;
+}
+
+export interface OcrApiResponse {
+  logId: number;
+  documentType: string;
+  schemaDescription: string;
+  originalFilename: string | null;
+  fileSize: number | null;
+  ocr: {
+    method: string;
+    pageCount: number | null;
+    totalWords: number | null;
+    ocrConfidence: number | null;
+    processingTime: number | null;
+  };
+  extractedFields: InterviewFormOcrResult;
+}
+
+// ── apisauce instance ─────────────────────────────────────────────────────────
+
 const api = create({
   baseURL: process.env.NEXT_PUBLIC_APP_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  headers: { 'Content-Type': 'application/json' },
 });
 
-// Logout user when receive 401 / error
 api.addResponseTransform((response) => {
   if (response.status === 401) {
     window.location.href = process.env.NEXT_PUBLIC_SIGNOUT_URL || '/login';
@@ -222,18 +274,90 @@ api.addResponseTransform((response) => {
   }
 });
 
-export const createEmployeeCompleteProfile = async (
-  data: CreateEmployeePayload
-) => {
+// ── API functions ─────────────────────────────────────────────────────────────
+
+export const createEmployeeCompleteProfile = async (data: CreateEmployeePayload) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
-  const response = await api.post('/hr/employee/complete-profile', data);
-  return response;
+  return await api.post('/hr/employee/complete-profile', data);
 };
 
-export const getInterviewForm = async () => {
+/**
+ * Step 1 fix: use native fetch with arrayBuffer so the PDF bytes
+ * are never interpreted as JSON or a string.
+ */
+export const getInterviewForm = async (): Promise<{
+  ok: boolean;
+  data?: ArrayBuffer;
+  error?: string;
+}> => {
   const authToken = storage.getItem('sso_token');
-  api.setHeader('Authorization', `Bearer ${authToken}`);
-  const response = await api.get(`/hr/interview-form/download`);
-  return response;
+
+  try {
+    const response = await fetch(
+      `${process.env.NEXT_PUBLIC_APP_URL}hr/interview-form/download`,
+      {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${authToken}` },
+      }
+    );
+
+    if (!response.ok) {
+      return { ok: false, error: `Server returned ${response.status}: ${response.statusText}` };
+    }
+
+    const data = await response.arrayBuffer();
+    return { ok: true, data };
+  } catch (error) {
+    return { ok: false, error: String(error) };
+  }
+};
+
+/**
+ * Step 2: Send the completed interview form PDF to the shared OCR service.
+ * Uses /ocr/v2/extract-structured with document_type: hr_application_form.
+ */
+export const processInterviewOcr = async (
+  file: File
+): Promise<{ ok: boolean; data?: OcrApiResponse; error?: string; errorType?: string }> => {
+  const authToken = storage.getItem('sso_token');
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('app_name', 'HRIS');
+  formData.append('document_type', 'hr_application_form');
+  formData.append('caller_reference_type', 'employee_onboarding');
+  formData.append('save_text', 'true');
+
+  try {
+    const response = await fetch(
+      `${process.env.NEXT_PUBLIC_APP_URL}ocr/v2/extract-structured`,
+      {
+        method: 'POST',
+        headers: {
+          // Authorization only — intentionally no Content-Type.
+          // When body is FormData the browser sets Content-Type to
+          // multipart/form-data with the correct boundary automatically.
+          // Setting it manually (or letting apisauce set application/json)
+          // strips the boundary and breaks multer.
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: formData,
+      }
+    );
+
+    const json = await response.json();
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: json.message || 'OCR processing failed',
+        errorType: json.error_type || 'unknown',
+      };
+    }
+
+    return { ok: true, data: json.data as OcrApiResponse };
+  } catch (error) {
+    return { ok: false, error: String(error) };
+  }
 };
