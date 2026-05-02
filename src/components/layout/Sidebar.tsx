@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { useSidebarStore } from '@/lib/stores/ui/sidebar.store';
 import useAuthStore from '@/lib/stores/global/user';
 import { useEmployeeRole } from '@/hooks/useRole';
 import { hasRouteAccess, type RoleCode } from '@/config/route-permissions';
+import { getAccessTokenByApp } from '@/services/api/applications';
+import storage from '@/components/utils/storageUtils';
 import {
   ChevronDown,
   X,
@@ -32,7 +34,7 @@ import {
   Laptop,
   Monitor,
 } from 'lucide-react';
-import { useState, useRef, useEffect } from 'react';
+import { useState } from 'react';
 import Image from 'next/image';
 
 interface MenuItem {
@@ -41,10 +43,10 @@ interface MenuItem {
   icon?: any;
   absolutePath?: boolean;
   defaultOpen?: boolean;
+  onClick?: () => void;
   children?: MenuItem[];
 }
 
-// Menu items from your existing structure
 const menuItems: MenuItem[] = [
   {
     title: 'Home',
@@ -207,9 +209,66 @@ const menuItems: MenuItem[] = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { isCollapsed, isMobileOpen, closeMobile } = useSidebarStore();
   const { employeeRole, isLoading: roleLoading } = useEmployeeRole();
   const userRoleCode = employeeRole?.role_code as RoleCode | undefined;
+
+  // ── SSO click handler (same logic as Header's handleSSOHomepageClick) ──
+  const decodeJWT = (token: string) => {
+    try {
+      const base64Url = token.split('.')[1];
+      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      return JSON.parse(window.atob(base64));
+    } catch {
+      return null;
+    }
+  };
+
+  const handleSSOClick = async () => {
+    const SSOToken = storage.getItem('sso_token') as string;
+    const decodedToken = decodeJWT(SSOToken);
+    const sso_user_id = decodedToken.userId;
+    const sso_username = decodedToken.username;
+
+    const result = await getAccessTokenByApp(sso_username, 'SSO', 1, sso_user_id);
+
+    if (result.status !== 'error') {
+      const token = result.data.token;
+      let url_link: string;
+      const isDevelopment =
+        process.env.NEXT_PUBLIC_APP_ENV === 'development' ||
+        process.env.NODE_ENV === 'development';
+      const isProduction =
+        process.env.NEXT_PUBLIC_APP_ENV === 'production' ||
+        process.env.NODE_ENV === 'production';
+
+      if (window.location.hostname === 'localhost') {
+        url_link = 'http://localhost:3000/sso?token=' + token;
+      } else if (isDevelopment || isProduction) {
+        url_link = process.env.NEXT_PUBLIC_SSO_URL + token;
+      } else {
+        url_link = result.data.modulePath + '?token=' + token;
+      }
+
+      window.location.href = new URL(url_link).toString();
+    } else {
+      alert('Failed to navigate to SSO. Please contact System Administrator.');
+    }
+  };
+  // ───────────────────────────────────────────────────────────────────────
+
+  // Walk the menu tree and inject onClick for items matching by title
+  const injectHandlers = (items: MenuItem[]): MenuItem[] =>
+    items.map((item) => {
+      if (item.title === 'SSO') {
+        return { ...item, onClick: handleSSOClick };
+      }
+      if (item.children) {
+        return { ...item, children: injectHandlers(item.children) };
+      }
+      return item;
+    });
 
   // Filter menu items by role
   const filterMenuByRole = (items: MenuItem[], parentPath = ''): MenuItem[] => {
@@ -222,13 +281,8 @@ export function Sidebar() {
         if (!item.href) {
           if (item.children) {
             const filteredChildren = filterMenuByRole(item.children, parentPath);
-            if (filteredChildren.length === 0) {
-              return null;
-            }
-            return {
-              ...item,
-              children: filteredChildren,
-            };
+            if (filteredChildren.length === 0) return null;
+            return { ...item, children: filteredChildren };
           }
           return item;
         }
@@ -238,15 +292,8 @@ export function Sidebar() {
         if (item.children) {
           const childParentPath = item.absolutePath ? '' : fullUrl;
           const filteredChildren = filterMenuByRole(item.children, childParentPath);
-
-          if (filteredChildren.length === 0) {
-            return null;
-          }
-
-          return {
-            ...item,
-            children: filteredChildren,
-          };
+          if (filteredChildren.length === 0) return null;
+          return { ...item, children: filteredChildren };
         }
 
         return hasAccess ? item : null;
@@ -254,13 +301,18 @@ export function Sidebar() {
       .filter((item): item is MenuItem => item !== null);
   };
 
-  const allowedMenuItems = roleLoading ? [] : filterMenuByRole(menuItems);
+  const allowedMenuItems = roleLoading
+    ? []
+    : injectHandlers(filterMenuByRole(menuItems));
 
   return (
     <>
       {/* Mobile overlay */}
       {isMobileOpen && (
-        <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={closeMobile} />
+        <div
+          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
+          onClick={closeMobile}
+        />
       )}
 
       <aside
@@ -316,8 +368,6 @@ function NavItem({
 }) {
   const [open, setOpen] = useState(() => {
     if (!item.children) return false;
-
-    // Use defaultOpen if specified
     if (item.defaultOpen) return true;
 
     const fullPath = item.absolutePath ? item.href : `${parentPath}${item.href || ''}`;
@@ -330,6 +380,7 @@ function NavItem({
   const fullPath = item.absolutePath ? item.href : `${parentPath}${item.href || ''}`;
   const isActive = item.href ? pathname === fullPath : false;
 
+  // Parent with children
   if (item.children) {
     return (
       <div>
@@ -370,6 +421,23 @@ function NavItem({
     );
   }
 
+  // Item with custom onClick (e.g. SSO) — render as button, not Link
+  if (item.onClick) {
+    return (
+      <button
+        onClick={item.onClick}
+        className={cn(
+          'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors',
+          'text-[var(--color-sidebar-text)] hover:bg-[var(--color-sidebar-hover)] hover:text-white'
+        )}
+      >
+        {item.icon && <item.icon className="h-4 w-4 shrink-0" />}
+        {!collapsed && <span className="font-medium">{item.title}</span>}
+      </button>
+    );
+  }
+
+  // Regular link
   if (!item.href) return null;
 
   return (

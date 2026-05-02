@@ -11,55 +11,10 @@ import storage from '@/components/utils/storageUtils';
 import { useSubordinateLeaveApplicationsStore } from '@/lib/stores/leave-approval/subordinate-leave-applications-store';
 import { useNotificationStore } from '@/lib/stores/employee/notifications-store';
 import { Button } from '@/components/ui/button';
-import axios from 'axios';
-
-const domain = process.env.NEXT_PUBLIC_APP_URL;
-const prodURLAuth = domain + 'sso/';
+import { getAccessTokenByApp } from '@/services/api/applications';
 
 interface HeaderProps {
   title?: string;
-}
-
-export async function getAccessTokenByApp(
-  username: string,
-  app: string,
-  app_id: number,
-  sso_user_id: string
-) {
-  const SSOToken = storage.getItem('sso_token');
-  //console.log("getAccessTokenByApp prodURLAuth",prodURLAuth)
-
-  const axiosInstance = axios.create({
-    baseURL: prodURLAuth,
-    headers: {
-      Authorization: `Bearer ${SSOToken}`,
-      'Content-Type': 'application/json',
-    },
-  });
-
-  try {
-    const payload = Object.fromEntries(
-      Object.entries({
-        username: username,
-        app: app,
-        app_id: app_id,
-        sso_user_id: sso_user_id,
-        ssoToken: SSOToken,
-      }).filter(([_, value]) => value !== undefined)
-    );
-
-    //console.log('getAccessTokenByApp payload', payload);
-
-    const url = 'access-token-by-app';
-    const response = await axiosInstance.post(url, payload);
-
-    return { status: 'ok', data: response.data };
-  } catch (error: any) {
-    return {
-      status: 'error',
-      errorMsg: error?.message || 'An unknown error occurred',
-    };
-  }
 }
 
 export function Header({ title }: HeaderProps) {
@@ -353,7 +308,7 @@ export function Header({ title }: HeaderProps) {
           onClick={() => setDropdownOpen(!dropdownOpen)}
           className="flex items-center gap-2 rounded-lg p-1.5 transition-colors hover:bg-slate-100"
         >
-          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-brand-teal)] text-xs font-bold text-white">
+          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-brand-blue-dark)] text-xs font-bold text-white">
             {userInitial}
           </div>
           <span className="hidden text-sm font-medium text-slate-700 sm:inline">
