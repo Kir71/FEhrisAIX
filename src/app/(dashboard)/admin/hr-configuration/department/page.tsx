@@ -8,11 +8,9 @@ import {
   Edit,
   Trash2,
   Layers,
-  ArrowLeft,
   Filter,
   Check,
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -43,7 +41,6 @@ interface Department {
 }
 
 export default function DepartmentPage() {
-  const router = useRouter();
   const {
     departments,
     loading,
@@ -73,10 +70,6 @@ export default function DepartmentPage() {
     getAllDepartments();
     getAllCompanies();
   }, [getAllDepartments, getAllCompanies]);
-
-  const handleBack = () => {
-    router.push('/admin');
-  };
 
   const filteredDepartments = departments.filter((department) => {
     const matchesSearch =
@@ -159,31 +152,25 @@ export default function DepartmentPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <Button variant="outline" size="sm" onClick={handleBack}>
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back
-              </Button>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Button
-                onClick={() => setShowForm(true)}
-                className="bg-orange-600 hover:bg-orange-700"
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Department
-              </Button>
-            </div>
-          </div>
+    <div className="space-y-6 p-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Department</h1>
+          <p className="text-sm text-slate-600 mt-1">Manage departments and organizational structure</p>
         </div>
+        <Button
+          onClick={() => setShowForm(true)}
+          className="bg-orange-600 hover:bg-orange-700"
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          Add Department
+        </Button>
       </div>
 
-      <div className="p-6 bg-white">
-        <div className="bg-white">
+      {/* Main Content Card */}
+      <div className="border border-slate-200 bg-white rounded-lg overflow-hidden">
+        <div>
           <div className="mb-6">
             <div className="flex gap-4 items-center">
               <div className="relative flex-1">
@@ -217,11 +204,10 @@ export default function DepartmentPage() {
                     <div className="space-y-1">
                       <button
                         onClick={() => setSelectedCompany('')}
-                        className={`w-full text-left px-3 py-2 text-sm rounded-md hover:bg-gray-100 flex items-center justify-between ${
-                          selectedCompany === ''
+                        className={`w-full text-left px-3 py-2 text-sm rounded-md hover:bg-gray-100 flex items-center justify-between ${selectedCompany === ''
                             ? 'bg-blue-50 text-blue-600'
                             : ''
-                        }`}
+                          }`}
                       >
                         All Companies
                         {selectedCompany === '' && (
@@ -234,11 +220,10 @@ export default function DepartmentPage() {
                           onClick={() =>
                             setSelectedCompany(company.id.toString())
                           }
-                          className={`w-full text-left px-3 py-2 text-sm rounded-md hover:bg-gray-100 flex items-center justify-between ${
-                            selectedCompany === company.id.toString()
+                          className={`w-full text-left px-3 py-2 text-sm rounded-md hover:bg-gray-100 flex items-center justify-between ${selectedCompany === company.id.toString()
                               ? 'bg-blue-50 text-blue-600'
                               : ''
-                          }`}
+                            }`}
                         >
                           {company.name}
                           {selectedCompany === company.id.toString() && (
@@ -312,11 +297,10 @@ export default function DepartmentPage() {
                             ?.name || 'Unknown Company'}
                         </p>
                         <span
-                          className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full mt-1 ${
-                            department.is_active
+                          className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full mt-1 ${department.is_active
                               ? 'bg-blue-100 text-blue-600'
                               : 'bg-red-100 text-red-800'
-                          }`}
+                            }`}
                         >
                           {department.is_active ? 'Active' : 'Inactive'}
                         </span>

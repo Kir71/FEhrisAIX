@@ -221,11 +221,10 @@ export default function RegionPage() {
                     <div className="space-y-1">
                       <button
                         onClick={() => setSelectedCompanyId('')}
-                        className={`w-full text-left px-3 py-2 text-sm rounded-md hover:bg-gray-100 flex items-center justify-between ${
-                          selectedCompanyId === ''
+                        className={`w-full text-left px-3 py-2 text-sm rounded-md hover:bg-gray-100 flex items-center justify-between ${selectedCompanyId === ''
                             ? 'bg-blue-50 text-blue-600'
                             : ''
-                        }`}
+                          }`}
                       >
                         All Companies
                         {selectedCompanyId === '' && (
@@ -238,11 +237,10 @@ export default function RegionPage() {
                           onClick={() =>
                             setSelectedCompanyId(company.id.toString())
                           }
-                          className={`w-full text-left px-3 py-2 text-sm rounded-md hover:bg-gray-100 flex items-center justify-between ${
-                            selectedCompanyId === company.id.toString()
+                          className={`w-full text-left px-3 py-2 text-sm rounded-md hover:bg-gray-100 flex items-center justify-between ${selectedCompanyId === company.id.toString()
                               ? 'bg-blue-50 text-blue-600'
                               : ''
-                          }`}
+                            }`}
                         >
                           {company.name}
                           {selectedCompanyId === company.id.toString() && (
@@ -310,11 +308,10 @@ export default function RegionPage() {
                             {region.name}
                           </h3>
                           <span
-                            className={`px-2 py-1 text-xs font-medium rounded-full ${
-                              region.is_active
+                            className={`px-2 py-1 text-xs font-medium rounded-full ${region.is_active
                                 ? 'bg-blue-100 text-blue-800'
                                 : 'bg-gray-100 text-gray-800'
-                            }`}
+                              }`}
                           >
                             {region.is_active ? 'Active' : 'Inactive'}
                           </span>

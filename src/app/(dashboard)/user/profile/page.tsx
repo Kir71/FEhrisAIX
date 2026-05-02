@@ -4,7 +4,6 @@ import type React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
 import {
   User,
@@ -55,6 +54,7 @@ import {
 } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { useDocumentStore } from '@/lib/stores/hr/document';
+import { cn } from '@/lib/utils';
 
 // Constants
 const DOCUMENTS_PER_PAGE = 10;
@@ -65,17 +65,16 @@ function InfoRow({
   label,
   value,
 }: {
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   label: string;
   value: string;
 }) {
   return (
-    <div className="flex items-start gap-3">
-      <div className="mt-0.5 text-muted-foreground">{icon}</div>
-      <div className="flex-1">
-        <p className="text-sm font-medium text-muted-foreground">{label}</p>
-        <p className="text-sm">{value}</p>
-      </div>
+    <div className="space-y-1">
+      <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+        {label}
+      </label>
+      <div className="text-sm text-slate-900">{value}</div>
     </div>
   );
 }
@@ -117,6 +116,7 @@ export default function ProfilePage() {
   const [urlPrefix, setUrlPrefix] = useState('');
   const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState('overview');
+  const [isManualScroll, setIsManualScroll] = useState(false);
 
   // Document pagination and filter state
   const [currentPage, setCurrentPage] = useState(1);
@@ -158,9 +158,45 @@ export default function ProfilePage() {
     }
   }, [searchParams]);
 
-  const handleTabChange = (value: string) => {
-    setActiveTab(value);
-    router.push(`/${urlPrefix}/profile?tab=${value}`);
+  // Scroll tracking for tabs
+  useEffect(() => {
+    const handleScroll = () => {
+      if (isManualScroll) return;
+
+      const sections = [
+        { id: 'overview-section', tab: 'overview', threshold: 200 },
+        { id: 'personal-section', tab: 'personal', threshold: 220 },
+        { id: 'employment-section', tab: 'employment', threshold: 220 },
+        { id: 'career-section', tab: 'career', threshold: 220 },
+        { id: 'documents-section', tab: 'documents', threshold: 220 },
+        { id: 'emergency-section', tab: 'emergency', threshold: 240 },
+      ];
+
+      for (let i = sections.length - 1; i >= 0; i--) {
+        const element = document.getElementById(sections[i].id);
+        if (element) {
+          const rect = element.getBoundingClientRect();
+          if (rect.top < sections[i].threshold) {
+            setActiveTab(sections[i].tab);
+            break;
+          }
+        }
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [isManualScroll]);
+
+  const scrollToTab = (tab: string) => {
+    setIsManualScroll(true);
+    setActiveTab(tab);
+    const element = document.getElementById(`${tab}-section`);
+    if (element) {
+      const elementTop = element.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top: elementTop - 200, behavior: 'smooth' });
+      setTimeout(() => setIsManualScroll(false), 1000);
+    }
   };
 
   const handleDownloadDocument = async (documentId: number) => {
@@ -284,842 +320,421 @@ export default function ProfilePage() {
   const fullName = `${basicInfo.first_name} ${basicInfo.last_name}`;
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <Button variant="outline" size="sm" onClick={handleBack}>
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back
-              </Button>
-            </div>
-          </div>
-        </div>
+    <div className="space-y-6 p-6">
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Profile</h1>
+        <p className="text-sm text-slate-600 mt-1">
+          View and manage your profile information
+        </p>
       </div>
 
-      <div className="px-4 py-8 sm:px-6 lg:px-8">
-        <div className="grid gap-6 lg:grid-cols-[350px_1fr]">
-          {/* Left Sidebar - Profile Card */}
-          <div className="space-y-4">
-            <Card className="overflow-hidden">
-              <CardContent className="p-6">
-                <div className="flex flex-col items-center text-center">
-                  {/* Profile Photo with Badge */}
-                  <div className="relative mb-4">
-                    <Avatar className="h-32 w-32">
+      {/* Main Content with Sticky Tabs */}
+      <div className="border border-slate-200 bg-white rounded-lg overflow: clip">
+        {/* Sticky Tabs Navigation */}
+        <div className="sticky top-14 z-20 flex border-b border-slate-200 bg-white">
+          {['overview', 'personal', 'employment', 'career', 'documents', 'emergency'].map((tab) => (
+            <button
+              key={tab}
+              onClick={() => scrollToTab(tab)}
+              className={cn(
+                'px-6 py-4 text-sm font-medium transition-colors border-b-2',
+                activeTab === tab
+                  ? 'text-blue-600 border-blue-600'
+                  : 'text-slate-600 border-transparent hover:text-slate-900'
+              )}
+            >
+              {tab.charAt(0).toUpperCase() + tab.slice(1)}
+            </button>
+          ))}
+        </div>
+
+        {/* Overview Section */}
+        <div id="overview-section" className="border-b border-slate-200 p-6">
+          <div className="grid grid-cols-3 gap-6">
+            {/* Column 1: Section Title and Description */}
+            <div className="pr-4">
+              <h2 className="text-lg font-semibold text-slate-900 mb-2">Overview</h2>
+              <p className="text-sm text-slate-600">
+                General profile information and employment summary at a glance.
+              </p>
+            </div>
+
+            {/* Column 2 & 3: Profile Summary - 2 Column Grid */}
+            <div className="col-span-2">
+              <div className="grid grid-cols-2 gap-6">
+                {/* Profile Photo */}
+                <div className="col-span-2">
+                  <div className="flex items-center gap-6">
+                    <Avatar className="h-24 w-24">
                       <AvatarImage
                         src={personalInfo?.img_url || '/placeholder.svg'}
                         alt={fullName}
                       />
                       <AvatarFallback className="bg-muted text-muted-foreground">
-                        <User className="h-16 w-16" />
+                        <User className="h-12 w-12" />
                       </AvatarFallback>
                     </Avatar>
-                    <Badge className="absolute bottom-0 right-0 bg-blue-600 hover:bg-blue-700">
-                      {basicInfo.employee_no}
-                    </Badge>
-                  </div>
-
-                  {/* Name and Title */}
-                  <h2 className="text-2xl font-bold">{fullName}</h2>
-                  <p className="mt-1 text-muted-foreground">
-                    {employmentInfo?.job_title || 'N/A'}
-                  </p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {basicInfo.company_code}
-                  </p>
-
-                  {/* Location */}
-                  <div className="mt-3 flex items-center gap-1 text-sm text-muted-foreground">
-                    <MapPin className="h-4 w-4" />
-                    <span>{personalInfo?.country_name || 'N/A'}</span>
-                  </div>
-
-                  <Separator className="my-6" />
-
-                  {/* Employment Status */}
-                  <div className="w-full space-y-4">
-                    <h3 className="text-left font-semibold">
-                      Employment Status
-                    </h3>
-
-                    <div className="space-y-3">
-                      <div className="flex items-start gap-3 rounded-lg border p-3">
-                        <CheckCircle2 className="mt-0.5 h-5 w-5 text-green-600" />
-                        <div className="flex-1 text-left">
-                          <p className="font-medium">
-                            {employmentInfo?.employment_type || 'N/A'}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            Current Employment
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-start gap-3 rounded-lg border p-3">
-                        <Building2 className="mt-0.5 h-5 w-5 text-blue-600" />
-                        <div className="flex-1 text-left">
-                          <p className="font-medium">
-                            {employmentInfo?.department_name || 'N/A'}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {employmentInfo?.division_name || 'N/A'}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="rounded-lg bg-muted p-3 text-left">
-                      <p className="text-xs text-muted-foreground">
-                        Joined Date
-                      </p>
-                      <p className="font-medium">
-                        {formatDate(basicInfo.joined_date)}
-                      </p>
+                    <div>
+                      <h3 className="text-xl font-semibold text-slate-900">{fullName}</h3>
+                      <p className="text-slate-600">{employmentInfo?.job_title || 'N/A'}</p>
+                      <p className="text-sm text-slate-500">{basicInfo.employee_no}</p>
                     </div>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+
+                {/* Mobile */}
+                <InfoRow
+                  label="Mobile"
+                  value={personalInfo?.mobile_no || 'N/A'}
+                />
+
+                {/* Work Email */}
+                <InfoRow
+                  label="Work Email"
+                  value={basicInfo.company_email || 'N/A'}
+                />
+
+                {/* Department */}
+                <InfoRow
+                  label="Department"
+                  value={employmentInfo?.department_name || 'N/A'}
+                />
+
+                {/* Job Title */}
+                <InfoRow
+                  label="Job Title"
+                  value={employmentInfo?.job_title || 'N/A'}
+                />
+
+                {/* Location */}
+                <InfoRow
+                  label="Location"
+                  value={personalInfo?.country_name || 'N/A'}
+                />
+
+                {/* Joined Date */}
+                <InfoRow
+                  label="Joined Date"
+                  value={formatDate(basicInfo.joined_date)}
+                />
+              </div>
+            </div>
           </div>
+        </div>
 
-          {/* Right Content - Tabbed Information */}
-          <div>
-            <Tabs
-              value={activeTab}
-              onValueChange={handleTabChange}
-              className="space-y-6"
-            >
-              <TabsList className="grid w-full grid-cols-3 lg:grid-cols-6 h-auto p-1">
-                <TabsTrigger value="overview" className="text-xs sm:text-sm">
-                  Overview
-                </TabsTrigger>
-                <TabsTrigger value="personal" className="text-xs sm:text-sm">
-                  Personal
-                </TabsTrigger>
-                <TabsTrigger value="employment" className="text-xs sm:text-sm">
-                  Employment
-                </TabsTrigger>
-                <TabsTrigger value="career" className="text-xs sm:text-sm">
-                  Career
-                </TabsTrigger>
-                <TabsTrigger value="documents" className="text-xs sm:text-sm">
-                  Documents
-                </TabsTrigger>
-                <TabsTrigger value="emergency" className="text-xs sm:text-sm">
-                  Emergency
-                </TabsTrigger>
-              </TabsList>
+        {/* Personal Information Section */}
+        <div id="personal-section" className="border-b border-slate-200 p-6">
+          <div className="grid grid-cols-3 gap-6">
+            {/* Column 1: Section Title and Description */}
+            <div className="pr-4">
+              <h2 className="text-lg font-semibold text-slate-900 mb-2">Personal Information</h2>
+              <p className="text-sm text-slate-600">
+                Personal details including contact information, date of birth, and marital status.
+              </p>
+            </div>
 
-              <TabsContent value="overview" className="space-y-6">
-                <div className="grid gap-6 lg:grid-cols-2">
-                  {/* Personal Summary */}
-                  <Card className="shadow-sm">
-                    <CardHeader className="pb-3">
-                      <CardTitle className="flex items-center gap-2 text-lg">
-                        <div className="rounded-lg bg-blue-100 p-2 text-blue-600">
-                          <User className="h-5 w-5" />
-                        </div>
-                        Personal Information
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <InfoRow
-                        icon={<Phone />}
-                        label="Mobile"
-                        value={personalInfo?.mobile_no || 'N/A'}
-                      />
-                      <InfoRow
-                        icon={<Mail />}
-                        label="Personal Email"
-                        value={personalInfo?.personal_email || 'N/A'}
-                      />
-                      <InfoRow
-                        icon={<Calendar />}
-                        label="Date of Birth"
-                        value={formatDate(personalInfo?.dob)}
-                      />
-                      <InfoRow
-                        icon={<User />}
-                        label="Gender"
-                        value={personalInfo?.gender || 'N/A'}
-                      />
-                      <InfoRow
-                        icon={<Heart />}
-                        label="Marital Status"
-                        value={personalInfo?.marital_status || 'N/A'}
-                      />
-                    </CardContent>
-                  </Card>
+            {/* Column 2 & 3: Form Fields - 2 Column Grid */}
+            <div className="col-span-2">
+              <div className="grid grid-cols-2 gap-6">
+                {/* Personal Email */}
+                <InfoRow
+                  label="Personal Email"
+                  value={personalInfo?.personal_email || 'N/A'}
+                />
 
-                  {/* Employment Summary */}
-                  <Card className="shadow-sm">
-                    <CardHeader className="pb-3">
-                      <CardTitle className="flex items-center gap-2 text-lg">
-                        <div className="rounded-lg bg-green-100 p-2 text-green-600">
-                          <Briefcase className="h-5 w-5" />
-                        </div>
-                        Employment Details
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <InfoRow
-                        icon={<MapPin />}
-                        label="Branch"
-                        value={employmentInfo?.branch_name || 'N/A'}
-                      />
-                      <InfoRow
-                        icon={<Building2 />}
-                        label="Division"
-                        value={employmentInfo?.division_name || 'N/A'}
-                      />
-                      <InfoRow
-                        icon={<Building2 />}
-                        label="Department"
-                        value={employmentInfo?.department_name || 'N/A'}
-                      />
-                      <InfoRow
-                        icon={<GraduationCap />}
-                        label="Qualification"
-                        value={employmentInfo?.qualification || 'N/A'}
-                      />
-                      <InfoRow
-                        icon={<Users />}
-                        label="Reports To"
-                        value={basicInfo.manager_name || 'N/A'}
-                      />
-                    </CardContent>
-                  </Card>
+                {/* Phone */}
+                <InfoRow
+                  label="Phone"
+                  value={personalInfo?.mobile_no || 'N/A'}
+                />
+
+                {/* Date of Birth */}
+                <InfoRow
+                  label="Date of Birth"
+                  value={formatDate(personalInfo?.dob)}
+                />
+
+                {/* Gender */}
+                <InfoRow
+                  label="Gender"
+                  value={personalInfo?.gender || 'N/A'}
+                />
+
+                {/* Marital Status */}
+                <InfoRow
+                  label="Marital Status"
+                  value={personalInfo?.marital_status || 'N/A'}
+                />
+
+                {/* Nationality */}
+                <InfoRow
+                  label="Nationality"
+                  value={personalInfo?.nationality_name || 'N/A'}
+                />
+
+                {/* Address */}
+                <div className="col-span-2">
+                  <InfoRow
+                    label="Address"
+                    value={personalInfo?.address || 'N/A'}
+                  />
                 </div>
-              </TabsContent>
+              </div>
+            </div>
+          </div>
+        </div>
 
-              <TabsContent value="personal" className="space-y-6">
-                <Card className="shadow-sm">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <div className="rounded-lg bg-purple-100 p-2 text-purple-600">
-                        <User className="h-5 w-5" />
-                      </div>
-                      Personal Details
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-6">
-                    <div className="grid gap-6 md:grid-cols-2">
-                      <div className="space-y-4">
-                        <h3 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
-                          Contact Information
-                        </h3>
-                        <div className="space-y-3">
-                          <InfoRow
-                            icon={<Phone />}
-                            label="Mobile Number"
-                            value={personalInfo?.mobile_no || 'N/A'}
-                          />
-                          <InfoRow
-                            icon={<Phone />}
-                            label="House Tel"
-                            value={personalInfo?.house_tel_no || 'N/A'}
-                          />
-                          <InfoRow
-                            icon={<Mail />}
-                            label="Personal Email"
-                            value={personalInfo?.personal_email || 'N/A'}
-                          />
-                          <InfoRow
-                            icon={<Mail />}
-                            label="Work Email"
-                            value={basicInfo.email}
-                          />
-                        </div>
-                      </div>
+        {/* Employment Information Section */}
+        <div id="employment-section" className="border-b border-slate-200 p-6">
+          <div className="grid grid-cols-3 gap-6">
+            {/* Column 1: Section Title and Description */}
+            <div className="pr-4">
+              <h2 className="text-lg font-semibold text-slate-900 mb-2">Employment Information</h2>
+              <p className="text-sm text-slate-600">
+                Current employment details including department, position, and employment type.
+              </p>
+            </div>
 
-                      <div className="space-y-4">
-                        <h3 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
-                          Address
-                        </h3>
-                        <div className="space-y-3">
-                          <InfoRow
-                            icon={<MapPin />}
-                            label="Street"
-                            value={personalInfo?.address || 'N/A'}
-                          />
-                          <InfoRow
-                            icon={<MapPin />}
-                            label="Postal Code"
-                            value={personalInfo?.postal || 'N/A'}
-                          />
-                          <InfoRow
-                            icon={<MapPin />}
-                            label="City"
-                            value={personalInfo?.city_name || 'N/A'}
-                          />
-                          <InfoRow
-                            icon={<MapPin />}
-                            label="State"
-                            value={personalInfo?.state_name || 'N/A'}
-                          />
-                          <InfoRow
-                            icon={<MapPin />}
-                            label="Country"
-                            value={personalInfo?.country_name || 'N/A'}
-                          />
+            {/* Column 2 & 3: Form Fields - 2 Column Grid */}
+            <div className="col-span-2">
+              <div className="grid grid-cols-2 gap-6">
+                {/* Job Title */}
+                <InfoRow
+                  label="Job Title"
+                  value={employmentInfo?.job_title || 'N/A'}
+                />
+
+                {/* Department */}
+                <InfoRow
+                  label="Department"
+                  value={employmentInfo?.department_name || 'N/A'}
+                />
+
+                {/* Division */}
+                <InfoRow
+                  label="Division"
+                  value={employmentInfo?.division_name || 'N/A'}
+                />
+
+                {/* Employment Type */}
+                <InfoRow
+                  label="Employment Type"
+                  value={employmentInfo?.employment_type || 'N/A'}
+                />
+
+                {/* Reporting To */}
+                <InfoRow
+                  label="Reporting To"
+                  value={employmentInfo?.reporting_to_name || 'N/A'}
+                />
+
+                {/* Joined Date */}
+                <InfoRow
+                  label="Joined Date"
+                  value={formatDate(basicInfo.joined_date)}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Career History Section */}
+        <div id="career-section" className="border-b border-slate-200 p-6">
+          <div className="grid grid-cols-3 gap-6">
+            {/* Column 1: Section Title and Description */}
+            <div className="pr-4">
+              <h2 className="text-lg font-semibold text-slate-900 mb-2">Career History</h2>
+              <p className="text-sm text-slate-600">
+                Historical records of positions, promotions, and transfers within the organization.
+              </p>
+            </div>
+
+            {/* Column 2 & 3: Content */}
+            <div className="col-span-2">
+              {careerHistory && careerHistory.length > 0 ? (
+                <div className="space-y-4">
+                  {careerHistory.map((career, index) => (
+                    <div key={index} className="rounded-lg border p-4 bg-slate-50">
+                      <div className="flex items-start justify-between mb-3">
+                        <div>
+                          <h3 className="font-semibold text-slate-900">{career.position_name}</h3>
+                          <p className="text-sm text-slate-600">{career.department_name}</p>
                         </div>
+                        <Badge variant="outline">{career.category}</Badge>
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {formatDate(career.effective_date)} - {formatDate(career.end_date) === 'N/A' ? 'Present' : formatDate(career.end_date)}
                       </div>
                     </div>
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  icon={<Briefcase className="h-8 w-8" />}
+                  title="No Career History"
+                  description="Career history information will appear here once available."
+                />
+              )}
+            </div>
+          </div>
+        </div>
 
-                    <Separator />
+        {/* Documents Section */}
+        <div id="documents-section" className="border-b border-slate-200 p-6">
+          <div className="grid grid-cols-3 gap-6">
+            {/* Column 1: Section Title and Description */}
+            <div className="pr-4">
+              <h2 className="text-lg font-semibold text-slate-900 mb-2">Documents</h2>
+              <p className="text-sm text-slate-600">
+                Official documents including certifications, licenses, and supporting files.
+              </p>
+            </div>
 
-                    <div className="grid gap-6 md:grid-cols-2">
-                      <div className="space-y-4">
-                        <h3 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
-                          Personal Details
-                        </h3>
-                        <div className="space-y-3">
-                          <InfoRow
-                            icon={<Calendar />}
-                            label="Date of Birth"
-                            value={formatDate(personalInfo?.dob)}
-                          />
-                          <InfoRow
-                            icon={<User />}
-                            label="Gender"
-                            value={personalInfo?.gender || 'N/A'}
-                          />
-                          <InfoRow
-                            icon={<Shield />}
-                            label="NRIC No"
-                            value={personalInfo?.nric_no || 'N/A'}
-                          />
-                          <InfoRow
-                            icon={<User />}
-                            label="Race"
-                            value={personalInfo?.race || 'N/A'}
-                          />
-                          <InfoRow
-                            icon={<User />}
-                            label="Religion"
-                            value={personalInfo?.religion || 'N/A'}
-                          />
-                        </div>
-                      </div>
+            {/* Column 2 & 3: Documents List */}
+            <div className="col-span-2">
+              {/* Filter */}
+              <div className="mb-6">
+                <Select value={selectedDocumentType} onValueChange={handleDocumentTypeChange}>
+                  <SelectTrigger className="w-[200px]">
+                    <SelectValue placeholder="Select document type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Documents</SelectItem>
+                    {documentTypes.map((type) => (
+                      <SelectItem key={type} value={type}>
+                        {type}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-                      <div className="space-y-4">
-                        <h3 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
-                          Family Information
-                        </h3>
-                        <div className="space-y-3">
-                          <InfoRow
-                            icon={<Heart />}
-                            label="Marital Status"
-                            value={personalInfo?.marital_status || 'N/A'}
-                          />
-                          <InfoRow
-                            icon={<Users />}
-                            label="Number of Children"
-                            value={
-                              personalInfo?.no_of_children?.toString() || '0'
-                            }
-                          />
-                          <InfoRow
-                            icon={<User />}
-                            label="Spouse Name"
-                            value={familyMembers.find(x => x.relationship_code.toLowerCase() == "spouse")?.full_name || personalInfo?.spouse_name || 'N/A'}
-                          />
-                          <InfoRow
-                            icon={<Phone />}
-                            label="Spouse Contact"
-                            value={familyMembers.find(x => x.relationship_code.toLowerCase() == "spouse")?.phone_number || personalInfo?.spouse_contact_no || 'N/A'}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="employment" className="space-y-6">
-                <Card className="shadow-sm">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <div className="rounded-lg bg-orange-100 p-2 text-orange-600">
-                        <Briefcase className="h-5 w-5" />
-                      </div>
-                      Employment Information
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-6">
-                    <div className="grid gap-6 md:grid-cols-2">
-                      <div className="space-y-4">
-                        <h3 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
-                          Position Details
-                        </h3>
-                        <div className="space-y-3">
-                          <InfoRow
-                            icon={<Briefcase />}
-                            label="Job Title"
-                            value={employmentInfo?.job_title || 'N/A'}
-                          />
-                          <InfoRow
-                            icon={<GraduationCap />}
-                            label="Qualification"
-                            value={employmentInfo?.qualification || 'N/A'}
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-4">
-                        <h3 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
-                          Organization Structure
-                        </h3>
-                        <div className="space-y-3">
-                          <InfoRow
-                            icon={<Building2 />}
-                            label="Company"
-                            value={`${basicInfo.company_name}`}
-                          />
-                          <InfoRow
-                            icon={<MapPin />}
-                            label="Branch"
-                            value={employmentInfo?.branch_name || 'N/A'}
-                          />
-                          <InfoRow
-                            icon={<Building2 />}
-                            label="Division"
-                            value={employmentInfo?.division_name || 'N/A'}
-                          />
-                          <InfoRow
-                            icon={<Building2 />}
-                            label="Department"
-                            value={employmentInfo?.department_name || 'N/A'}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <Separator />
-
-                    <div className="grid gap-6 md:grid-cols-2">
-                      <div className="space-y-4">
-                        <h3 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
-                          Location & Region
-                        </h3>
-                        <div className="space-y-3">
-                          <InfoRow
-                            icon={<MapPin />}
-                            label="Region"
-                            value={employmentInfo?.region_name || 'N/A'}
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-4">
-                        <h3 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
-                          Reporting Structure
-                        </h3>
-                        <div className="space-y-3">
-                          <InfoRow
-                            icon={<Users />}
-                            label="Manager"
-                            value={basicInfo.manager_name || 'N/A'}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <Separator />
-
-                    <div className="space-y-4">
-                      <h3 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
-                        Employment Dates
-                      </h3>
-                      <div className="grid gap-4 md:grid-cols-3">
-                        <InfoRow
-                          icon={<Calendar />}
-                          label="Joined Date"
-                          value={formatDate(basicInfo.joined_date)}
-                        />
-                        <InfoRow
-                          icon={<Calendar />}
-                          label="Retirement Date"
-                          value={formatDate(basicInfo.retired_date)}
-                        />
-                        <InfoRow
-                          icon={<Clock />}
-                          label="Confirmed Date"
-                          value={formatDate(basicInfo.confirmed_date)}
-                        />
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="career" className="space-y-6">
-                <Card className="shadow-sm">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <div className="rounded-lg bg-teal-100 p-2 text-teal-600">
-                        <Briefcase className="h-5 w-5" />
-                      </div>
-                      Career History
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    {careerHistory && careerHistory.length > 0 ? (
-                      <div className="space-y-6">
-                        {careerHistory.map((position, index) => (
-                          <div
-                            key={index}
-                            className="relative border-l-2 border-primary pl-6 pb-6 last:pb-0"
-                          >
-                            <div className="absolute -left-2 top-0 h-4 w-4 rounded-full border-2 border-primary bg-background" />
-                            <div className="space-y-2">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="font-semibold">
-                                  {position.job_title ||
-                                    position.custom_job_title ||
-                                    'N/A'}
-                                </h3>
-                                {position.is_current && (
-                                  <Badge className="bg-green-600 hover:bg-green-700">
-                                    Current
-                                  </Badge>
-                                )}
-                              </div>
-                              <p className="text-sm text-muted-foreground">
-                                {position.company_name ||
-                                  position.external_company_name ||
-                                  'N/A'}
-                              </p>
-                              <div className="grid gap-2 text-sm md:grid-cols-2">
-                                <div className="flex items-center gap-2">
-                                  <Building2 className="h-4 w-4 text-muted-foreground" />
-                                  <span>
-                                    {position.division_name || 'N/A'} -{' '}
-                                    {position.department_name || 'N/A'}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <MapPin className="h-4 w-4 text-muted-foreground" />
-                                  <span>{position.branch_name || 'N/A'}</span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <Briefcase className="h-4 w-4 text-muted-foreground" />
-                                  <span>
-                                    {position.employment_type || 'N/A'}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <Calendar className="h-4 w-4 text-muted-foreground" />
-                                  <span>
-                                    {formatDate(position.start_date)} -{' '}
-                                    {position.end_date
-                                      ? formatDate(position.end_date)
-                                      : 'Present'}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
+              {paginatedDocuments.length > 0 ? (
+                <>
+                  <div className="rounded-lg border overflow-hidden">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Document Name</TableHead>
+                          <TableHead>Type</TableHead>
+                          <TableHead>Upload Date</TableHead>
+                          <TableHead className="text-right">Action</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {paginatedDocuments.map((doc) => (
+                          <TableRow key={doc.id}>
+                            <TableCell className="font-medium">{doc.document_name}</TableCell>
+                            <TableCell>{doc.document_type}</TableCell>
+                            <TableCell>{formatDate(doc.created_at)}</TableCell>
+                            <TableCell className="text-right">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleDownloadDocument(doc.id)}
+                                disabled={downloadingDocId === doc.id}
+                              >
+                                <Download className="h-4 w-4" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
                         ))}
-                      </div>
-                    ) : (
-                      <EmptyState
-                        icon={<Briefcase className="h-8 w-8" />}
-                        title="No Career History"
-                        description="Career history information will appear here once added."
-                      />
-                    )}
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                      </TableBody>
+                    </Table>
+                  </div>
 
-              <TabsContent value="documents" className="space-y-6">
-                <Card className="shadow-sm">
-                  <CardHeader>
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                      <CardTitle className="flex items-center gap-2">
-                        <div className="rounded-lg bg-indigo-100 p-2 text-indigo-600">
-                          <FileText className="h-5 w-5" />
-                        </div>
-                        Documents
-                      </CardTitle>
-
-                      {/* Filter Section */}
-                      {employeeDocuments.length > 0 && (
-                        <div className="flex items-center gap-2">
-                          <Filter className="h-4 w-4 text-muted-foreground" />
-                          <Select
-                            value={selectedDocumentType}
-                            onValueChange={handleDocumentTypeChange}
-                          >
-                            <SelectTrigger className="w-[180px]">
-                              <SelectValue placeholder="Filter by type" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="all">All Types</SelectItem>
-                              {documentTypes.map((type) => (
-                                <SelectItem key={type} value={type}>
-                                  {type}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      )}
+                  {/* Pagination */}
+                  {totalPages > 1 && (
+                    <div className="mt-4 flex items-center justify-end gap-2">
+                      <span className="text-sm text-slate-600">
+                        Page {currentPage} of {totalPages}
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handlePageChange(currentPage - 1)}
+                        disabled={currentPage === 1}
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handlePageChange(currentPage + 1)}
+                        disabled={currentPage === totalPages}
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </Button>
                     </div>
-                  </CardHeader>
-                  <CardContent>
-                    {documentsLoading ? (
-                      <div className="flex items-center justify-center py-12">
-                        <div className="text-center">
-                          <div className="mb-4 h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent mx-auto" />
-                          <p className="text-sm text-muted-foreground">
-                            Loading documents...
-                          </p>
-                        </div>
-                      </div>
-                    ) : paginatedDocuments.length > 0 ? (
-                      <div className="space-y-4">
-                        <TooltipProvider>
-                          <div className="rounded-lg border overflow-hidden">
-                            <Table>
-                              <TableHeader>
-                                <TableRow className="bg-muted/50">
-                                  <TableHead className="font-semibold">
-                                    Type
-                                  </TableHead>
-                                  <TableHead className="font-semibold">
-                                    Document No
-                                  </TableHead>
-                                  <TableHead className="font-semibold">
-                                    File Name
-                                  </TableHead>
-                                  <TableHead className="font-semibold">
-                                    Uploaded
-                                  </TableHead>
-                                  <TableHead className="text-right font-semibold">
-                                    Actions
-                                  </TableHead>
-                                </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                                {paginatedDocuments.map((doc) => (
-                                  <TableRow
-                                    key={doc.id}
-                                    className="hover:bg-muted/30 transition-colors"
-                                  >
-                                    <TableCell>
-                                      <Badge
-                                        variant="secondary"
-                                        className="font-medium"
-                                      >
-                                        {doc.document_type}
-                                      </Badge>
-                                    </TableCell>
-                                    <TableCell className="font-mono text-sm">
-                                      {doc.document_no || (
-                                        <span className="text-muted-foreground">
-                                          N/A
-                                        </span>
-                                      )}
-                                    </TableCell>
-                                    <TableCell className="max-w-[250px]">
-                                      <Tooltip>
-                                        <TooltipTrigger asChild>
-                                          <div className="truncate cursor-help text-sm">
-                                            {doc.file_name}
-                                          </div>
-                                        </TooltipTrigger>
-                                        <TooltipContent
-                                          side="top"
-                                          className="max-w-md"
-                                        >
-                                          <p className="break-all">
-                                            {doc.file_name}
-                                          </p>
-                                        </TooltipContent>
-                                      </Tooltip>
-                                    </TableCell>
-                                    <TableCell className="text-sm text-muted-foreground">
-                                      {formatDate(doc.uploaded_at)}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="hover:bg-primary/10 hover:text-primary"
-                                        onClick={() =>
-                                          handleDownloadDocument(doc.id)
-                                        }
-                                        disabled={downloadingDocId === doc.id}
-                                      >
-                                        {downloadingDocId === doc.id ? (
-                                          <>
-                                            <div className="h-4 w-4 mr-1 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                                            <span className="text-xs">
-                                              Downloading...
-                                            </span>
-                                          </>
-                                        ) : (
-                                          <>
-                                            <Download className="h-4 w-4 mr-1" />
-                                            <span className="text-xs">
-                                              Download
-                                            </span>
-                                          </>
-                                        )}
-                                      </Button>
-                                    </TableCell>
-                                  </TableRow>
-                                ))}
-                              </TableBody>
-                            </Table>
-                          </div>
-                        </TooltipProvider>
+                  )}
+                </>
+              ) : (
+                <EmptyState
+                  icon={<FileText className="h-8 w-8" />}
+                  title="No Documents"
+                  description="No documents available for this profile."
+                />
+              )}
+            </div>
+          </div>
+        </div>
 
-                        {/* Pagination Controls */}
-                        {totalPages > 1 && (
-                          <div className="flex items-center justify-between border-t pt-4">
-                            <p className="text-sm text-muted-foreground">
-                              Showing{' '}
-                              {(currentPage - 1) * DOCUMENTS_PER_PAGE + 1} to{' '}
-                              {Math.min(
-                                currentPage * DOCUMENTS_PER_PAGE,
-                                filteredDocuments.length
-                              )}{' '}
-                              of {filteredDocuments.length} documents
-                            </p>
-                            <div className="flex items-center gap-2">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handlePageChange(currentPage - 1)}
-                                disabled={currentPage === 1}
-                              >
-                                <ChevronLeft className="h-4 w-4" />
-                                Previous
-                              </Button>
-                              <div className="flex items-center gap-1">
-                                {Array.from(
-                                  { length: totalPages },
-                                  (_, i) => i + 1
-                                ).map((page) => (
-                                  <Button
-                                    key={page}
-                                    variant={
-                                      currentPage === page
-                                        ? 'default'
-                                        : 'outline'
-                                    }
-                                    size="sm"
-                                    className="w-8 h-8 p-0"
-                                    onClick={() => handlePageChange(page)}
-                                  >
-                                    {page}
-                                  </Button>
-                                ))}
-                              </div>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handlePageChange(currentPage + 1)}
-                                disabled={currentPage === totalPages}
-                              >
-                                Next
-                                <ChevronRight className="h-4 w-4" />
-                              </Button>
-                            </div>
+        {/* Emergency Contacts Section */}
+        <div id="emergency-section" className="p-6">
+          <div className="grid grid-cols-3 gap-6">
+            {/* Column 1: Section Title and Description */}
+            <div className="pr-4">
+              <h2 className="text-lg font-semibold text-slate-900 mb-2">Emergency Contacts</h2>
+              <p className="text-sm text-slate-600">
+                Emergency contact persons and their contact information for urgent situations.
+              </p>
+            </div>
+
+            {/* Column 2 & 3: Emergency Contacts */}
+            <div className="col-span-2">
+              {emergencyContacts && emergencyContacts.length > 0 ? (
+                <div className="space-y-4">
+                  {emergencyContacts.map((contact) => (
+                    <div key={contact.id} className="rounded-lg border p-4 bg-slate-50">
+                      <div className="flex items-start justify-between mb-3">
+                        <div>
+                          <h3 className="font-semibold text-slate-900">{contact.contact_name}</h3>
+                          <p className="text-sm text-slate-600">{contact.relationship}</p>
+                        </div>
+                        {contact.is_primary && (
+                          <Badge className="bg-blue-600 hover:bg-blue-700">Primary</Badge>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Contact Number</p>
+                          <p className="text-slate-900">{contact.contact_no}</p>
+                        </div>
+                        {contact.email && (
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Email</p>
+                            <p className="text-slate-900">{contact.email}</p>
+                          </div>
+                        )}
+                        {contact.address && (
+                          <div className="col-span-2">
+                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Address</p>
+                            <p className="text-slate-900">{contact.address}</p>
                           </div>
                         )}
                       </div>
-                    ) : filteredDocuments.length === 0 &&
-                      selectedDocumentType !== 'all' ? (
-                      <EmptyState
-                        icon={<Filter className="h-8 w-8" />}
-                        title="No Documents Found"
-                        description={`No documents found for type "${selectedDocumentType}". Try selecting a different filter.`}
-                      />
-                    ) : (
-                      <EmptyState
-                        icon={<FileText className="h-8 w-8" />}
-                        title="No Documents"
-                        description="Employee documents will appear here once uploaded."
-                      />
-                    )}
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="emergency" className="space-y-6">
-                <Card className="shadow-sm">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <div className="rounded-lg bg-red-100 p-2 text-red-600">
-                        <Shield className="h-5 w-5" />
-                      </div>
-                      Emergency Contacts
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    {emergencyContacts && emergencyContacts.length > 0 ? (
-                      <div className="space-y-4">
-                        {emergencyContacts.map((contact, index) => (
-                          <div
-                            key={contact.id}
-                            className="rounded-lg border p-4"
-                          >
-                            <div className="flex items-start justify-between mb-3">
-                              <div>
-                                <h3 className="font-semibold">
-                                  {contact.contact_name}
-                                </h3>
-                                <p className="text-sm text-muted-foreground">
-                                  {contact.relationship}
-                                </p>
-                              </div>
-                              {contact.is_primary && (
-                                <Badge className="bg-red-600 hover:bg-red-700">
-                                  Primary
-                                </Badge>
-                              )}
-                            </div>
-                            <div className="space-y-2">
-                              <InfoRow
-                                icon={<Phone className="h-4 w-4" />}
-                                label="Contact Number"
-                                value={contact.contact_no}
-                              />
-                              {contact.email && (
-                                <InfoRow
-                                  icon={<Mail className="h-4 w-4" />}
-                                  label="Email"
-                                  value={contact.email}
-                                />
-                              )}
-                              {contact.address && (
-                                <InfoRow
-                                  icon={<MapPin className="h-4 w-4" />}
-                                  label="Address"
-                                  value={contact.address}
-                                />
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <EmptyState
-                        icon={<Shield className="h-8 w-8" />}
-                        title="No Emergency Contacts"
-                        description="Emergency contact information will appear here once added."
-                      />
-                    )}
-                  </CardContent>
-                </Card>
-              </TabsContent>
-            </Tabs>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  icon={<Shield className="h-8 w-8" />}
+                  title="No Emergency Contacts"
+                  description="Emergency contact information will appear here once added."
+                />
+              )}
+            </div>
           </div>
         </div>
       </div>

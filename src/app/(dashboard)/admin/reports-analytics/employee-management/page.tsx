@@ -556,12 +556,12 @@ export default function EmployeeManagementReportPage() {
 
   return (
     <div className="min-h-screen bg-slate-50/50">
-      <div className="border-b bg-white">
+      <div className="border-b">
         <div className="px-6 py-4">
           <div className="flex items-center gap-4">
-            <Button variant="ghost" size="sm" onClick={() => router.back()}>
+            {/* <Button variant="ghost" size="sm" onClick={() => router.back()}>
               <ArrowLeft className="mr-2 h-4 w-4" /> Back
-            </Button>
+            </Button> */}
             <div>
               <h1 className="text-xl font-bold text-slate-800">
                 Employee Management Report

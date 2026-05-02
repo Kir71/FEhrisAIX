@@ -2,8 +2,7 @@
 
 import type React from 'react';
 import { useState, useEffect } from 'react';
-import { Plus, Search, Edit, Trash2, ArrowLeft } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { Plus, Search, Edit, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -22,7 +21,6 @@ interface LeaveStatus {
 }
 
 export default function LeaveStatusPage() {
-  const router = useRouter();
   const {
     leaveStatuses,
     loading,
@@ -94,36 +92,26 @@ export default function LeaveStatusPage() {
     }
   };
 
-  const handleBack = () => {
-    router.push('/admin');
-  };
-
   return (
-    <div className="min-h-screen bg-background">
-      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <Button variant="outline" size="sm" onClick={handleBack}>
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back
-              </Button>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Button
-                onClick={() => setShowForm(true)}
-                className="bg-purple-600 hover:bg-purple-700"
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Leave Status
-              </Button>
-            </div>
-          </div>
+    <div className="space-y-6 p-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Leave Status</h1>
+          <p className="text-sm text-slate-600 mt-1">Manage leave request statuses</p>
         </div>
+        <Button
+          onClick={() => setShowForm(true)}
+          className="bg-purple-600 hover:bg-purple-700"
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          Add Leave Status
+        </Button>
       </div>
 
-      <div className="p-6 bg-white">
-        <div className="bg-white">
+      {/* Main Content Card */}
+      <div className="border border-slate-200 bg-white rounded-lg overflow-hidden">
+        <div>
           <div className="mb-6">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
@@ -188,11 +176,10 @@ export default function LeaveStatusPage() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span
-                          className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                            status.is_active
+                          className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${status.is_active
                               ? 'bg-green-100 text-green-800'
                               : 'bg-red-100 text-red-800'
-                          }`}
+                            }`}
                         >
                           {status.is_active ? 'Active' : 'Inactive'}
                         </span>

@@ -2,18 +2,24 @@
 
 import type React from 'react';
 import { useState, useEffect } from 'react';
-import { Plus, Search, Edit, Trash2, ArrowLeft, Briefcase } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { Plus, Search, Edit, Trash2, Briefcase } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { useWorkModelStore, type WorkModel } from '@/lib/stores/hr/work-models';
 import { toast } from 'sonner';
 
 export default function WorkModelPage() {
-  const router = useRouter();
   const {
     workModels,
     loading,
@@ -109,36 +115,26 @@ export default function WorkModelPage() {
     }
   };
 
-  const handleBack = () => {
-    router.push('/admin');
-  };
-
   return (
-    <div className="min-h-screen bg-background">
-      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <Button variant="outline" size="sm" onClick={handleBack}>
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back
-              </Button>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Button
-                onClick={() => setShowForm(true)}
-                className="bg-cyan-600 hover:bg-cyan-700"
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Work Model
-              </Button>
-            </div>
-          </div>
+    <div className="space-y-6 p-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Work Model</h1>
+          <p className="text-sm text-slate-600 mt-1">Manage work models and work arrangements</p>
         </div>
+        <Button
+          onClick={() => setShowForm(true)}
+          className="bg-blue-600 hover:bg-blue-700"
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          Add Work Model
+        </Button>
       </div>
 
-      <div className="p-6 bg-white">
-        <div className="bg-white">
+      {/* Main Content Card */}
+      <div className="border border-slate-200 bg-white rounded-lg overflow-hidden">
+        <div className="p-6 bg-white">
           <div className="mb-6">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
@@ -178,11 +174,10 @@ export default function WorkModelPage() {
                         <p className="text-sm text-gray-500">{model.code}</p>
                         <div className="flex items-center gap-2 mt-1">
                           <span
-                            className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                              model.is_active
-                                ? 'bg-green-100 text-green-800'
-                                : 'bg-red-100 text-red-800'
-                            }`}
+                            className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${model.is_active
+                              ? 'bg-green-100 text-green-800'
+                              : 'bg-red-100 text-red-800'
+                              }`}
                           >
                             {model.is_active ? 'Active' : 'Inactive'}
                           </span>
@@ -226,101 +221,100 @@ export default function WorkModelPage() {
         </div>
       </div>
 
-      {showForm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="w-full max-w-md bg-white rounded-lg shadow-lg">
-            <div className="p-6 border-b">
-              <h3 className="text-lg font-semibold">
-                {editingWorkModel ? 'Edit Work Model' : 'Add Work Model'}
-              </h3>
+      {/* Work Model Form Dialog */}
+      <Dialog open={showForm} onOpenChange={setShowForm}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {editingWorkModel ? 'Edit Work Model' : 'Add Work Model'}
+            </DialogTitle>
+            <DialogDescription>
+              Configure work model details and settings
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} id="workmodel-form" className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="name">Work Model Name *</Label>
+              <Input
+                id="name"
+                type="text"
+                required
+                value={formData.name}
+                onChange={(e) =>
+                  setFormData({ ...formData, name: e.target.value })
+                }
+                className="w-full"
+              />
             </div>
-            <div className="p-6">
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name">Work Model Name *</Label>
-                  <Input
-                    id="name"
-                    type="text"
-                    required
-                    value={formData.name}
-                    onChange={(e) =>
-                      setFormData({ ...formData, name: e.target.value })
-                    }
-                    className="w-full"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="code">Work Model Code *</Label>
-                  <Input
-                    id="code"
-                    type="text"
-                    required
-                    value={formData.code}
-                    onChange={(e) =>
-                      setFormData({ ...formData, code: e.target.value })
-                    }
-                    className="w-full"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="description">Description</Label>
-                  <Textarea
-                    id="description"
-                    value={formData.description}
-                    onChange={(e) =>
-                      setFormData({ ...formData, description: e.target.value })
-                    }
-                    className="w-full"
-                    rows={3}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="is_active" className="text-sm font-medium">
-                      Active Status
-                    </Label>
-                    <Switch
-                      id="is_active"
-                      checked={formData.is_active}
-                      onCheckedChange={(checked) =>
-                        setFormData({ ...formData, is_active: checked })
-                      }
-                      className="data-[state=checked]:bg-blue-600"
-                    />
-                  </div>
-                  <p className="text-xs text-gray-500">
-                    Toggle to set work model as active or inactive
-                  </p>
-                </div>
-                <div className="flex justify-end gap-3 pt-4">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      setShowForm(false);
-                      setEditingWorkModel(null);
-                      setFormData({
-                        name: '',
-                        code: '',
-                        description: '',
-                        is_active: true,
-                      });
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    className="bg-cyan-600 hover:bg-cyan-700"
-                  >
-                    {editingWorkModel ? 'Update' : 'Create'}
-                  </Button>
-                </div>
-              </form>
+            <div className="space-y-2">
+              <Label htmlFor="code">Work Model Code *</Label>
+              <Input
+                id="code"
+                type="text"
+                required
+                value={formData.code}
+                onChange={(e) =>
+                  setFormData({ ...formData, code: e.target.value })
+                }
+                className="w-full"
+              />
             </div>
-          </div>
-        </div>
-      )}
+            <div className="space-y-2">
+              <Label htmlFor="description">Description</Label>
+              <Textarea
+                id="description"
+                value={formData.description}
+                onChange={(e) =>
+                  setFormData({ ...formData, description: e.target.value })
+                }
+                className="w-full"
+                rows={3}
+              />
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center space-x-2">
+                <Switch
+                  id="is_active"
+                  checked={formData.is_active ?? false}
+                  onCheckedChange={(checked) =>
+                    setFormData({ ...formData, is_active: checked })
+                  }
+                  className="data-[state=checked]:bg-blue-600 data-[state=unchecked]:bg-gray-200"
+                />
+                <Label htmlFor="is_active">Active Status</Label>
+              </div>
+              <p className="text-xs text-gray-500 ml-6">
+                Toggle to set work model as active or inactive
+              </p>
+            </div>
+          </form>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setShowForm(false);
+                setEditingWorkModel(null);
+                setFormData({
+                  name: '',
+                  code: '',
+                  description: '',
+                  is_active: true,
+                });
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="workmodel-form"
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              {editingWorkModel ? 'Update' : 'Create'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

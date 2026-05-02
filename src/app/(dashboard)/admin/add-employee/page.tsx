@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Popover,
   PopoverContent,
@@ -258,7 +257,6 @@ export default function AddEmployeePage() {
 
     setOcrFile(file);
     setOcrError(null);
-    // Reset previous results when a new file is selected
     setOcrExtractedData(null);
     setOcrMeta(null);
   };
@@ -300,67 +298,60 @@ export default function AddEmployeePage() {
   const handleApplyOcrData = () => {
     if (!ocrExtractedData) return;
 
-    // ── Name: split full_name into first + last ───────────────────────────────
     const nameParts   = (ocrExtractedData.full_name || '').trim().split(/\s+/);
-    const firstName   = nameParts[0]              || currentEmployee.first_name  || '';
-    const lastName    = nameParts.slice(1).join(' ') || currentEmployee.last_name   || '';
+    const firstName   = nameParts[0] || currentEmployee.first_name || '';
+    const lastName    = nameParts.slice(1).join(' ') || currentEmployee.last_name || '';
 
-    // ── Gender: match description to code ────────────────────────────────────
     const matchedGender = genders.find(
       (g) => g.description.toLowerCase() === (ocrExtractedData.gender || '').toLowerCase()
     );
 
-    // ── Race: match description to code ──────────────────────────────────────
     const matchedRace = races.find(
       (r) => r.description.toLowerCase().includes((ocrExtractedData.race || '').toLowerCase())
     );
 
-    // ── Qualification: match description to code ──────────────────────────────
     const qualMap: Record<string, string> = {
-      "diploma"         : "DIP",
-      "certificate"     : "CERT",
-      "stpm"            : "STPM",
-      "spm"             : "SPM",
+      "diploma"          : "DIP",
+      "certificate"      : "CERT",
+      "stpm"             : "STPM",
+      "spm"              : "SPM",
       "bachelor's degree": "BCS",
-      "master's degree" : "MCS",
-      "doctorate"       : "PHD",
+      "master's degree"  : "MCS",
+      "doctorate"        : "PHD",
     };
-    const qualKey     = (ocrExtractedData.highest_qualification || '').toLowerCase();
-    const qualCode    = qualMap[qualKey] || qualifications.find(
+    const qualKey  = (ocrExtractedData.highest_qualification || '').toLowerCase();
+    const qualCode = qualMap[qualKey] || qualifications.find(
       (q) => q.description.toLowerCase() === qualKey
     )?.code || currentEmployee.qualification || '';
 
-    // ── Apply personal info ───────────────────────────────────────────────────
     updateCurrentEmployee({
       first_name    : firstName,
       last_name     : lastName,
-      email         : ocrExtractedData.email         || currentEmployee.email         || '',
-      phone         : ocrExtractedData.contact_number || currentEmployee.phone         || '',
+      email         : ocrExtractedData.email         || currentEmployee.email    || '',
+      phone         : ocrExtractedData.contact_number || currentEmployee.phone    || '',
       nric          : (ocrExtractedData.nric_no || '').replace(/\D/g, ''),
-      gender        : matchedGender?.code             || currentEmployee.gender        || '',
-      birthDate     : ocrExtractedData.date_of_birth  || currentEmployee.birthDate     || '',
-      race          : matchedRace?.code               || currentEmployee.race          || '',
+      gender        : matchedGender?.code             || currentEmployee.gender   || '',
+      birthDate     : ocrExtractedData.date_of_birth  || currentEmployee.birthDate || '',
+      race          : matchedRace?.code               || currentEmployee.race     || '',
       qualification : qualCode,
     });
 
-    // ── Apply employment history → addCareer ─────────────────────────────────
     if (ocrExtractedData.employment_history?.length > 0) {
       ocrExtractedData.employment_history.forEach((job) => {
         addCareer({
-          employer         : job.employer        || '',
-          position         : job.position        || '',
-          employment_type  : job.employment_type || '',
-          start_date       : job.start_date      || '',
-          end_date         : job.end_date        || '',
-          start_salary     : job.start_salary    || '',
-          end_salary       : job.end_salary      || '',
+          employer         : job.employer         || '',
+          position         : job.position         || '',
+          employment_type  : job.employment_type  || '',
+          start_date       : job.start_date       || '',
+          end_date         : job.end_date         || '',
+          start_salary     : job.start_salary     || '',
+          end_salary       : job.end_salary       || '',
           responsibilities : job.responsibilities || '',
-          achievements     : job.achievements    || '',
+          achievements     : job.achievements     || '',
         });
       });
     }
 
-    // ── Apply education → addEducation ────────────────────────────────────────
     if (ocrExtractedData.highest_qualification) {
       addEducation({
         qualification : ocrExtractedData.highest_qualification || '',
@@ -373,7 +364,6 @@ export default function AddEmployeePage() {
       });
     }
 
-    // ── Apply family members → addFamilyMember ────────────────────────────────
     if (ocrExtractedData.family_members?.length > 0) {
       ocrExtractedData.family_members.forEach((member) => {
         addFamilyMember({
@@ -442,20 +432,13 @@ export default function AddEmployeePage() {
 
   useEffect(() => {
     if (currentEmployee.region) {
-      updateCurrentEmployee({
-        branch: '',
-        department: '',
-        division: '',
-      });
+      updateCurrentEmployee({ branch: '', department: '', division: '' });
     }
   }, [currentEmployee.region]);
 
   useEffect(() => {
     if (currentEmployee.branch) {
-      updateCurrentEmployee({
-        department: '',
-        division: '',
-      });
+      updateCurrentEmployee({ department: '', division: '' });
     }
   }, [currentEmployee.branch]);
 
@@ -465,58 +448,40 @@ export default function AddEmployeePage() {
         (c) => c.name === currentEmployee.country
       );
       if (selectedCountry) {
-        updateCurrentEmployee({
-          state: '',
-          city: '',
-        });
+        updateCurrentEmployee({ state: '', city: '' });
       }
     }
   }, [currentEmployee.country, countries]);
 
   useEffect(() => {
     if (currentEmployee.state) {
-      const selectedState = states.find(
-        (s) => s.name === currentEmployee.state
-      );
+      const selectedState = states.find((s) => s.name === currentEmployee.state);
       if (selectedState) {
-        updateCurrentEmployee({
-          city: '',
-        });
+        updateCurrentEmployee({ city: '' });
       }
     }
   }, [currentEmployee.state, states]);
 
   const getFilteredRegions = () => {
     if (!currentEmployee.company) return [];
-    const selectedCompany = companies.find(
-      (c) => c.name === currentEmployee.company
-    );
+    const selectedCompany = companies.find((c) => c.name === currentEmployee.company);
     if (!selectedCompany) return [];
     return regions.filter((region) => region.company_id === selectedCompany.id);
   };
 
-  const getFilteredDepartments = () => {
-    return departments;
-  };
-
-  const getFilteredDivisions = () => {
-    return divisions;
-  };
+  const getFilteredDepartments = () => departments;
+  const getFilteredDivisions = () => divisions;
 
   const getFilteredBranches = () => {
     if (!currentEmployee.region) return [];
-    const selectedRegion = regions.find(
-      (r) => r.name === currentEmployee.region
-    );
+    const selectedRegion = regions.find((r) => r.name === currentEmployee.region);
     if (!selectedRegion) return [];
     return branches.filter((branch) => branch.region_id === selectedRegion.id);
   };
 
   const getFilteredStates = () => {
     if (!currentEmployee.country) return [];
-    const selectedCountry = countries.find(
-      (c) => c.name === currentEmployee.country
-    );
+    const selectedCountry = countries.find((c) => c.name === currentEmployee.country);
     if (!selectedCountry) return [];
     return states.filter((state) => state.country_id === selectedCountry.id);
   };
@@ -530,137 +495,77 @@ export default function AddEmployeePage() {
 
   const handleSave = async () => {
     const formData = currentEmployee;
-
     const missingFields: string[] = [];
 
-    if (!formData.first_name?.trim()) missingFields.push('First Name');
-    if (!formData.last_name?.trim()) missingFields.push('Last Name');
-    if (!formData.employeeId?.trim()) missingFields.push('Employee ID');
-    if (!formData.gender?.trim()) missingFields.push('Gender');
-    if (!formData.nric?.trim()) missingFields.push('Identification Number');
-    // if (!formData.email?.trim()) missingFields.push('Email');
-    if (!formData.phone?.trim()) missingFields.push('Phone Number');
-    if (!formData.birthDate?.trim()) missingFields.push('Birth Date');
+    if (!formData.first_name?.trim())    missingFields.push('First Name');
+    if (!formData.last_name?.trim())     missingFields.push('Last Name');
+    if (!formData.employeeId?.trim())    missingFields.push('Employee ID');
+    if (!formData.gender?.trim())        missingFields.push('Gender');
+    if (!formData.nric?.trim())          missingFields.push('Identification Number');
+    if (!formData.phone?.trim())         missingFields.push('Phone Number');
+    if (!formData.birthDate?.trim())     missingFields.push('Birth Date');
     if (!formData.maritalStatus?.trim()) missingFields.push('Marital Status');
-    if (!formData.religion?.trim()) missingFields.push('Religion');
-    if (!formData.race?.trim()) missingFields.push('Race');
+    if (!formData.religion?.trim())      missingFields.push('Religion');
+    if (!formData.race?.trim())          missingFields.push('Race');
     if (!formData.qualification?.trim()) missingFields.push('Qualification');
-
-    if (!formData.company?.trim()) missingFields.push('Company');
-    if (!formData.joined_date?.trim()) missingFields.push('Join Date');
+    if (!formData.company?.trim())       missingFields.push('Company');
+    if (!formData.joined_date?.trim())   missingFields.push('Join Date');
 
     if (missingFields.length > 0) {
       toast.error('Missing Required Information', {
-        description: `Please fill in the following fields: ${missingFields.join(
-          ', '
-        )}`,
+        description: `Please fill in the following fields: ${missingFields.join(', ')}`,
       });
       return;
     }
 
     if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      toast.error('Invalid Email', {
-        description: 'Please enter a valid email address.',
-      });
+      toast.error('Invalid Email', { description: 'Please enter a valid email address.' });
       return;
     }
 
     if (formData.gender && !genders.find((g) => g.code === formData.gender)) {
-      toast.error('Invalid Selection', {
-        description: 'Please select a valid gender from the dropdown.',
-      });
+      toast.error('Invalid Selection', { description: 'Please select a valid gender from the dropdown.' });
       return;
     }
 
-    if (
-      formData.maritalStatus &&
-      !maritalStatuses.find((m) => m.code === formData.maritalStatus)
-    ) {
-      toast.error('Invalid Selection', {
-        description: 'Please select a valid marital status from the dropdown.',
-      });
+    if (formData.maritalStatus && !maritalStatuses.find((m) => m.code === formData.maritalStatus)) {
+      toast.error('Invalid Selection', { description: 'Please select a valid marital status from the dropdown.' });
       return;
     }
 
-    if (
-      formData.religion &&
-      !religions.find((r) => r.code === formData.religion)
-    ) {
-      toast.error('Invalid Selection', {
-        description: 'Please select a valid religion from the dropdown.',
-      });
+    if (formData.religion && !religions.find((r) => r.code === formData.religion)) {
+      toast.error('Invalid Selection', { description: 'Please select a valid religion from the dropdown.' });
       return;
     }
 
     if (formData.race && !races.find((r) => r.code === formData.race)) {
-      toast.error('Invalid Selection', {
-        description: 'Please select a valid race from the dropdown.',
-      });
+      toast.error('Invalid Selection', { description: 'Please select a valid race from the dropdown.' });
       return;
     }
 
-    if (
-      formData.qualification &&
-      !qualifications.find((q) => q.code === formData.qualification)
-    ) {
-      toast.error('Invalid Selection', {
-        description: 'Please select a valid qualification from the dropdown.',
-      });
+    if (formData.qualification && !qualifications.find((q) => q.code === formData.qualification)) {
+      toast.error('Invalid Selection', { description: 'Please select a valid qualification from the dropdown.' });
       return;
     }
 
-    if (
-      formData.company &&
-      !companies.find((c) => c.name === formData.company)
-    ) {
-      toast.error('Invalid Selection', {
-        description: 'Please select a valid company from the dropdown.',
-      });
+    if (formData.company && !companies.find((c) => c.name === formData.company)) {
+      toast.error('Invalid Selection', { description: 'Please select a valid company from the dropdown.' });
       return;
     }
 
-    // const currentYear = new Date().getFullYear();
-    // const entitlementsObject: Record<string, number> = {};
-
-    // Object.entries(leaveEntitlements).forEach(([leaveTypeId, days]) => {
-    //   const leaveType = leaveTypes.find(
-    //     (lt) => lt.id === Number.parseInt(leaveTypeId)
-    //   );
-    //   if (leaveType && days && Number.parseFloat(days) > 0) {
-    //     entitlementsObject[leaveType.code] = Number.parseFloat(days);
-    //   }
-    // });
-
-    // const leaveEntitlementData = {
-    //   year: currentYear,
-    //   entitlements: entitlementsObject,
-    // };
-
-    const dataToSave = {
-      ...formData //,
-      //leaveEntitlement: leaveEntitlementData,
-    };
-
-    //console.log('Form data being sent to saveEmployee:', dataToSave);
+    const dataToSave = { ...formData };
 
     try {
       const response = await saveEmployee(dataToSave);
       if (response.ok) {
-        toast.success('Success', {
-          description: 'Employee has been added successfully.',
-        });
-
+        toast.success('Success', { description: 'Employee has been added successfully.' });
         router.push(`/${urlPrefix}/employee/${response.data.data.employee.basicInfo.id}`);
       } else {
-        toast.error('Error', {
-          description: 'Failed to save employee. Please try again.',
-        });
+        toast.error('Error', { description: 'Failed to save employee. Please try again.' });
       }
     } catch (error) {
       console.log('Error in handleSave:', error);
-      toast.error('Error', {
-        description: 'Failed to save employee. Please try again.',
-      });
+      toast.error('Error', { description: 'Failed to save employee. Please try again.' });
     }
   };
 
@@ -670,799 +575,759 @@ export default function AddEmployeePage() {
   };
 
   return (
-    <div className="min-h-screen bg-background pb-20">
-      <div className="p-6 bg-white">
-        <Card>
-          <CardHeader>
-            <CardTitle>Add Employee</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Tabs value={activeTab} onValueChange={setActiveTab}>
-              <TabsList className="inline-flex">
-                <TabsTrigger value="manual">Manual</TabsTrigger>
-                <TabsTrigger value="ocr">OCR</TabsTrigger>
-              </TabsList>
+    <div className="space-y-6 p-6">
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Add Employee</h1>
+        <p className="text-sm text-slate-600 mt-1">
+          Create a new employee record in the system
+        </p>
+      </div>
 
-          <TabsContent value="manual" className="space-y-6 mt-6">
-            <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
-              <CardHeader>
-                <CardTitle className="text-blue-900 flex items-center gap-2">
-                  <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
-                  Employment Company
-                </CardTitle>
-                <p className="text-sm text-blue-700">
-                  Select the company and employment details for this employee
-                </p>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="space-y-2">
-                  <Label className="text-blue-900 font-medium">Company *</Label>
-                  <ComboBox
-                    items={companies}
-                    value={currentEmployee.company || ''}
-                    onValueChange={(value) =>
-                      updateCurrentEmployee({ company: value })
-                    }
-                    placeholder={
-                      companiesLoading
-                        ? 'Loading companies...'
-                        : 'Select company'
-                    }
-                    displayKey="name"
-                    valueKey="name"
-                    popoverKey="company"
-                    disabled={companiesLoading}
-                  />
-                </div>
+      {/* Main Content with Sticky Tabs */}
+      <div className="border border-slate-200 bg-white rounded-lg overflow-clip">
+        {/* Sticky Tabs Navigation */}
+        <div className="sticky top-14 z-20 flex border-b border-slate-200 bg-white">
+          {['manual', 'ocr'].map((tab) => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={cn(
+                'px-6 py-4 text-sm font-medium transition-colors border-b-2',
+                activeTab === tab
+                  ? 'text-blue-600 border-blue-600'
+                  : 'text-slate-600 border-transparent hover:text-slate-900'
+              )}
+            >
+              {tab.toUpperCase() === 'MANUAL' ? 'Manual Entry' : 'OCR Upload'}
+            </button>
+          ))}
+        </div>
 
-                <div className="space-y-4">
-                  <h3 className="text-lg font-medium text-blue-900 border-b border-blue-200 pb-2">
-                    Employment Details
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>Region</Label>
-                      <ComboBox
-                        items={getFilteredRegions()}
-                        value={currentEmployee.region || ''}
-                        onValueChange={(value) =>
-                          updateCurrentEmployee({ region: value })
-                        }
-                        placeholder={
-                          !currentEmployee.company
-                            ? 'Select company first'
-                            : regionsLoading
-                              ? 'Loading regions...'
-                              : 'Select region'
-                        }
-                        displayKey="name"
-                        valueKey="name"
-                        popoverKey="region"
-                        disabled={!currentEmployee.company || regionsLoading}
-                      />
-                    </div>
+        {/* Tab Content */}
+        <div className="p-6">
 
-                    <div className="space-y-2">
-                      <Label>Branch</Label>
-                      <ComboBox
-                        items={getFilteredBranches()}
-                        value={currentEmployee.branch || ''}
-                        onValueChange={(value) =>
-                          updateCurrentEmployee({ branch: value })
-                        }
-                        placeholder={
-                          !currentEmployee.region
-                            ? 'Select region first'
-                            : branchesLoading
-                              ? 'Loading branches...'
-                              : 'Select branch'
-                        }
-                        displayKey="name"
-                        valueKey="name"
-                        popoverKey="branch"
-                        disabled={!currentEmployee.region || branchesLoading}
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label>Division</Label>
-                      <ComboBox
-                        items={getFilteredDivisions()}
-                        value={currentEmployee.division || ''}
-                        onValueChange={(value) =>
-                          updateCurrentEmployee({ division: value })
-                        }
-                        placeholder={
-                          !currentEmployee.branch
-                            ? 'Select branch first'
-                            : divisionsLoading
-                              ? 'Loading divisions...'
-                              : 'Select division'
-                        }
-                        displayKey="name"
-                        valueKey="name"
-                        popoverKey="division"
-                        disabled={!currentEmployee.branch || divisionsLoading}
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label>Department</Label>
-                      <ComboBox
-                        items={getFilteredDepartments()}
-                        value={currentEmployee.department || ''}
-                        onValueChange={(value) =>
-                          updateCurrentEmployee({ department: value })
-                        }
-                        placeholder={
-                          !currentEmployee.branch
-                            ? 'Select branch first'
-                            : departmentsLoading
-                              ? 'Loading departments...'
-                              : 'Select department'
-                        }
-                        displayKey="name"
-                        valueKey="name"
-                        popoverKey="department"
-                        disabled={!currentEmployee.branch || departmentsLoading}
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="jobTitle">Job Title</Label>
-                      <ComboBox
-                        items={jobTitles}
-                        value={currentEmployee.jobTitle || ''}
-                        onValueChange={(value) =>
-                          updateCurrentEmployee({ jobTitle: value })
-                        }
-                        placeholder="Select job title"
-                        displayKey="description"
-                        valueKey="description"
-                        popoverKey="jobTitle"
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="employmentType">Employment Type</Label>
-                      <ComboBox
-                        items={employmentTypes}
-                        value={currentEmployee.employmentType || ''}
-                        onValueChange={(value) =>
-                          updateCurrentEmployee({ employmentType: value })
-                        }
-                        placeholder="Select employment type"
-                        displayKey="description"
-                        valueKey="code"
-                        popoverKey="employmentType"
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="joinedDate">Join Date *</Label>
-                      <Input
-                        id="joinedDate"
-                        type="date"
-                        className="w-full h-8 text-sm px-3"
-                        value={currentEmployee.joined_date || ''}
-                        onChange={(e) =>
-                          updateCurrentEmployee({ joined_date: e.target.value })
-                        }
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="reportingTo">Reporting To</Label>
-                      <ComboBox
-                        items={managers}
-                        value={currentEmployee.current_reporting_to || ''}
-                        onValueChange={(value) =>
-                          updateCurrentEmployee({ current_reporting_to: value })
-                        }
-                        placeholder={
-                          !currentEmployee.company
-                            ? 'Select company first'
-                            : managersLoading
-                              ? 'Loading managers...'
-                              : 'Select manager'
-                        }
-                        displayKey="full_name"
-                        valueKey="id"
-                        popoverKey="reportingTo"
-                        disabled={!currentEmployee.company || managersLoading}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-white">
-              <CardHeader>
-                <CardTitle>Basic Information</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="space-y-4">
-                  <h3 className="text-lg font-medium text-gray-900 border-b pb-2">
-                    Personal Information
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="firstName">First Name *</Label>
-                      <Input
-                        id="firstName"
-                        className="w-full h-8 text-sm px-3"
-                        value={currentEmployee.first_name || ''}
-                        onChange={(e) =>
-                          updateCurrentEmployee({ first_name: e.target.value })
-                        }
-                        placeholder="Enter first name"
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="lastName">Last Name *</Label>
-                      <Input
-                        id="lastName"
-                        className="w-full h-8 text-sm px-3"
-                        value={currentEmployee.last_name || ''}
-                        onChange={(e) =>
-                          updateCurrentEmployee({ last_name: e.target.value })
-                        }
-                        placeholder="Enter last name"
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="employeeId">Employee ID *</Label>
-                      <Input
-                        id="employeeId"
-                        className="w-full h-8 text-sm px-3"
-                        value={currentEmployee.employeeId || ''}
-                        onChange={(e) => {
-                          const value = e.target.value.replace(
-                            /[^a-zA-Z0-9]/g,
-                            ''
-                          );
-                          updateCurrentEmployee({ employeeId: value });
-                        }}
-                        placeholder="Enter employee ID (alphanumeric only)"
-                        maxLength={20}
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        Only letters and numbers allowed
-                      </p>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label>Gender *</Label>
-                      <ComboBox
-                        items={genders}
-                        value={currentEmployee.gender || ''}
-                        onValueChange={(value) =>
-                          updateCurrentEmployee({ gender: value })
-                        }
-                        placeholder="Select gender"
-                        displayKey="description"
-                        valueKey="code"
-                        popoverKey="gender"
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="nric">Identification Number *</Label>
-                      <Input
-                        id="nric"
-                        className="w-full h-8 text-sm px-3"
-                        value={
-                          currentEmployee.nric &&
-                            currentEmployee.nric.length >= 6
-                            ? currentEmployee.nric.length >= 8
-                              ? `${currentEmployee.nric.slice(
-                                0,
-                                6
-                              )}-${currentEmployee.nric.slice(6, 8)}${currentEmployee.nric.length > 8
-                                ? `-${currentEmployee.nric.slice(8)}`
-                                : ''
-                              }`
-                              : `${currentEmployee.nric.slice(
-                                0,
-                                6
-                              )}-${currentEmployee.nric.slice(6)}`
-                            : currentEmployee.nric || ''
-                        }
-                        onChange={(e) => {
-                          const value = e.target.value
-                            .replace(/\D/g, '')
-                            .slice(0, 14);
-                          updateCurrentEmployee({ nric: value });
-                        }}
-                        placeholder="Enter IC number (e.g., 990101-01-1234)"
-                        maxLength={16}
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        Malaysia IC format: YYMMDD-PB-XXXX (max 14 digits)
-                      </p>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="email">Email</Label>
-                      <Input
-                        id="email"
-                        type="email"
-                        className="w-full h-8 text-sm px-3"
-                        value={currentEmployee.email || ''}
-                        onChange={(e) =>
-                          updateCurrentEmployee({ email: e.target.value })
-                        }
-                        placeholder="Enter email address"
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="phone">Phone Number *</Label>
-                      <PhoneInput
-                        international
-                        defaultCountry="MY"
-                        placeholder="Enter a phone number"
-                        className="w-full h-8 text-sm"
-                        value={currentEmployee.phone || ''}
-                        onChange={(val) =>
-                          updateCurrentEmployee({ phone: val || '' })
-                        }
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="placeOfBirth">Place of Birth</Label>
-                      <Input
-                        id="placeOfBirth"
-                        className="w-full h-8 text-sm px-3"
-                        value={currentEmployee.placeOfBirth || ''}
-                        onChange={(e) =>
-                          updateCurrentEmployee({
-                            placeOfBirth: e.target.value,
-                          })
-                        }
-                        placeholder="Enter place of birth"
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="birthDate">Birth Date *</Label>
-                      <Input
-                        id="birthDate"
-                        type="date"
-                        className="w-full h-8 text-sm px-3"
-                        value={currentEmployee.birthDate || ''}
-                        onChange={(e) =>
-                          updateCurrentEmployee({ birthDate: e.target.value })
-                        }
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label>Marital Status *</Label>
-                      <ComboBox
-                        items={maritalStatuses}
-                        value={currentEmployee.maritalStatus || ''}
-                        onValueChange={(value) =>
-                          updateCurrentEmployee({ maritalStatus: value })
-                        }
-                        placeholder="Select marital status"
-                        displayKey="description"
-                        valueKey="code"
-                        popoverKey="maritalStatus"
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label>Religion *</Label>
-                      <ComboBox
-                        items={religions}
-                        value={currentEmployee.religion || ''}
-                        onValueChange={(value) =>
-                          updateCurrentEmployee({ religion: value })
-                        }
-                        placeholder="Select religion"
-                        displayKey="description"
-                        valueKey="code"
-                        popoverKey="religion"
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label>Race *</Label>
-                      <ComboBox
-                        items={races}
-                        value={currentEmployee.race || ''}
-                        onValueChange={(value) =>
-                          updateCurrentEmployee({ race: value })
-                        }
-                        placeholder="Select race"
-                        displayKey="description"
-                        valueKey="code"
-                        popoverKey="race"
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label>Qualification *</Label>
-                      <ComboBox
-                        items={qualifications}
-                        value={currentEmployee.qualification || ''}
-                        onValueChange={(value) =>
-                          updateCurrentEmployee({ qualification: value })
-                        }
-                        placeholder="Select qualification"
-                        displayKey="description"
-                        valueKey="code"
-                        popoverKey="qualification"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* <Card className="bg-gradient-to-r from-amber-50 to-orange-50 border-amber-200">
-              <CardHeader>
-                <CardTitle className="text-amber-900 flex items-center gap-2">
-                  <div className="w-2 h-2 bg-amber-600 rounded-full"></div>
-                  Leave Entitlement
-                </CardTitle>
-                <p className="text-sm text-amber-700">
-                  Configure leave entitlements for this employee. Enter the
-                  number of days for each leave type.
-                </p>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {leaveTypesLoading ? (
-                  <div className="text-center py-8 text-muted-foreground">
-                    Loading leave types...
-                  </div>
-                ) : leaveTypes.length === 0 ? (
-                  <div className="text-center py-8 text-muted-foreground">
-                    No leave types available. Please configure leave types
-                    first.
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {leaveTypes
-                      .filter((lt) => lt.is_active)
-                      .map((leaveType) => (
-                        <div
-                          key={leaveType.id}
-                          className="flex items-center gap-4 p-3 bg-white rounded-lg border border-amber-200"
-                        >
-                          <div className="flex-1">
-                            <Label className="text-sm font-medium text-gray-900">
-                              {leaveType.description}
-                            </Label>
-                            <p className="text-xs text-gray-500 mt-0.5">
-                              {leaveType.is_paid ? 'Paid' : 'Unpaid'} • Code:{' '}
-                              {leaveType.code}
-                            </p>
-                          </div>
-                          <div className="w-24">
-                            <Input
-                              type="number"
-                              min="0"
-                              placeholder="Days"
-                              className="h-8 text-sm px-3"
-                              value={
-                                leaveEntitlements[leaveType.id] ||
-                                leaveType.max_consecutive_days.toString()
-                              }
-                              onChange={(e) =>
-                                setLeaveEntitlements((prev) => ({
-                                  ...prev,
-                                  [leaveType.id]: e.target.value,
-                                }))
-                              }
-                            />
-                          </div>
-                        </div>
-                      ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card> */}
-          </TabsContent>
-
-          <TabsContent value="ocr" className="space-y-6 mt-6">
-
-            {/* Download section */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <Download className="h-5 w-5 text-blue-600" />
-                  Step 1 — Download Interview Form
-                </CardTitle>
-                <p className="text-sm text-gray-600 mt-1">
-                  Download the PDF form, fill it in, then upload the completed copy below.
-                </p>
-              </CardHeader>
-              <CardContent>
-                <Button onClick={handleDownloadInterviewForm} className="bg-blue-600 hover:bg-blue-700 text-white">
-                  <Download className="h-4 w-4 mr-2" />
-                  Download Interview Form (PDF)
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Upload section */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <FileUp className="h-5 w-5 text-green-600" />
-                  Step 2 — Upload Completed Form
-                </CardTitle>
-                <p className="text-sm text-gray-600 mt-1">
-                  Upload the filled-in PDF. Only PDF files are accepted (max 10 MB).
-                </p>
-              </CardHeader>
-              <CardContent className="space-y-4">
-
-                {/* Drop zone */}
-                <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition-colors">
-                  <input
-                    id="ocr-file-input"
-                    type="file"
-                    accept=".pdf"
-                    onChange={handleOcrFileUpload}
-                    className="hidden"
-                  />
-                  <label htmlFor="ocr-file-input" className="cursor-pointer flex flex-col items-center gap-2">
-                    <Upload className="h-8 w-8 text-gray-400" />
-                    <div>
-                      <p className="font-medium text-gray-900">
-                        {ocrFile ? ocrFile.name : 'Click to upload or drag and drop'}
-                      </p>
-                      <p className="text-sm text-gray-500 mt-1">PDF only (max 10 MB)</p>
-                    </div>
-                  </label>
-                </div>
-
-                {/* Error */}
-                {ocrError && (
-                  <div className="flex items-start gap-3 p-3 bg-red-50 border border-red-200 rounded-lg">
-                    <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-medium text-red-900">Error</p>
-                      <p className="text-sm text-red-700">{ocrError}</p>
-                    </div>
-                  </div>
-                )}
-
-                {/* File selected */}
-                {ocrFile && !ocrError && (
-                  <div className="flex items-center justify-between p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                    <div className="flex items-center gap-2">
-                      <CheckCircle2 className="h-5 w-5 text-blue-600" />
-                      <div>
-                        <p className="text-sm font-medium text-blue-900">{ocrFile.name}</p>
-                        <p className="text-xs text-blue-700">{(ocrFile.size / 1024 / 1024).toFixed(2)} MB</p>
-                      </div>
-                    </div>
-                    <Button variant="outline" size="sm" onClick={() => { setOcrFile(null); setOcrExtractedData(null); setOcrMeta(null); }}>
-                      Remove
-                    </Button>
-                  </div>
-                )}
-
-                {/* Process button */}
-                <Button
-                  onClick={handleProcessOcr}
-                  disabled={!ocrFile || ocrProcessing}
-                  className="w-full bg-green-600 hover:bg-green-700 text-white"
-                >
-                  {ocrProcessing ? (
-                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Processing — this may take up to 30 seconds...</>
-                  ) : (
-                    <><FileUp className="h-4 w-4 mr-2" />Process with OCR</>
-                  )}
-                </Button>
-
-                {/* Confidence badge */}
-                {ocrMeta && (
-                  <p className="text-xs text-gray-500 text-center">
-                    OCR confidence: {ocrMeta.ocrConfidence ?? 'N/A'}%
-                    &nbsp;·&nbsp;
-                    {ocrMeta.pageCount ?? '—'} page(s)
-                    &nbsp;·&nbsp;
-                    {ocrMeta.processingTime ? `${(ocrMeta.processingTime / 1000).toFixed(1)}s` : '—'}
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Step 6: Extracted data review */}
-            {ocrExtractedData && (
-              <Card>
+          {/* ── MANUAL TAB ── */}
+          {activeTab === 'manual' && (
+            <div className="space-y-6">
+              <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
                 <CardHeader>
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <CheckCircle2 className="h-5 w-5 text-green-600" />
-                    Step 3 — Review Extracted Data
+                  <CardTitle className="text-blue-900 flex items-center gap-2">
+                    <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
+                    Employment Company
                   </CardTitle>
-                  <p className="text-sm text-gray-600 mt-1">
-                    Review all extracted information carefully before applying to the form.
-                    {ocrExtractedData.extractionNotes && (
-                      <span className="block mt-1 text-amber-700 font-medium">
-                        ⚠ Note: {ocrExtractedData.extractionNotes}
-                      </span>
-                    )}
+                  <p className="text-sm text-blue-700">
+                    Select the company and employment details for this employee
                   </p>
                 </CardHeader>
                 <CardContent className="space-y-6">
-
-                  {/* Personal Information */}
-                  <div className="space-y-3">
-                    <h3 className="font-semibold text-gray-900 border-b pb-2">Personal Information</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {[
-                        { label: 'Full Name',         value: ocrExtractedData.full_name },
-                        { label: 'NRIC',              value: ocrExtractedData.nric_no },
-                        { label: 'Date of Birth',     value: ocrExtractedData.date_of_birth },
-                        { label: 'Gender',            value: ocrExtractedData.gender },
-                        { label: 'Race',              value: ocrExtractedData.race },
-                        { label: 'Contact Number',    value: ocrExtractedData.contact_number },
-                        { label: 'Email',             value: ocrExtractedData.email },
-                        { label: 'No. of Children',   value: ocrExtractedData.no_of_children?.toString() },
-                        { label: 'Address',           value: ocrExtractedData.address },
-                      ].map(({ label, value }) => (
-                        <div key={label} className="p-3 bg-gray-50 rounded-lg">
-                          <p className="text-xs text-gray-500 font-medium">{label}</p>
-                          <p className="text-sm font-semibold text-gray-900 mt-0.5">{value || <span className="text-gray-400 font-normal italic">Not found</span>}</p>
-                        </div>
-                      ))}
-                    </div>
+                  <div className="space-y-2">
+                    <Label className="text-blue-900 font-medium">Company *</Label>
+                    <ComboBox
+                      items={companies}
+                      value={currentEmployee.company || ''}
+                      onValueChange={(value) => updateCurrentEmployee({ company: value })}
+                      placeholder={companiesLoading ? 'Loading companies...' : 'Select company'}
+                      displayKey="name"
+                      valueKey="name"
+                      popoverKey="company"
+                      disabled={companiesLoading}
+                    />
                   </div>
 
-                  {/* Employment History */}
-                  {ocrExtractedData.employment_history?.length > 0 && (
-                    <div className="space-y-3">
-                      <h3 className="font-semibold text-gray-900 border-b pb-2">
-                        Employment History ({ocrExtractedData.employment_history.length} record{ocrExtractedData.employment_history.length > 1 ? 's' : ''})
-                      </h3>
-                      {ocrExtractedData.employment_history.map((job, i) => (
-                        <div key={i} className="p-3 bg-blue-50 border border-blue-100 rounded-lg space-y-2">
-                          <p className="text-sm font-semibold text-blue-900">
-                            {job.position || 'Unknown Position'} — {job.employer || 'Unknown Employer'}
-                          </p>
-                          <div className="grid grid-cols-2 gap-2 text-xs text-gray-600">
-                            <span>Type: {job.employment_type || '—'}</span>
-                            <span>Period: {job.start_date || '—'} → {job.end_date || 'Present'}</span>
-                            <span>Start Salary: {job.start_salary || '—'}</span>
-                            <span>End Salary: {job.end_salary || '—'}</span>
-                          </div>
-                          {job.responsibilities && (
-                            <p className="text-xs text-gray-600"><span className="font-medium">Responsibilities:</span> {job.responsibilities}</p>
-                          )}
-                        </div>
-                      ))}
+                  <div className="space-y-4">
+                    <h3 className="text-lg font-medium text-blue-900 border-b border-blue-200 pb-2">
+                      Employment Details
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Region</Label>
+                        <ComboBox
+                          items={getFilteredRegions()}
+                          value={currentEmployee.region || ''}
+                          onValueChange={(value) => updateCurrentEmployee({ region: value })}
+                          placeholder={
+                            !currentEmployee.company ? 'Select company first'
+                            : regionsLoading ? 'Loading regions...'
+                            : 'Select region'
+                          }
+                          displayKey="name"
+                          valueKey="name"
+                          popoverKey="region"
+                          disabled={!currentEmployee.company || regionsLoading}
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Branch</Label>
+                        <ComboBox
+                          items={getFilteredBranches()}
+                          value={currentEmployee.branch || ''}
+                          onValueChange={(value) => updateCurrentEmployee({ branch: value })}
+                          placeholder={
+                            !currentEmployee.region ? 'Select region first'
+                            : branchesLoading ? 'Loading branches...'
+                            : 'Select branch'
+                          }
+                          displayKey="name"
+                          valueKey="name"
+                          popoverKey="branch"
+                          disabled={!currentEmployee.region || branchesLoading}
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Division</Label>
+                        <ComboBox
+                          items={getFilteredDivisions()}
+                          value={currentEmployee.division || ''}
+                          onValueChange={(value) => updateCurrentEmployee({ division: value })}
+                          placeholder={
+                            !currentEmployee.branch ? 'Select branch first'
+                            : divisionsLoading ? 'Loading divisions...'
+                            : 'Select division'
+                          }
+                          displayKey="name"
+                          valueKey="name"
+                          popoverKey="division"
+                          disabled={!currentEmployee.branch || divisionsLoading}
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Department</Label>
+                        <ComboBox
+                          items={getFilteredDepartments()}
+                          value={currentEmployee.department || ''}
+                          onValueChange={(value) => updateCurrentEmployee({ department: value })}
+                          placeholder={
+                            !currentEmployee.branch ? 'Select branch first'
+                            : departmentsLoading ? 'Loading departments...'
+                            : 'Select department'
+                          }
+                          displayKey="name"
+                          valueKey="name"
+                          popoverKey="department"
+                          disabled={!currentEmployee.branch || departmentsLoading}
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="jobTitle">Job Title</Label>
+                        <ComboBox
+                          items={jobTitles}
+                          value={currentEmployee.jobTitle || ''}
+                          onValueChange={(value) => updateCurrentEmployee({ jobTitle: value })}
+                          placeholder="Select job title"
+                          displayKey="description"
+                          valueKey="description"
+                          popoverKey="jobTitle"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="employmentType">Employment Type</Label>
+                        <ComboBox
+                          items={employmentTypes}
+                          value={currentEmployee.employmentType || ''}
+                          onValueChange={(value) => updateCurrentEmployee({ employmentType: value })}
+                          placeholder="Select employment type"
+                          displayKey="description"
+                          valueKey="code"
+                          popoverKey="employmentType"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="joinedDate">Join Date *</Label>
+                        <Input
+                          id="joinedDate"
+                          type="date"
+                          className="w-full h-8 text-sm px-3"
+                          value={currentEmployee.joined_date || ''}
+                          onChange={(e) => updateCurrentEmployee({ joined_date: e.target.value })}
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="reportingTo">Reporting To</Label>
+                        <ComboBox
+                          items={managers}
+                          value={currentEmployee.current_reporting_to || ''}
+                          onValueChange={(value) => updateCurrentEmployee({ current_reporting_to: value })}
+                          placeholder={
+                            !currentEmployee.company ? 'Select company first'
+                            : managersLoading ? 'Loading managers...'
+                            : 'Select manager'
+                          }
+                          displayKey="full_name"
+                          valueKey="id"
+                          popoverKey="reportingTo"
+                          disabled={!currentEmployee.company || managersLoading}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="bg-white">
+                <CardHeader>
+                  <CardTitle>Basic Information</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="space-y-4">
+                    <h3 className="text-lg font-medium text-gray-900 border-b pb-2">
+                      Personal Information
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="firstName">First Name *</Label>
+                        <Input
+                          id="firstName"
+                          className="w-full h-8 text-sm px-3"
+                          value={currentEmployee.first_name || ''}
+                          onChange={(e) => updateCurrentEmployee({ first_name: e.target.value })}
+                          placeholder="Enter first name"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="lastName">Last Name *</Label>
+                        <Input
+                          id="lastName"
+                          className="w-full h-8 text-sm px-3"
+                          value={currentEmployee.last_name || ''}
+                          onChange={(e) => updateCurrentEmployee({ last_name: e.target.value })}
+                          placeholder="Enter last name"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="employeeId">Employee ID *</Label>
+                        <Input
+                          id="employeeId"
+                          className="w-full h-8 text-sm px-3"
+                          value={currentEmployee.employeeId || ''}
+                          onChange={(e) => {
+                            const value = e.target.value.replace(/[^a-zA-Z0-9]/g, '');
+                            updateCurrentEmployee({ employeeId: value });
+                          }}
+                          placeholder="Enter employee ID (alphanumeric only)"
+                          maxLength={20}
+                        />
+                        <p className="text-xs text-muted-foreground">Only letters and numbers allowed</p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Gender *</Label>
+                        <ComboBox
+                          items={genders}
+                          value={currentEmployee.gender || ''}
+                          onValueChange={(value) => updateCurrentEmployee({ gender: value })}
+                          placeholder="Select gender"
+                          displayKey="description"
+                          valueKey="code"
+                          popoverKey="gender"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="nric">Identification Number *</Label>
+                        <Input
+                          id="nric"
+                          className="w-full h-8 text-sm px-3"
+                          value={
+                            currentEmployee.nric && currentEmployee.nric.length >= 6
+                              ? currentEmployee.nric.length >= 8
+                                ? `${currentEmployee.nric.slice(0, 6)}-${currentEmployee.nric.slice(6, 8)}${
+                                    currentEmployee.nric.length > 8
+                                      ? `-${currentEmployee.nric.slice(8)}`
+                                      : ''
+                                  }`
+                                : `${currentEmployee.nric.slice(0, 6)}-${currentEmployee.nric.slice(6)}`
+                              : currentEmployee.nric || ''
+                          }
+                          onChange={(e) => {
+                            const value = e.target.value.replace(/\D/g, '').slice(0, 14);
+                            updateCurrentEmployee({ nric: value });
+                          }}
+                          placeholder="Enter IC number (e.g., 990101-01-1234)"
+                          maxLength={16}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Malaysia IC format: YYMMDD-PB-XXXX (max 14 digits)
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="email">Email</Label>
+                        <Input
+                          id="email"
+                          type="email"
+                          className="w-full h-8 text-sm px-3"
+                          value={currentEmployee.email || ''}
+                          onChange={(e) => updateCurrentEmployee({ email: e.target.value })}
+                          placeholder="Enter email address"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="phone">Phone Number *</Label>
+                        <PhoneInput
+                          international
+                          defaultCountry="MY"
+                          placeholder="Enter a phone number"
+                          className="w-full h-8 text-sm"
+                          value={currentEmployee.phone || ''}
+                          onChange={(val) => updateCurrentEmployee({ phone: val || '' })}
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="placeOfBirth">Place of Birth</Label>
+                        <Input
+                          id="placeOfBirth"
+                          className="w-full h-8 text-sm px-3"
+                          value={currentEmployee.placeOfBirth || ''}
+                          onChange={(e) => updateCurrentEmployee({ placeOfBirth: e.target.value })}
+                          placeholder="Enter place of birth"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="birthDate">Birth Date *</Label>
+                        <Input
+                          id="birthDate"
+                          type="date"
+                          className="w-full h-8 text-sm px-3"
+                          value={currentEmployee.birthDate || ''}
+                          onChange={(e) => updateCurrentEmployee({ birthDate: e.target.value })}
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Marital Status *</Label>
+                        <ComboBox
+                          items={maritalStatuses}
+                          value={currentEmployee.maritalStatus || ''}
+                          onValueChange={(value) => updateCurrentEmployee({ maritalStatus: value })}
+                          placeholder="Select marital status"
+                          displayKey="description"
+                          valueKey="code"
+                          popoverKey="maritalStatus"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Religion *</Label>
+                        <ComboBox
+                          items={religions}
+                          value={currentEmployee.religion || ''}
+                          onValueChange={(value) => updateCurrentEmployee({ religion: value })}
+                          placeholder="Select religion"
+                          displayKey="description"
+                          valueKey="code"
+                          popoverKey="religion"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Race *</Label>
+                        <ComboBox
+                          items={races}
+                          value={currentEmployee.race || ''}
+                          onValueChange={(value) => updateCurrentEmployee({ race: value })}
+                          placeholder="Select race"
+                          displayKey="description"
+                          valueKey="code"
+                          popoverKey="race"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Qualification *</Label>
+                        <ComboBox
+                          items={qualifications}
+                          value={currentEmployee.qualification || ''}
+                          onValueChange={(value) => updateCurrentEmployee({ qualification: value })}
+                          placeholder="Select qualification"
+                          displayKey="description"
+                          valueKey="code"
+                          popoverKey="qualification"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {/* ── OCR TAB ── */}
+          {activeTab === 'ocr' && (
+            <div className="space-y-6">
+              {/* Download section */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Download className="h-5 w-5 text-blue-600" />
+                    Step 1 — Download Interview Form
+                  </CardTitle>
+                  <p className="text-sm text-gray-600 mt-1">
+                    Download the PDF form, fill it in, then upload the completed copy below.
+                  </p>
+                </CardHeader>
+                <CardContent>
+                  <Button
+                    onClick={handleDownloadInterviewForm}
+                    className="bg-blue-600 hover:bg-blue-700 text-white"
+                  >
+                    <Download className="h-4 w-4 mr-2" />
+                    Download Interview Form (PDF)
+                  </Button>
+                </CardContent>
+              </Card>
+
+              {/* Upload section */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <FileUp className="h-5 w-5 text-green-600" />
+                    Step 2 — Upload Completed Form
+                  </CardTitle>
+                  <p className="text-sm text-gray-600 mt-1">
+                    Upload the filled-in PDF. Only PDF files are accepted (max 10 MB).
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {/* Drop zone */}
+                  <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition-colors">
+                    <input
+                      id="ocr-file-input"
+                      type="file"
+                      accept=".pdf"
+                      onChange={handleOcrFileUpload}
+                      className="hidden"
+                    />
+                    <label
+                      htmlFor="ocr-file-input"
+                      className="cursor-pointer flex flex-col items-center gap-2"
+                    >
+                      <Upload className="h-8 w-8 text-gray-400" />
+                      <div>
+                        <p className="font-medium text-gray-900">
+                          {ocrFile ? ocrFile.name : 'Click to upload or drag and drop'}
+                        </p>
+                        <p className="text-sm text-gray-500 mt-1">PDF only (max 10 MB)</p>
+                      </div>
+                    </label>
+                  </div>
+
+                  {/* Error */}
+                  {ocrError && (
+                    <div className="flex items-start gap-3 p-3 bg-red-50 border border-red-200 rounded-lg">
+                      <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-sm font-medium text-red-900">Error</p>
+                        <p className="text-sm text-red-700">{ocrError}</p>
+                      </div>
                     </div>
                   )}
 
-                  {/* Education */}
-                  {ocrExtractedData.highest_qualification && (
+                  {/* File selected */}
+                  {ocrFile && !ocrError && (
+                    <div className="flex items-center justify-between p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="h-5 w-5 text-blue-600" />
+                        <div>
+                          <p className="text-sm font-medium text-blue-900">{ocrFile.name}</p>
+                          <p className="text-xs text-blue-700">
+                            {(ocrFile.size / 1024 / 1024).toFixed(2)} MB
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setOcrFile(null);
+                          setOcrExtractedData(null);
+                          setOcrMeta(null);
+                        }}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  )}
+
+                  {/* Process button */}
+                  <Button
+                    onClick={handleProcessOcr}
+                    disabled={!ocrFile || ocrProcessing}
+                    className="w-full bg-green-600 hover:bg-green-700 text-white"
+                  >
+                    {ocrProcessing ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Processing — this may take up to 30 seconds...
+                      </>
+                    ) : (
+                      <>
+                        <FileUp className="h-4 w-4 mr-2" />
+                        Process with OCR
+                      </>
+                    )}
+                  </Button>
+
+                  {/* Confidence badge */}
+                  {ocrMeta && (
+                    <p className="text-xs text-gray-500 text-center">
+                      OCR confidence: {ocrMeta.ocrConfidence ?? 'N/A'}%
+                      &nbsp;·&nbsp;
+                      {ocrMeta.pageCount ?? '—'} page(s)
+                      &nbsp;·&nbsp;
+                      {ocrMeta.processingTime
+                        ? `${(ocrMeta.processingTime / 1000).toFixed(1)}s`
+                        : '—'}
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Step 3: Extracted data review */}
+              {ocrExtractedData && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <CheckCircle2 className="h-5 w-5 text-green-600" />
+                      Step 3 — Review Extracted Data
+                    </CardTitle>
+                    <p className="text-sm text-gray-600 mt-1">
+                      Review all extracted information carefully before applying to the form.
+                      {ocrExtractedData.extractionNotes && (
+                        <span className="block mt-1 text-amber-700 font-medium">
+                          ⚠ Note: {ocrExtractedData.extractionNotes}
+                        </span>
+                      )}
+                    </p>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    {/* Personal Information */}
                     <div className="space-y-3">
-                      <h3 className="font-semibold text-gray-900 border-b pb-2">Education</h3>
+                      <h3 className="font-semibold text-gray-900 border-b pb-2">Personal Information</h3>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {[
-                          { label: 'Qualification',  value: ocrExtractedData.highest_qualification },
-                          { label: 'Institution',    value: ocrExtractedData.institution },
-                          { label: 'Period',         value: `${ocrExtractedData.education_start_date || '—'} → ${ocrExtractedData.education_end_date || '—'}` },
-                          { label: 'Grade',          value: ocrExtractedData.grade_value ? `${ocrExtractedData.grade_type || ''} ${ocrExtractedData.grade_value}`.trim() : null },
-                          { label: 'Status',         value: ocrExtractedData.education_status },
+                          { label: 'Full Name',       value: ocrExtractedData.full_name },
+                          { label: 'NRIC',            value: ocrExtractedData.nric_no },
+                          { label: 'Date of Birth',   value: ocrExtractedData.date_of_birth },
+                          { label: 'Gender',          value: ocrExtractedData.gender },
+                          { label: 'Race',            value: ocrExtractedData.race },
+                          { label: 'Contact Number',  value: ocrExtractedData.contact_number },
+                          { label: 'Email',           value: ocrExtractedData.email },
+                          { label: 'No. of Children', value: ocrExtractedData.no_of_children?.toString() },
+                          { label: 'Address',         value: ocrExtractedData.address },
                         ].map(({ label, value }) => (
                           <div key={label} className="p-3 bg-gray-50 rounded-lg">
                             <p className="text-xs text-gray-500 font-medium">{label}</p>
-                            <p className="text-sm font-semibold text-gray-900 mt-0.5">{value || <span className="text-gray-400 font-normal italic">Not found</span>}</p>
+                            <p className="text-sm font-semibold text-gray-900 mt-0.5">
+                              {value || (
+                                <span className="text-gray-400 font-normal italic">Not found</span>
+                              )}
+                            </p>
                           </div>
                         ))}
                       </div>
                     </div>
-                  )}
 
-                  {/* Skills & Availability */}
-                  {(ocrExtractedData.skills?.length > 0 || ocrExtractedData.availability) && (
-                    <div className="space-y-3">
-                      <h3 className="font-semibold text-gray-900 border-b pb-2">Skills & Availability</h3>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {ocrExtractedData.availability && (
-                          <div className="p-3 bg-gray-50 rounded-lg">
-                            <p className="text-xs text-gray-500 font-medium">Availability</p>
-                            <p className="text-sm font-semibold text-gray-900 mt-0.5">{ocrExtractedData.availability}</p>
+                    {/* Employment History */}
+                    {ocrExtractedData.employment_history?.length > 0 && (
+                      <div className="space-y-3">
+                        <h3 className="font-semibold text-gray-900 border-b pb-2">
+                          Employment History ({ocrExtractedData.employment_history.length} record
+                          {ocrExtractedData.employment_history.length > 1 ? 's' : ''})
+                        </h3>
+                        {ocrExtractedData.employment_history.map((job, i) => (
+                          <div
+                            key={i}
+                            className="p-3 bg-blue-50 border border-blue-100 rounded-lg space-y-2"
+                          >
+                            <p className="text-sm font-semibold text-blue-900">
+                              {job.position || 'Unknown Position'} — {job.employer || 'Unknown Employer'}
+                            </p>
+                            <div className="grid grid-cols-2 gap-2 text-xs text-gray-600">
+                              <span>Type: {job.employment_type || '—'}</span>
+                              <span>
+                                Period: {job.start_date || '—'} → {job.end_date || 'Present'}
+                              </span>
+                              <span>Start Salary: {job.start_salary || '—'}</span>
+                              <span>End Salary: {job.end_salary || '—'}</span>
+                            </div>
+                            {job.responsibilities && (
+                              <p className="text-xs text-gray-600">
+                                <span className="font-medium">Responsibilities:</span>{' '}
+                                {job.responsibilities}
+                              </p>
+                            )}
                           </div>
-                        )}
-                        {ocrExtractedData.skills?.length > 0 && (
-                          <div className="p-3 bg-gray-50 rounded-lg">
-                            <p className="text-xs text-gray-500 font-medium">Skills</p>
-                            <div className="flex flex-wrap gap-1 mt-1">
-                              {ocrExtractedData.skills.map((skill) => (
-                                <span key={skill} className="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">{skill}</span>
-                              ))}
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Education */}
+                    {ocrExtractedData.highest_qualification && (
+                      <div className="space-y-3">
+                        <h3 className="font-semibold text-gray-900 border-b pb-2">Education</h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {[
+                            { label: 'Qualification', value: ocrExtractedData.highest_qualification },
+                            { label: 'Institution',   value: ocrExtractedData.institution },
+                            {
+                              label: 'Period',
+                              value: `${ocrExtractedData.education_start_date || '—'} → ${
+                                ocrExtractedData.education_end_date || '—'
+                              }`,
+                            },
+                            {
+                              label: 'Grade',
+                              value: ocrExtractedData.grade_value
+                                ? `${ocrExtractedData.grade_type || ''} ${ocrExtractedData.grade_value}`.trim()
+                                : null,
+                            },
+                            { label: 'Status', value: ocrExtractedData.education_status },
+                          ].map(({ label, value }) => (
+                            <div key={label} className="p-3 bg-gray-50 rounded-lg">
+                              <p className="text-xs text-gray-500 font-medium">{label}</p>
+                              <p className="text-sm font-semibold text-gray-900 mt-0.5">
+                                {value || (
+                                  <span className="text-gray-400 font-normal italic">Not found</span>
+                                )}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Skills & Availability */}
+                    {(ocrExtractedData.skills?.length > 0 || ocrExtractedData.availability) && (
+                      <div className="space-y-3">
+                        <h3 className="font-semibold text-gray-900 border-b pb-2">
+                          Skills & Availability
+                        </h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {ocrExtractedData.availability && (
+                            <div className="p-3 bg-gray-50 rounded-lg">
+                              <p className="text-xs text-gray-500 font-medium">Availability</p>
+                              <p className="text-sm font-semibold text-gray-900 mt-0.5">
+                                {ocrExtractedData.availability}
+                              </p>
+                            </div>
+                          )}
+                          {ocrExtractedData.skills?.length > 0 && (
+                            <div className="p-3 bg-gray-50 rounded-lg">
+                              <p className="text-xs text-gray-500 font-medium">Skills</p>
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {ocrExtractedData.skills.map((skill) => (
+                                  <span
+                                    key={skill}
+                                    className="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full"
+                                  >
+                                    {skill}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Family Members */}
+                    {ocrExtractedData.family_members?.length > 0 && (
+                      <div className="space-y-3">
+                        <h3 className="font-semibold text-gray-900 border-b pb-2">
+                          Family Members ({ocrExtractedData.family_members.length})
+                        </h3>
+                        {ocrExtractedData.family_members.map((member, i) => (
+                          <div
+                            key={i}
+                            className="p-3 bg-green-50 border border-green-100 rounded-lg"
+                          >
+                            <p className="text-sm font-semibold text-green-900">
+                              {member.name || 'Unknown'} —{' '}
+                              {member.relationship || 'Unknown relationship'}
+                            </p>
+                            <div className="grid grid-cols-2 gap-1 mt-1 text-xs text-gray-600">
+                              <span>NRIC: {member.nric_no || '—'}</span>
+                              <span>DOB: {member.date_of_birth || '—'}</span>
+                              <span>Contact: {member.contact_number || '—'}</span>
+                              <span>Occupation: {member.occupation || '—'}</span>
                             </div>
                           </div>
-                        )}
+                        ))}
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {/* Family Members */}
-                  {ocrExtractedData.family_members?.length > 0 && (
-                    <div className="space-y-3">
-                      <h3 className="font-semibold text-gray-900 border-b pb-2">
-                        Family Members ({ocrExtractedData.family_members.length})
-                      </h3>
-                      {ocrExtractedData.family_members.map((member, i) => (
-                        <div key={i} className="p-3 bg-green-50 border border-green-100 rounded-lg">
-                          <p className="text-sm font-semibold text-green-900">
-                            {member.name || 'Unknown'} — {member.relationship || 'Unknown relationship'}
+                    {/* Emergency Contact */}
+                    {ocrExtractedData.emergency_contact?.name && (
+                      <div className="space-y-3">
+                        <h3 className="font-semibold text-gray-900 border-b pb-2">
+                          Emergency Contact
+                        </h3>
+                        <div className="p-3 bg-amber-50 border border-amber-100 rounded-lg">
+                          <p className="text-sm font-semibold text-amber-900">
+                            {ocrExtractedData.emergency_contact.name} —{' '}
+                            {ocrExtractedData.emergency_contact.relationship || '—'}
                           </p>
                           <div className="grid grid-cols-2 gap-1 mt-1 text-xs text-gray-600">
-                            <span>NRIC: {member.nric_no || '—'}</span>
-                            <span>DOB: {member.date_of_birth || '—'}</span>
-                            <span>Contact: {member.contact_number || '—'}</span>
-                            <span>Occupation: {member.occupation || '—'}</span>
+                            <span>
+                              Contact: {ocrExtractedData.emergency_contact.contact_number || '—'}
+                            </span>
+                            <span>
+                              Occupation: {ocrExtractedData.emergency_contact.occupation || '—'}
+                            </span>
                           </div>
                         </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Emergency Contact */}
-                  {ocrExtractedData.emergency_contact?.name && (
-                    <div className="space-y-3">
-                      <h3 className="font-semibold text-gray-900 border-b pb-2">Emergency Contact</h3>
-                      <div className="p-3 bg-amber-50 border border-amber-100 rounded-lg">
-                        <p className="text-sm font-semibold text-amber-900">
-                          {ocrExtractedData.emergency_contact.name} — {ocrExtractedData.emergency_contact.relationship || '—'}
-                        </p>
-                        <div className="grid grid-cols-2 gap-1 mt-1 text-xs text-gray-600">
-                          <span>Contact: {ocrExtractedData.emergency_contact.contact_number || '—'}</span>
-                          <span>Occupation: {ocrExtractedData.emergency_contact.occupation || '—'}</span>
-                        </div>
                       </div>
+                    )}
+
+                    {/* Action buttons */}
+                    <div className="flex gap-3 pt-4 border-t">
+                      <Button
+                        onClick={handleApplyOcrData}
+                        className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
+                      >
+                        <CheckCircle2 className="h-4 w-4 mr-2" />
+                        Apply to Form & Review
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setOcrExtractedData(null);
+                          setOcrFile(null);
+                          setOcrMeta(null);
+                        }}
+                      >
+                        Clear
+                      </Button>
                     </div>
-                  )}
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          )}
+        </div>
 
-                  {/* Action buttons */}
-                  <div className="flex gap-3 pt-4 border-t">
-                    <Button onClick={handleApplyOcrData} className="flex-1 bg-blue-600 hover:bg-blue-700 text-white">
-                      <CheckCircle2 className="h-4 w-4 mr-2" />
-                      Apply to Form & Review
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => { setOcrExtractedData(null); setOcrFile(null); setOcrMeta(null); }}
-                    >
-                      Clear
-                    </Button>
-                  </div>
-
-                </CardContent>
-              </Card>
-            )}
-          </TabsContent>
-        </Tabs>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="fixed bottom-0 left-0 right-0 border-t bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/90 z-50">
-        <div className="px-6 py-4 flex items-center justify-between">
+        {/* Card Footer with Save Button */}
+        <div className="border-t border-slate-200 bg-slate-50 px-6 py-4 flex items-center justify-between">
           <div className="flex flex-col">
-            <p className="text-sm font-medium text-gray-900">Ready to save?</p>
-            <p className="text-xs text-gray-500">
+            <p className="text-sm font-medium text-slate-900">Ready to save?</p>
+            <p className="text-xs text-slate-600">
               Please review all details carefully before submitting
             </p>
           </div>
-          <Button
-            onClick={handleSave}
-            className="bg-blue-600 hover:bg-blue-700"
-          >
+          <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700">
             <Save className="h-4 w-4 mr-2" />
             Save Employee
           </Button>

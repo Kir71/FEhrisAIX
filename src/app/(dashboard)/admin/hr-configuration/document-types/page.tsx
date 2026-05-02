@@ -1,20 +1,24 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Plus, Edit, Trash2, ChevronDown, Search } from 'lucide-react';
+import { Plus, Edit, Trash2, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useDocumentTypeStore, DocumentType } from '@/lib/stores/hr/employee-documents';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '@/components/ui/pagination';
 
 export default function DocumentTypePage() {
   const { documentTypes, loading, getAll, create, update, deleteDocType } =
@@ -50,7 +54,7 @@ export default function DocumentTypePage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
   const [form, setForm] = useState({
     code: '',
     name: '',
@@ -82,21 +86,13 @@ export default function DocumentTypePage() {
   const sortedDocumentTypes = [...filteredDocumentTypes].sort(
     (a: DocumentType, b: DocumentType) => a.sort_order - b.sort_order
   );
-  const totalPages = Math.max(1, Math.ceil(sortedDocumentTypes.length / pageSize));
-  const safeCurrentPage = Math.min(currentPage, totalPages);
-  const startIndex = (safeCurrentPage - 1) * pageSize;
-  const endIndex = startIndex + pageSize;
-  const paginatedDocumentTypes = sortedDocumentTypes.slice(startIndex, endIndex);
-
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [currentPage, totalPages]);
+  const totalPages = Math.ceil(sortedDocumentTypes.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const paginatedDocumentTypes = sortedDocumentTypes.slice(startIndex, startIndex + itemsPerPage);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm]);
+  }, [searchTerm, itemsPerPage]);
 
   const resetForm = () => {
     setForm({
@@ -230,472 +226,379 @@ export default function DocumentTypePage() {
     resetForm();
   };
   return (
-    <div className="p-6 bg-white">
-      <div className="flex justify-between mb-6">
-        <h2 className="text-xl font-semibold">Document Types</h2>
-        <Button onClick={() => setShowForm(true)}>
-          <Plus className="w-4 h-4 mr-2" />
+    <div className="space-y-6 p-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Document Types</h1>
+          <p className="text-sm text-slate-600 mt-1">Manage document type configurations and validation rules</p>
+        </div>
+        <Button onClick={() => setShowForm(true)} className="bg-blue-600 hover:bg-blue-700 gap-2">
+          <Plus className="w-4 h-4" />
           Add Document Type
         </Button>
       </div>
 
-      <div className="mb-6">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 transform text-gray-400" />
-          <Input
-            type="text"
-            placeholder="Search document types..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10"
-          />
-        </div>
-      </div>
-
-      <div className="border rounded-lg overflow-x-auto">
-        <Table className="w-full">
-          <TableHeader className="bg-gray-50">
-            <TableRow>
-              <TableHead >Sort Order</TableHead>
-              <TableHead >Code</TableHead>
-              <TableHead >Name</TableHead>
-              <TableHead >Category</TableHead>
-              <TableHead >Active</TableHead>
-              <TableHead >Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading ? (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center py-4">Loading...</TableCell>
-              </TableRow>
-            ) : sortedDocumentTypes.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center py-4">No data</TableCell>
-              </TableRow>
-            ) : (
-              paginatedDocumentTypes.map((row: DocumentType) => (
-                <TableRow key={row.id} className="border-t">
-                  <TableCell className="px-4 py-2">{row.sort_order}</TableCell>
-                  <TableCell className="px-4 py-2">{row.code}</TableCell>
-                  <TableCell className="px-4 py-2">{row.name}</TableCell>
-                  <TableCell className="px-4 py-2">{row.category}</TableCell>
-                  <TableCell className="px-4 py-2">
-                    <span
-                      className={`px-2 py-1 text-xs rounded ${row.is_active
-                        ? 'bg-green-100 text-green-700'
-                        : 'bg-red-100 text-red-700'
-                        }`}
-                    >
-                      {row.is_active ? 'Active' : 'Inactive'}
-                    </span>
-                  </TableCell>
-                  <TableCell className="px-4 py-2 flex gap-2">
-                    <button onClick={() => handleEdit(row)}>
-                      <Edit className="w-4 h-4 text-blue-600" />
-                    </button>
-                    <button onClick={() => {
-                      setDocumentType(row)
-                      setIsDeleteDialogOpen(true)
-                    }}>
-                      <Trash2 className="w-4 h-4 text-red-600" />
-                    </button>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
-
-      {!loading && sortedDocumentTypes.length > 0 && (
-        <div className="flex flex-col gap-4 border border-t-0 rounded-b-lg px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span>Rows per page</span>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 border-gray-300 bg-transparent"
-                >
-                  {pageSize} <ChevronDown className="ml-1 h-3 w-3" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                {[10, 25, 50].map((size) => (
-                  <DropdownMenuItem
-                    key={size}
-                    onClick={() => {
-                      setPageSize(size);
-                      setCurrentPage(1);
-                    }}
-                  >
-                    {size}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <span>
-              Showing {startIndex + 1} to {Math.min(endIndex, sortedDocumentTypes.length)} of{' '}
-              {sortedDocumentTypes.length} results
-            </span>
+      {/* Content Card */}
+      <div className="border border-slate-200 bg-white rounded-lg" style={{ overflow: 'clip' }}>
+        {/* Sticky Filters and Pagination Header */}
+        <div className="sticky top-14 z-40 bg-white">
+          {/* Filters */}
+          <div className="p-6 border-b border-slate-200">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                type="text"
+                placeholder="Search document types..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10 h-9 text-sm"
+              />
+            </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            <Pagination>
-              <PaginationContent>
-                <PaginationItem>
-                  <PaginationPrevious
-                    href="#"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setCurrentPage((prev) => Math.max(1, prev - 1));
-                    }}
-                    className={
-                      safeCurrentPage === 1
-                        ? 'pointer-events-none opacity-50'
-                        : 'cursor-pointer'
-                    }
-                  />
-                </PaginationItem>
+          {/* Pagination Info */}
+          <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3 gap-4">
+            <span className="text-xs text-slate-600">
+              {sortedDocumentTypes.length === 0
+                ? '0 items'
+                : `${startIndex + 1}–${Math.min(
+                    startIndex + itemsPerPage,
+                    sortedDocumentTypes.length
+                  )} of ${sortedDocumentTypes.length}`}
+            </span>
+            <div className="flex items-center gap-2 ml-auto">
+              <select
+                value={itemsPerPage}
+                onChange={(e) => setItemsPerPage(Number(e.target.value))}
+                className="px-3 py-1 text-xs font-medium border border-slate-200 rounded text-slate-600 bg-white hover:bg-slate-50 transition-colors"
+              >
+                <option value={5}>5 per page</option>
+                <option value={10}>10 per page</option>
+                <option value={15}>15 per page</option>
+                <option value={20}>20 per page</option>
+                <option value={50}>50 per page</option>
+              </select>
+              <button
+                onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-1 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <div className="flex items-center gap-1">
                 {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
-                  let pageNumber = i + 1;
-
-                  if (totalPages > 5) {
-                    if (safeCurrentPage <= 3) {
-                      pageNumber = i + 1;
-                    } else if (safeCurrentPage >= totalPages - 2) {
-                      pageNumber = totalPages - 4 + i;
-                    } else {
-                      pageNumber = safeCurrentPage - 2 + i;
-                    }
+                  let pageNum;
+                  if (totalPages <= 5) {
+                    pageNum = i + 1;
+                  } else if (currentPage <= 3) {
+                    pageNum = i + 1;
+                  } else if (currentPage >= totalPages - 2) {
+                    pageNum = totalPages - 4 + i;
+                  } else {
+                    pageNum = currentPage - 2 + i;
                   }
-
                   return (
-                    <PaginationItem key={pageNumber}>
-                      <PaginationLink
-                        href="#"
-                        isActive={pageNumber === safeCurrentPage}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          setCurrentPage(pageNumber);
-                        }}
-                        className="cursor-pointer"
-                      >
-                        {pageNumber}
-                      </PaginationLink>
-                    </PaginationItem>
+                    <button
+                      key={pageNum}
+                      onClick={() => setCurrentPage(pageNum)}
+                      className={`px-2 py-1 text-xs font-medium border rounded transition-colors ${
+                        pageNum === currentPage
+                          ? 'bg-slate-100 border-slate-300 text-slate-900'
+                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {pageNum}
+                    </button>
                   );
                 })}
-                {totalPages > 5 && (
-                  <PaginationItem>
-                    <PaginationEllipsis />
-                  </PaginationItem>
-                )}
-                <PaginationItem>
-                  <PaginationNext
-                    href="#"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setCurrentPage((prev) => Math.min(totalPages, prev + 1));
-                    }}
-                    className={
-                      safeCurrentPage === totalPages
-                        ? 'pointer-events-none opacity-50'
-                        : 'cursor-pointer'
-                    }
-                  />
-                </PaginationItem>
-              </PaginationContent>
-            </Pagination>
+              </div>
+              <button
+                onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+                disabled={currentPage === totalPages || totalPages === 0}
+                className="px-3 py-1 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
-      )}
 
-      {/* FORM MODAL */}
-      {showForm && (
-        <Dialog open={showForm}
-          onOpenChange={(open) => {
-            if (!open) {
-              // Called when dialog is closing
-              setShowForm(false);       // update your state
-              setEditing(null);         // optionally reset editing
-              resetForm();              // reset form values if needed
-            }
-          }}>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>
-                {editing ? 'Edit Document Type' : 'Add Document Type'}
-              </DialogTitle>
-              <DialogDescription>
-                Configure document type settings and validation rules
-              </DialogDescription>
-            </DialogHeader>
+        {/* Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[900px]">
+            <thead className="bg-gray-50 border-b border-gray-200">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sort Order</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Code</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {loading ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-4 text-center text-gray-500">Loading...</td>
+                </tr>
+              ) : sortedDocumentTypes.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-4 text-center text-gray-500">No document types found</td>
+                </tr>
+              ) : (
+                paginatedDocumentTypes.map((row: DocumentType) => (
+                  <tr key={row.id} className="hover:bg-gray-50">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{row.sort_order}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{row.code}</td>
+                    <td className="px-6 py-4 text-sm text-gray-500 max-w-xs truncate">{row.name}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{row.category}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                        row.is_active ? 'bg-blue-100 text-blue-600' : 'bg-red-100 text-red-800'
+                      }`}>
+                        {row.is_active ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                      <div className="flex items-center gap-2">
+                        <button 
+                          onClick={() => handleEdit(row)} 
+                          className="text-blue-600 hover:text-blue-900"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button 
+                          onClick={() => {
+                            setDocumentType(row);
+                            setIsDeleteDialogOpen(true);
+                          }} 
+                          className="text-red-600 hover:text-red-900"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {/* CODE + NAME */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label>Code *</Label>
-                  <Input
-                    required
-                    value={form.code}
-                    onChange={(e) =>
-                      setForm({ ...form, code: e.target.value })
-                    }
-                  />
+      {/* Document Type Form Dialog */}
+      <Dialog open={showForm} onOpenChange={setShowForm}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {editing ? 'Edit Document Type' : 'Add Document Type'}
+            </DialogTitle>
+            <DialogDescription>
+              Configure document type settings and validation rules
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} id="doctype-form" className="space-y-6 py-4">
+                {/* CODE + NAME */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label>Code *</Label>
+                    <Input
+                      required
+                      value={form.code}
+                      onChange={(e) => setForm({ ...form, code: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <Label>Name *</Label>
+                    <Input
+                      required
+                      value={form.name}
+                      onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <Label>Name *</Label>
-                  <Input
-                    required
-                    value={form.name}
-                    onChange={(e) =>
-                      setForm({ ...form, name: e.target.value })
-                    }
-                  />
+                {/* CATEGORY */}
+                <div className="space-y-2">
+                  <Label>Category *</Label>
+                  <Select
+                    value={form.category}
+                    onValueChange={(value) => setForm({ ...form, category: value as DocumentCategory })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DOCUMENT_CATEGORIES.map((cat) => (
+                        <SelectItem key={cat} value={cat}>
+                          {cat}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-              </div>
 
-              {/* CATEGORY */}
-              <div className="space-y-2">
-                <Label>Category *</Label>
-                <Select
-                  value={form.category}
-                  onValueChange={(value) =>
-                    setForm({ ...form, category: value as DocumentCategory })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DOCUMENT_CATEGORIES.map((cat) => (
-                      <SelectItem key={cat} value={cat}>
-                        {cat}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* ALLOWED FILE TYPES */}
-              <div className="space-y-2">
-                <Label>Allowed File Types *</Label>
-                <Card>
-                  <CardContent className="p-4">
-                    <div className="grid grid-cols-6 gap-2">
-                      {FILE_TYPE_OPTIONS.map((type) => {
-                        const checked =
-                          form.allowed_file_types.includes(type.value);
-
-                        return (
-                          <label
-                            key={type.value}
-                            className="flex items-center gap-2 text-sm cursor-pointer"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={(e) => {
-                                if (e.target.checked) {
-                                  setForm({
-                                    ...form,
-                                    allowed_file_types: Array.from(
-                                      new Set([
-                                        ...form.allowed_file_types,
-                                        type.value,
-                                      ])
-                                    ),
-                                  });
-                                } else {
-                                  setForm({
-                                    ...form,
-                                    allowed_file_types:
-                                      form.allowed_file_types.filter(
+                {/* ALLOWED FILE TYPES */}
+                <div className="space-y-2">
+                  <Label>Allowed File Types *</Label>
+                  <Card>
+                    <CardContent className="p-4">
+                      <div className="grid grid-cols-6 gap-2">
+                        {FILE_TYPE_OPTIONS.map((type) => {
+                          const checked = form.allowed_file_types.includes(type.value);
+                          return (
+                            <label
+                              key={type.value}
+                              className="flex items-center gap-2 text-sm cursor-pointer"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setForm({
+                                      ...form,
+                                      allowed_file_types: Array.from(
+                                        new Set([...form.allowed_file_types, type.value])
+                                      ),
+                                    });
+                                  } else {
+                                    setForm({
+                                      ...form,
+                                      allowed_file_types: form.allowed_file_types.filter(
                                         (t) => t !== type.value
                                       ),
-                                  });
-                                }
-                              }}
-                            />
-                            {type.label}
-                          </label>
-                        );
-                      })}
-                    </div>
+                                    });
+                                  }
+                                }}
+                              />
+                              {type.label}
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <p className="mt-3 text-xs text-slate-600">Select file formats allowed for this document type</p>
+                    </CardContent>
+                  </Card>
+                </div>
 
-                    <p className="mt-3 text-xs text-muted-foreground">
-                      Select file formats allowed for this document type
-                    </p>
-                  </CardContent>
-                </Card>
-              </div>
-
-              {/* SORT ORDER */}
-              <div className="space-y-2">
-                <Label>Sort Order</Label>
-                <Input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="Sort order"
-                  value={form.sort_order ?? 0}
-                  onChange={(e) => {
-                    const value = e.target.value;
-
-                    // allow empty (user still typing)
-                    if (value === '') {
-                      setForm({ ...form, sort_order: 0 });
-                      return;
-                    }
-
-                    // allow only digits
-                    if (/^\d+$/.test(value)) {
-                      setForm({
-                        ...form,
-                        sort_order: Number(value),
-                      });
-                    }
-                  }}
-                  onBlur={() => {
-                    // fallback default
-                    if (form.sort_order == null) {
-                      setForm({ ...form, sort_order: 0 });
-                    }
-                  }}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Lower number appears first
-                </p>
-              </div>
-
-              {/* DESCRIPTION */}
-              <div>
-                <Label>Description</Label>
-                <Textarea
-                  value={form.description}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      description: e.target.value,
-                    })
-                  }
-                />
-              </div>
-
-              {/* FLAGS */}
-              <div className="grid grid-cols-2 gap-4">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={form.requires_expiry}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        requires_expiry: e.target.checked,
-                      })
-                    }
+                {/* SORT ORDER */}
+                <div className="space-y-2">
+                  <Label>Sort Order</Label>
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="Sort order"
+                    value={form.sort_order ?? 0}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (value === '') {
+                        setForm({ ...form, sort_order: 0 });
+                        return;
+                      }
+                      if (/^\d+$/.test(value)) {
+                        setForm({ ...form, sort_order: Number(value) });
+                      }
+                    }}
+                    onBlur={() => {
+                      if (form.sort_order == null) {
+                        setForm({ ...form, sort_order: 0 });
+                      }
+                    }}
                   />
-                  Requires Expiry
-                </label>
+                  <p className="text-xs text-slate-600">Lower number appears first</p>
+                </div>
 
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={form.requires_document_no}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        requires_document_no: e.target.checked,
-                      })
-                    }
+                {/* DESCRIPTION */}
+                <div>
+                  <Label>Description</Label>
+                  <Textarea
+                    value={form.description}
+                    onChange={(e) => setForm({ ...form, description: e.target.value })}
                   />
-                  Requires Document No
-                </label>
+                </div>
 
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={form.is_mandatory}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        is_mandatory: e.target.checked,
-                      })
-                    }
-                  />
-                  Mandatory
-                </label>
+                {/* FLAGS */}
+                <div className="grid grid-cols-2 gap-4">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.requires_expiry}
+                      onChange={(e) => setForm({ ...form, requires_expiry: e.target.checked })}
+                    />
+                    <span className="text-sm">Requires Expiry</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.requires_document_no}
+                      onChange={(e) => setForm({ ...form, requires_document_no: e.target.checked })}
+                    />
+                    <span className="text-sm">Requires Document No</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.is_mandatory}
+                      onChange={(e) => setForm({ ...form, is_mandatory: e.target.checked })}
+                    />
+                    <span className="text-sm">Mandatory</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.is_active}
+                      onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
+                    />
+                    <span className="text-sm">Active</span>
+                  </label>
+                </div>
 
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={form.is_active}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        is_active: e.target.checked,
-                      })
-                    }
-                  />
-                  Active
-                </label>
-              </div>
+          </form>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setShowForm(false);
+                setEditing(null);
+                resetForm();
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="doctype-form"
+              disabled={
+                form.allowed_file_types.length === 0 ||
+                !form.code ||
+                !form.name ||
+                !form.category
+              }
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              {editing ? 'Update' : 'Create'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-              {/* ACTIONS */}
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setShowForm(false);
-                    setEditing(null);
-                    resetForm();
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={
-                    form.allowed_file_types.length === 0 ||
-                    !form.code ||
-                    !form.name ||
-                    !form.category
-                  }
-                >
-                  {editing ? 'Update' : 'Create'}
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
-
-      )}
-
-      <AlertDialog
-        open={isDeleteDialogOpen}
-        onOpenChange={setIsDeleteDialogOpen}
-      >
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogTitle>Delete Document Type</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete{' '}
-              <span className="font-semibold">
-                {selectedDocumentType?.name}
-              </span>
-              ? This action cannot be undone.
+              Are you sure you want to delete <span className="font-semibold">{selectedDocumentType?.name}</span>? This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => handleDelete(Number(selectedDocumentType?.id))}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="bg-red-600 text-white hover:bg-red-700"
             >
               Delete
             </AlertDialogAction>

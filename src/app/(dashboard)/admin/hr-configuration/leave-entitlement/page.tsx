@@ -1,14 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import {
-  ArrowLeft,
   Users,
   AlertCircle,
   CheckCircle2,
   XCircle,
   AlertTriangle,
+  ChevronDown
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -50,7 +49,6 @@ import {
 } from '@/components/ui/popover';
 
 export default function LeaveEntitlementPage() {
-  const router = useRouter();
 
   const { companies, getAllCompanies } = useCompanyStore();
   const { employees, getAllEmployees } = useEmployeeStore();
@@ -196,28 +194,15 @@ export default function LeaveEntitlementPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="space-y-6 p-6">
       {/* Header */}
-      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => router.push('/admin')}
-              >
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back
-              </Button>
-            </div>
-          </div>
-        </div>
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Leave Entitlement</h1>
+        <p className="text-sm text-slate-600 mt-1">Create leave entitlements for employees</p>
       </div>
 
       {/* Content */}
-      <div className="p-6">
-        <div className="w-full mx-auto space-y-6">
+      <div className="w-full mx-auto space-y-6">
           {/* Info Alert */}
           <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-blue-200 dark:border-blue-800 rounded-lg p-4">
             <div className="flex gap-4">
@@ -270,7 +255,7 @@ export default function LeaveEntitlementPage() {
                             variant="outline"
                             className="w-full justify-start text-left font-normal bg-transparent"
                           >
-                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            <ChevronDown className="mr-2 h-4 w-4" />
                             {bulkYear}
                           </Button>
                         </PopoverTrigger>
@@ -422,7 +407,7 @@ export default function LeaveEntitlementPage() {
                             variant="outline"
                             className="w-full justify-start text-left font-normal bg-transparent"
                           >
-                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            <ChevronDown className="mr-2 h-4 w-4" />
                             {year}
                           </Button>
                         </PopoverTrigger>
@@ -708,6 +693,5 @@ export default function LeaveEntitlementPage() {
           </Tabs>
         </div>
       </div>
-    </div>
   );
 }

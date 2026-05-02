@@ -1,13 +1,13 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import {
-  ArrowLeft,
   Search,
   Mail,
   MapPin,
@@ -18,6 +18,7 @@ import {
   Briefcase,
   ChevronLeft,
   ChevronRight,
+  Columns3,
 } from 'lucide-react';
 import {
   Table,
@@ -35,6 +36,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
+import { cn } from '@/lib/utils';
 
 type Employee = {
   id: number;
@@ -59,8 +61,17 @@ export default function DirectoryPage() {
   const [view, setView] = useState<'card' | 'table'>('card');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(9);
   const [selectedEmployeeData, setSelectedEmployeeData] =
     useState<Employee | null>(null);
+  const [showColumnPanel, setShowColumnPanel] = useState(false);
+  const columnRef = useRef<HTMLDivElement>(null);
+  const [visibleColumns, setVisibleColumns] = useState({
+    position: true,
+    department: true,
+    email: true,
+    branch: true,
+  });
 
   useEffect(() => {
     getAllActiveEmployees();
@@ -83,6 +94,8 @@ export default function DirectoryPage() {
 
   const handleViewChange = (newView: 'card' | 'table') => {
     setView(newView);
+    setItemsPerPage(newView === 'card' ? 9 : 10);
+    setCurrentPage(1);
     document.cookie = `directory-view=${newView}; path=/; max-age=31536000`; // 1 year
   };
 
@@ -118,80 +131,26 @@ export default function DirectoryPage() {
       employee.employeeId.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const itemsPerPage = view === 'card' ? 9 : 10;
   const totalPages = Math.ceil(filteredEmployees.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const paginatedEmployees = filteredEmployees.slice(startIndex, endIndex);
 
-  const handlePreviousPage = () => {
-    setCurrentPage((prev) => Math.max(prev - 1, 1));
-  };
-
-  const handleNextPage = () => {
-    setCurrentPage((prev) => Math.min(prev + 1, totalPages));
-  };
-
-  const handlePageClick = (page: number) => {
-    setCurrentPage(page);
-  };
-
-  const getPageNumbers = () => {
-    const pages = [];
-    const maxPagesToShow = 5;
-
-    if (totalPages <= maxPagesToShow) {
-      for (let i = 1; i <= totalPages; i++) {
-        pages.push(i);
-      }
-    } else {
-      if (currentPage <= 3) {
-        for (let i = 1; i <= 4; i++) {
-          pages.push(i);
-        }
-        pages.push(-1);
-        pages.push(totalPages);
-      } else if (currentPage >= totalPages - 2) {
-        pages.push(1);
-        pages.push(-1);
-        for (let i = totalPages - 3; i <= totalPages; i++) {
-          pages.push(i);
-        }
-      } else {
-        pages.push(1);
-        pages.push(-1);
-        for (let i = currentPage - 1; i <= currentPage + 1; i++) {
-          pages.push(i);
-        }
-        pages.push(-1);
-        pages.push(totalPages);
-      }
-    }
-
-    return pages;
-  };
-
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header with Back Button */}
-      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10">
-        <div className="px-6 py-4">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => router.push('/user')}
-          >
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back
-          </Button>
-        </div>
+    <div className="space-y-6 p-6">
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Directory</h1>
+        <p className="text-sm text-slate-600 mt-1">
+          Search and view employee directory
+        </p>
       </div>
 
       {/* Main Content */}
-      <div className="px-4 py-8 sm:px-6 lg:px-8">
-        {/* Search Bar and View Toggle in Same Row */}
-        <div className="flex items-center justify-between gap-4 mb-6">
-          <div className="relative flex-1 max-w-md">
+      <div>
+        {/* Search Bar */}
+        <div className="mb-6">
+          <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               type="text"
@@ -200,24 +159,6 @@ export default function DirectoryPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-10"
             />
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant={view === 'card' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => handleViewChange('card')}
-            >
-              <LayoutGrid className="h-4 w-4 mr-2" />
-              Card
-            </Button>
-            <Button
-              variant={view === 'table' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => handleViewChange('table')}
-            >
-              <TableIcon className="h-4 w-4 mr-2" />
-              Table
-            </Button>
           </div>
         </div>
 
@@ -231,10 +172,174 @@ export default function DirectoryPage() {
 
         {!loading && (
           <>
-            {view === 'card' ? (
-              /* Employee Grid - Card View */
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {paginatedEmployees.map((employee) => (
+            {filteredEmployees.length > 0 ? (
+              <Card style={{ overflow: 'clip' }}>
+                {/* Pagination Header with View Toggle */}
+                <div className="sticky top-14 z-20 bg-white flex items-center justify-between px-6 py-3 border-b border-slate-200">
+                  <div className="flex items-center gap-4">
+                    {/* View Toggle */}
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant={view === 'card' ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => handleViewChange('card')}
+                      >
+                        <LayoutGrid className="h-4 w-4 mr-2" />
+                        Card
+                      </Button>
+                      <Button
+                        variant={view === 'table' ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => handleViewChange('table')}
+                      >
+                        <TableIcon className="h-4 w-4 mr-2" />
+                        Table
+                      </Button>
+                    </div>
+
+                    {/* Item Count and Rows Dropdown */}
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-slate-600 font-medium">
+                        {filteredEmployees.length === 0
+                          ? '0 items'
+                          : `${startIndex + 1}–${Math.min(
+                              endIndex,
+                              filteredEmployees.length
+                            )} of ${filteredEmployees.length}`}
+                      </span>
+                      <select
+                        value={itemsPerPage}
+                        onChange={(e) => {
+                          setItemsPerPage(Number(e.target.value));
+                          setCurrentPage(1);
+                        }}
+                        className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 bg-white hover:bg-slate-50 transition-colors"
+                      >
+                        {view === 'card' ? (
+                          <>
+                            <option value={9}>9 per page</option>
+                            <option value={18}>18 per page</option>
+                            <option value={27}>27 per page</option>
+                            <option value={36}>36 per page</option>
+                            <option value={45}>45 per page</option>
+                          </>
+                        ) : (
+                          <>
+                            <option value={5}>5 per page</option>
+                            <option value={10}>10 per page</option>
+                            <option value={15}>15 per page</option>
+                            <option value={20}>20 per page</option>
+                            <option value={50}>50 per page</option>
+                          </>
+                        )}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Pagination Controls */}
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() =>
+                        setCurrentPage(Math.max(1, currentPage - 1))
+                      }
+                      disabled={currentPage === 1}
+                      className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <ChevronLeft className="h-3 w-3" />
+                    </button>
+                    <div className="flex items-center gap-1">
+                      {Array.from(
+                        { length: Math.min(totalPages, 5) },
+                        (_, i) => {
+                          let pageNum;
+                          if (totalPages <= 5) {
+                            pageNum = i + 1;
+                          } else if (currentPage <= 3) {
+                            pageNum = i + 1;
+                          } else if (currentPage >= totalPages - 2) {
+                            pageNum = totalPages - 4 + i;
+                          } else {
+                            pageNum = currentPage - 2 + i;
+                          }
+                          return (
+                            <button
+                              key={pageNum}
+                              onClick={() => setCurrentPage(pageNum)}
+                              className={cn(
+                                'px-2 py-1 h-8 text-xs font-medium border rounded transition-colors',
+                                currentPage === pageNum
+                                  ? 'bg-blue-600 text-white border-blue-600'
+                                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                              )}
+                            >
+                              {pageNum}
+                            </button>
+                          );
+                        }
+                      )}
+                    </div>
+                    <button
+                      onClick={() =>
+                        setCurrentPage(Math.min(totalPages, currentPage + 1))
+                      }
+                      disabled={currentPage === totalPages}
+                      className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <ChevronRight className="h-3 w-3" />
+                    </button>
+                    {view === 'table' && (
+                      <div className="relative" ref={columnRef}>
+                        <button
+                          onClick={() => setShowColumnPanel(!showColumnPanel)}
+                          className="p-1.5 h-8 w-8 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded transition-colors"
+                          title="Column settings"
+                        >
+                          <Columns3 className="h-4 w-4" />
+                        </button>
+
+                        {showColumnPanel && (
+                          <div className="absolute right-0 top-full mt-2 w-48 rounded-lg border border-slate-200 bg-white shadow-lg z-50">
+                            <div className="border-b border-slate-200 px-4 py-3">
+                              <p className="text-xs font-semibold text-slate-700">Visible Columns</p>
+                            </div>
+                            <div className="space-y-2 px-4 py-3">
+                              {Object.entries(visibleColumns).map(([column, visible]) => (
+                                <label
+                                  key={column}
+                                  className="flex items-center gap-2 cursor-pointer"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={visible}
+                                    onChange={() => {
+                                      setVisibleColumns((prev) => ({
+                                        ...prev,
+                                        [column]: !prev[column as keyof typeof visibleColumns],
+                                      }));
+                                    }}
+                                    className="h-4 w-4 rounded border-slate-300"
+                                  />
+                                  <span className="text-xs text-slate-700 capitalize">
+                                    {column
+                                      .replace(/([A-Z])/g, ' $1')
+                                      .trim()}
+                                  </span>
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Content */}
+                <CardContent className="pt-6">
+                  {view === 'card' ? (
+                    /* Employee Grid - Card View */
+                    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                      {paginatedEmployees.map((employee) => (
                   <Card
                     key={employee.id}
                     className="hover:shadow-lg transition-shadow"
@@ -255,9 +360,9 @@ export default function DirectoryPage() {
                             <CardTitle className="text-base">
                               {employee.name}
                             </CardTitle>
-                            <p className="text-[13px] font-medium">
+                            <Badge variant="secondary" className="mt-1 bg-blue-100 text-blue-900">
                               {employee.employeeId}
-                            </p>
+                            </Badge>
                             <p className="text-sm text-muted-foreground">
                               {employee.position}
                             </p>
@@ -296,129 +401,89 @@ export default function DirectoryPage() {
                     </CardContent>
                   </Card>
                 ))}
-              </div>
-            ) : (
-              /* Employee Table - Table View */
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="rounded-md border">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Employee</TableHead>
-                          <TableHead>Position</TableHead>
-                          <TableHead>Department</TableHead>
-                          <TableHead>Email</TableHead>
-                          <TableHead>Branch</TableHead>
-                          <TableHead className="text-right">Actions</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {paginatedEmployees.map((employee) => (
-                          <TableRow key={employee.id}>
-                            <TableCell>
-                              <div className="flex items-center gap-3">
-                                <Avatar className="h-8 w-8">
-                                  <AvatarImage
-                                    src={employee.avatar || '/placeholder.svg'}
-                                    alt={employee.name}
-                                  />
-                                  <AvatarFallback className="flex h-full w-full items-center justify-center rounded-full bg-green-100 text-green-700 text-xs font-medium">
-                                    {employee.initials}
-                                  </AvatarFallback>
-                                </Avatar>
-                                <span className="font-medium">
-                                  {employee.name} <br />
-                                  <p className="text-[12px] font-medium">
-                                    {employee.employeeId}
-                                  </p>
-                                </span>
-                              </div>
-                            </TableCell>
-                            <TableCell>{employee.position}</TableCell>
-                            <TableCell>{employee.department}</TableCell>
-                            <TableCell>
-                              <a
-                                href={`mailto:${employee.email}`}
-                                className="text-primary hover:underline"
-                              >
-                                {employee.email}
-                              </a>
-                            </TableCell>
-                            <TableCell>{employee.location}</TableCell>
-                            <TableCell className="text-right">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleViewProfile(employee.id)}
-                              >
-                                View Profile
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
+                    </div>
+                  ) : (
+                    /* Employee Table - Table View */
+                    <div className="-mx-6 -mb-6 -mt-6" style={{ overflow: 'clip' }}>
+                      {/* Table */}
+                      <Table className="border-t border-slate-200">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Employee</TableHead>
+                      {visibleColumns.position && (
+                        <TableHead>Position</TableHead>
+                      )}
+                      {visibleColumns.department && (
+                        <TableHead>Department</TableHead>
+                      )}
+                      {visibleColumns.email && (
+                        <TableHead>Email</TableHead>
+                      )}
+                      {visibleColumns.branch && (
+                        <TableHead>Branch</TableHead>
+                      )}
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {paginatedEmployees.map((employee) => (
+                      <TableRow key={employee.id}>
+                        <TableCell>
+                          <div className="flex items-center gap-3">
+                            <Avatar className="h-8 w-8">
+                              <AvatarImage
+                                src={employee.avatar || '/placeholder.svg'}
+                                alt={employee.name}
+                              />
+                              <AvatarFallback className="flex h-full w-full items-center justify-center rounded-full bg-green-100 text-green-700 text-xs font-medium">
+                                {employee.initials}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className="font-medium">
+                              {employee.name} <br />
+                              <Badge variant="secondary" className="mt-1 bg-blue-100 text-blue-900">
+                                {employee.employeeId}
+                              </Badge>
+                            </span>
+                          </div>
+                        </TableCell>
+                        {visibleColumns.position && (
+                          <TableCell>{employee.position}</TableCell>
+                        )}
+                        {visibleColumns.department && (
+                          <TableCell>{employee.department}</TableCell>
+                        )}
+                        {visibleColumns.email && (
+                          <TableCell>
+                            <a
+                              href={`mailto:${employee.email}`}
+                              className="text-primary hover:underline"
+                            >
+                              {employee.email}
+                            </a>
+                          </TableCell>
+                        )}
+                        {visibleColumns.branch && (
+                          <TableCell>{employee.location}</TableCell>
+                        )}
+                        <TableCell className="text-right">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleViewProfile(employee.id)}
+                          >
+                            View Profile
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
-            )}
-
-            {filteredEmployees.length > itemsPerPage && (
-              <div className="flex items-center justify-between mt-6">
-                <div className="text-sm text-muted-foreground">
-                  Showing {startIndex + 1} to{' '}
-                  {Math.min(endIndex, filteredEmployees.length)} of{' '}
-                  {filteredEmployees.length} employees
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handlePreviousPage}
-                    disabled={currentPage === 1}
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                    Previous
-                  </Button>
-
-                  <div className="flex items-center gap-1">
-                    {getPageNumbers().map((page, index) =>
-                      page === -1 ? (
-                        <span
-                          key={`ellipsis-${index}`}
-                          className="px-2 text-muted-foreground"
-                        >
-                          ...
-                        </span>
-                      ) : (
-                        <Button
-                          key={page}
-                          variant={currentPage === page ? 'default' : 'outline'}
-                          size="sm"
-                          onClick={() => handlePageClick(page)}
-                          className="min-w-[2.5rem]"
-                        >
-                          {page}
-                        </Button>
-                      )
-                    )}
-                  </div>
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleNextPage}
-                    disabled={currentPage === totalPages}
-                  >
-                    Next
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {filteredEmployees.length === 0 && (
+            ) : (
               <Card>
                 <CardContent className="py-12 text-center">
                   <p className="text-muted-foreground">
@@ -459,9 +524,9 @@ export default function DirectoryPage() {
                     {selectedEmployeeData.first_name}{' '}
                     {selectedEmployeeData.last_name}
                   </h3>
-                  <p className="text-[13px] font-medium">
+                  <Badge variant="secondary" className="mt-1 bg-blue-100 text-blue-900">
                     {selectedEmployeeData.employee_no}
-                  </p>
+                  </Badge>
                   <p className="text-muted-foreground">
                     {selectedEmployeeData.job_title || 'N/A'}
                   </p>

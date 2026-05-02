@@ -2,13 +2,13 @@
 
 import type React from 'react';
 import { useState, useEffect } from 'react';
-import { Plus, Search, Edit, Trash2, ArrowLeft, Calendar } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { Plus, Search, Edit, Trash2, Calendar, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useLeaveTypeStore } from '@/lib/stores/hr/leave-types';
+import { useRouter } from "next/navigation";
 
 interface LeaveType {
   id: number;
@@ -181,11 +181,10 @@ export default function LeaveTypePage() {
                         </p>
                         <div className="flex items-center gap-2 mt-1">
                           <span
-                            className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                              type.is_active
+                            className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${type.is_active
                                 ? 'bg-green-100 text-green-800'
                                 : 'bg-red-100 text-red-800'
-                            }`}
+                              }`}
                           >
                             {type.is_active ? 'Active' : 'Inactive'}
                           </span>
@@ -216,20 +215,18 @@ export default function LeaveTypePage() {
                     </div>
                     <div className="flex flex-wrap gap-1">
                       <span
-                        className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                          type.is_paid
+                        className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${type.is_paid
                             ? 'bg-green-100 text-green-800'
                             : 'bg-gray-100 text-gray-800'
-                        }`}
+                          }`}
                       >
                         {type.is_paid ? 'Paid' : 'Unpaid'}
                       </span>
                       <span
-                        className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                          type.requires_medical_cert
+                        className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${type.requires_medical_cert
                             ? 'bg-yellow-100 text-yellow-800'
                             : 'bg-blue-100 text-blue-800'
-                        }`}
+                          }`}
                       >
                         {type.requires_medical_cert
                           ? 'Medical Cert'

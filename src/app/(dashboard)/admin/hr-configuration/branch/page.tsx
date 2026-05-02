@@ -7,13 +7,12 @@ import {
   Search,
   Edit,
   Trash2,
-  ArrowLeft,
   Filter,
   Check,
   Building2,
   ChevronDown,
+  ArrowLeft
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -59,7 +58,6 @@ interface Branch {
 }
 
 export default function BranchPage() {
-  const router = useRouter();
   const {
     branches,
     loading,
@@ -240,9 +238,9 @@ export default function BranchPage() {
     }
   };
 
-  const handleBack = () => {
-    router.push('/admin');
-  };
+  // const handleBack = () => {
+  //   router.push('/admin');
+  // };
 
   const handleCompanyChange = (companyId: string) => {
     setFormData({
@@ -265,10 +263,10 @@ export default function BranchPage() {
         <div className="px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              <Button variant="outline" size="sm" onClick={handleBack}>
+              {/* <Button variant="outline" size="sm" onClick={handleBack}>
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back
-              </Button>
+              </Button> */}
             </div>
             <div className="flex items-center space-x-2">
               <Button
@@ -318,11 +316,10 @@ export default function BranchPage() {
                     <div className="space-y-1">
                       <button
                         onClick={() => handleCompanyFilterChange('')}
-                        className={`w-full text-left px-3 py-2 text-sm rounded-md hover:bg-gray-100 flex items-center justify-between ${
-                          selectedCompanyId === ''
+                        className={`w-full text-left px-3 py-2 text-sm rounded-md hover:bg-gray-100 flex items-center justify-between ${selectedCompanyId === ''
                             ? 'bg-blue-50 text-blue-600'
                             : ''
-                        }`}
+                          }`}
                       >
                         All Companies
                         {selectedCompanyId === '' && (
@@ -335,11 +332,10 @@ export default function BranchPage() {
                           onClick={() =>
                             handleCompanyFilterChange(company.id.toString())
                           }
-                          className={`w-full text-left px-3 py-2 text-sm rounded-md hover:bg-gray-100 flex items-center justify-between ${
-                            selectedCompanyId === company.id.toString()
+                          className={`w-full text-left px-3 py-2 text-sm rounded-md hover:bg-gray-100 flex items-center justify-between ${selectedCompanyId === company.id.toString()
                               ? 'bg-blue-50 text-blue-600'
                               : ''
-                          }`}
+                            }`}
                         >
                           {company.name}
                           {selectedCompanyId === company.id.toString() && (
@@ -382,11 +378,10 @@ export default function BranchPage() {
                     <div className="space-y-1">
                       <button
                         onClick={() => setSelectedRegionId('')}
-                        className={`w-full text-left px-3 py-2 text-sm rounded-md hover:bg-gray-100 flex items-center justify-between ${
-                          selectedRegionId === ''
+                        className={`w-full text-left px-3 py-2 text-sm rounded-md hover:bg-gray-100 flex items-center justify-between ${selectedRegionId === ''
                             ? 'bg-green-50 text-green-600'
                             : ''
-                        }`}
+                          }`}
                       >
                         All Regions
                         {selectedRegionId === '' && (
@@ -399,11 +394,10 @@ export default function BranchPage() {
                           onClick={() =>
                             setSelectedRegionId(region.id.toString())
                           }
-                          className={`w-full text-left px-3 py-2 text-sm rounded-md hover:bg-gray-100 flex items-center justify-between ${
-                            selectedRegionId === region.id.toString()
+                          className={`w-full text-left px-3 py-2 text-sm rounded-md hover:bg-gray-100 flex items-center justify-between ${selectedRegionId === region.id.toString()
                               ? 'bg-green-50 text-green-600'
                               : ''
-                          }`}
+                            }`}
                         >
                           {region.name}
                           {selectedRegionId === region.id.toString() && (
@@ -488,11 +482,10 @@ export default function BranchPage() {
                             {branch.name}
                           </h3>
                           <span
-                            className={`px-2 py-1 text-xs font-medium rounded-full ${
-                              branch.is_active
+                            className={`px-2 py-1 text-xs font-medium rounded-full ${branch.is_active
                                 ? 'bg-blue-100 text-blue-800'
                                 : 'bg-gray-100 text-gray-800'
-                            }`}
+                              }`}
                           >
                             {branch.is_active ? 'Active' : 'Inactive'}
                           </span>
@@ -610,8 +603,8 @@ export default function BranchPage() {
                         >
                           {formData.state_id
                             ? states.find(
-                                (s) => s.id.toString() === formData.state_id
-                              )?.name
+                              (s) => s.id.toString() === formData.state_id
+                            )?.name
                             : 'Select a state'}
                         </span>
                         <ChevronDown className="h-4 w-4 opacity-50" />
@@ -634,11 +627,10 @@ export default function BranchPage() {
                               }}
                             >
                               <Check
-                                className={`mr-2 h-4 w-4 ${
-                                  formData.state_id === ''
+                                className={`mr-2 h-4 w-4 ${formData.state_id === ''
                                     ? 'opacity-100'
                                     : 'opacity-0'
-                                }`}
+                                  }`}
                               />
                               No State
                             </CommandItem>
@@ -655,11 +647,10 @@ export default function BranchPage() {
                                 }}
                               >
                                 <Check
-                                  className={`mr-2 h-4 w-4 ${
-                                    formData.state_id === state.id.toString()
+                                  className={`mr-2 h-4 w-4 ${formData.state_id === state.id.toString()
                                       ? 'opacity-100'
                                       : 'opacity-0'
-                                  }`}
+                                    }`}
                                 />
                                 {state.name}
                               </CommandItem>

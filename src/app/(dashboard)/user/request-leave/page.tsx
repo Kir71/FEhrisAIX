@@ -9,7 +9,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  ArrowLeft,
   Calendar,
   Upload,
   Check,
@@ -213,10 +212,6 @@ export default function LeaveRequestPage() {
       setWorkingDays(0);
     }
   }, [startDate, endDate, leaveDuration, selectedLeaveTypeId]); // Added selectedLeaveTypeId
-
-  const handleBack = () => {
-    router.push('/user');
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -465,26 +460,21 @@ export default function LeaveRequestPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white">
-      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10">
-        <div className="px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <Button variant="outline" size="sm" onClick={handleBack}>
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back
-              </Button>
-            </div>
-          </div>
-        </div>
+    <div className="space-y-6 p-6">
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Request Leave</h1>
+        <p className="text-sm text-slate-600 mt-1">
+          Submit a new leave request
+        </p>
       </div>
 
-      <div className="px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mx-auto">
-          <Card className="p-4 sm:p-8">
+      {/* Main Content */}
+      <div>
+        <Card className="p-4 sm:p-8">
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="space-y-3">
-                <Label className="text-base font-semibold">
+                <Label className="text-base font-semibold text-slate-900">
                   Select Leave Type *
                 </Label>
                 <Popover open={openLeaveType} onOpenChange={setOpenLeaveType}>
@@ -590,7 +580,7 @@ export default function LeaveRequestPage() {
               </div>
 
               <div className="space-y-2">
-                <Label>Leave Duration *</Label>
+                <Label className="text-base font-semibold text-slate-900">Leave Duration *</Label>
                 <div className="flex gap-2">
                   <Button
                     type="button"
@@ -598,7 +588,7 @@ export default function LeaveRequestPage() {
                       leaveDuration === 'full_day' ? 'default' : 'outline'
                     }
                     className={`flex-1 ${leaveDuration === 'full_day'
-                      ? 'bg-cyan-500 hover:bg-cyan-600'
+                      ? 'bg-blue-600 text-white hover:bg-blue-700'
                       : ''
                       }`}
                     onClick={() => setLeaveDuration('full_day')}
@@ -611,7 +601,7 @@ export default function LeaveRequestPage() {
                       leaveDuration === 'half_day_am' ? 'default' : 'outline'
                     }
                     className={`flex-1 ${leaveDuration === 'half_day_am'
-                      ? 'bg-cyan-500 hover:bg-cyan-600'
+                      ? 'bg-blue-600 text-white hover:bg-blue-700'
                       : ''
                       }`}
                     onClick={() => setLeaveDuration('half_day_am')}
@@ -625,7 +615,7 @@ export default function LeaveRequestPage() {
                       leaveDuration === 'half_day_pm' ? 'default' : 'outline'
                     }
                     className={`flex-1 ${leaveDuration === 'half_day_pm'
-                      ? 'bg-cyan-500 hover:bg-cyan-600'
+                      ? 'bg-blue-600 text-white hover:bg-blue-700'
                       : ''
                       }`}
                     onClick={() => setLeaveDuration('half_day_pm')}
@@ -660,7 +650,7 @@ export default function LeaveRequestPage() {
               )}
 
               <div className="space-y-2">
-                <Label htmlFor="reason">Reason for Leave *</Label>
+                <Label htmlFor="reason" className="text-base font-semibold text-slate-900">Reason for Leave *</Label>
                 <Textarea
                   id="reason"
                   placeholder="Please provide a brief reason for your leave request..."
@@ -750,7 +740,7 @@ export default function LeaveRequestPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="attachment">
+                <Label htmlFor="attachment" className="text-base font-semibold text-slate-900">
                   Attachment{' '}
                   {isDocumentRequired(selectedLeaveTypeId) && (
                     <span className="text-red-500">*</span>
@@ -830,14 +820,14 @@ export default function LeaveRequestPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={handleBack}
+                  onClick={() => router.push('/user/leave-status')}
                   className="flex-1 bg-transparent"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
-                  className="flex-1 bg-black hover:bg-gray-800"
+                  className="flex-1 bg-blue-600 text-white hover:bg-blue-700"
                   disabled={
                     !selectedLeaveType ||
                     !startDate ||
@@ -854,7 +844,6 @@ export default function LeaveRequestPage() {
             </form>
           </Card>
         </div>
-      </div>
     </div>
   );
 }

@@ -2,8 +2,7 @@
 
 import type React from 'react';
 import { useState, useEffect, useMemo } from 'react';
-import { Plus, Search, Edit, Trash2, ArrowLeft } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { Plus, Search, Edit, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,13 +16,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { useCalendarMaintenanceStore, type Holiday } from '@/lib/stores/hr/calendar-maintenance';
 
 const currentYear = new Date().getFullYear();
 
 export default function CalendarMaintenancePage() {
-  const router = useRouter();
   const {
     holidays,
     countries,
@@ -51,6 +57,8 @@ export default function CalendarMaintenancePage() {
   const [filterType, setFilterType] = useState<string>('all');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [filterWeekend, setFilterWeekend] = useState<string>('all');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   // Form data
   const [formData, setFormData] = useState({
@@ -92,10 +100,6 @@ export default function CalendarMaintenancePage() {
     filterYear,
   ]);
 
-  const handleBack = () => {
-    router.push('/admin');
-  };
-
   const filteredHolidays = holidays.filter((holiday) => {
     const matchesSearch =
       holiday.holiday_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -112,6 +116,19 @@ export default function CalendarMaintenancePage() {
 
     return matchesSearch && matchesType && matchesWeekend;
   });
+
+  // Pagination logic
+  const totalPages = Math.ceil(filteredHolidays.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const paginatedHolidays = filteredHolidays.slice(
+    startIndex,
+    startIndex + itemsPerPage
+  );
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterYear, filterType, searchTerm, filterWeekend, itemsPerPage]);
 
   // Toggle individual state selection
   const handleStateToggle = (stateId: number) => {
@@ -345,39 +362,33 @@ export default function CalendarMaintenancePage() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="space-y-6 p-6">
       {/* Header */}
-      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <Button variant="outline" size="sm" onClick={handleBack}>
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back
-              </Button>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Button
-                onClick={() => {
-                  resetForm();
-                  setEditingHoliday(null);
-                  setShowForm(true);
-                }}
-                className="bg-blue-600 hover:bg-blue-700"
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Holiday
-              </Button>
-            </div>
-          </div>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Calendar Maintenance</h1>
+          <p className="text-sm text-slate-600 mt-1">Manage holidays and special dates for your organization</p>
         </div>
+        <Button
+          onClick={() => {
+            resetForm();
+            setEditingHoliday(null);
+            setShowForm(true);
+          }}
+          className="bg-blue-600 hover:bg-blue-700"
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          Add Holiday
+        </Button>
       </div>
 
-      {/* Main Content */}
-      <div className="p-6 bg-white">
-        <div className="bg-white">
+      {/* Content Card */}
+      <div className="border border-slate-200 bg-white rounded-lg" style={{ overflow: 'clip' }}>
+        {/* Sticky Filters and Pagination */}
+        <div className="sticky top-14 z-40 bg-white">
           {/* Filters */}
-          <div className="mb-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="p-6 border-b border-slate-200">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
               <Input
@@ -385,12 +396,12 @@ export default function CalendarMaintenancePage() {
                 placeholder="Search holidays..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 h-8 text-sm"
+                className="w-full pl-10 h-9 text-sm"
               />
             </div>
 
             <Select value={filterYear} onValueChange={setFilterYear}>
-              <SelectTrigger className="h-8 text-sm">
+              <SelectTrigger className="h-9 text-sm">
                 <SelectValue placeholder="Select year" />
               </SelectTrigger>
               <SelectContent>
@@ -426,37 +437,105 @@ export default function CalendarMaintenancePage() {
                 <SelectItem value="weekday">Weekday Only</SelectItem>
               </SelectContent>
             </Select>
+            </div>
           </div>
 
-          {/* Table */}
-          <div className="bg-white rounded-lg border border-gray-200 overflow-x-auto">
-            {/* Updated Table */}
-            <table className="w-full min-w-[900px]">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Date
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Day
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Holiday Name
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Type
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Location
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
+          {/* Pagination Controls */}
+          <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3 gap-4">
+            <span className="text-xs text-slate-600">
+              {filteredHolidays.length === 0
+                ? '0 items'
+                : `${startIndex + 1}–${Math.min(
+                    startIndex + itemsPerPage,
+                    filteredHolidays.length
+                  )} of ${filteredHolidays.length}`}
+            </span>
+            <div className="flex items-center gap-2 ml-auto">
+              <select
+                value={itemsPerPage}
+                onChange={(e) => setItemsPerPage(Number(e.target.value))}
+                className="px-3 py-1 text-xs font-medium border border-slate-200 rounded text-slate-600 bg-white hover:bg-slate-50 transition-colors"
+              >
+                <option value={5}>5 per page</option>
+                <option value={10}>10 per page</option>
+                <option value={15}>15 per page</option>
+                <option value={20}>20 per page</option>
+                <option value={50}>50 per page</option>
+              </select>
+              <button
+                onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-1 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <div className="flex items-center gap-1">
+                {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                  let pageNum;
+                  if (totalPages <= 5) {
+                    pageNum = i + 1;
+                  } else if (currentPage <= 3) {
+                    pageNum = i + 1;
+                  } else if (currentPage >= totalPages - 2) {
+                    pageNum = totalPages - 4 + i;
+                  } else {
+                    pageNum = currentPage - 2 + i;
+                  }
+                  return (
+                    <button
+                      key={pageNum}
+                      onClick={() => setCurrentPage(pageNum)}
+                      className={`px-2 py-1 text-xs font-medium border rounded transition-colors ${
+                        currentPage === pageNum
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {pageNum}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Table */}
+        <div className="overflow-x-auto">
+          {/* Updated Table */}
+          <table className="w-full min-w-[900px]">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Date
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Day
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Holiday Name
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Type
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Location
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Status
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Actions
+                </th>
+              </tr>
+            </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {loading ? (
                   <tr>
@@ -471,7 +550,7 @@ export default function CalendarMaintenancePage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredHolidays.map((holiday) => (
+                  paginatedHolidays.map((holiday) => (
                     <tr key={holiday.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-medium text-gray-900">
@@ -577,30 +656,28 @@ export default function CalendarMaintenancePage() {
           </div>
 
           {filteredHolidays.length > 0 && (
-            <div className="mt-4 text-sm text-gray-500">
+            <div className="p-4 text-sm text-gray-500">
               Showing {filteredHolidays.length} holiday
               {filteredHolidays.length !== 1 ? 's' : ''} for {filterYear}
             </div>
           )}
         </div>
-      </div>
 
       {/* Form Modal */}
-      {showForm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="w-full max-w-2xl bg-white rounded-lg shadow-lg max-h-[90vh] overflow-y-auto">
-            <div className="p-4 border-b">
-              <h3 className="text-lg font-semibold">
-                {editingHoliday ? 'Edit Holiday' : 'Add Holiday'}
-              </h3>
-              {!editingHoliday && (
-                <p className="text-sm text-gray-500 mt-1">
-                  Create holiday for Federal (all states) or specific states
-                </p>
-              )}
-            </div>
-            <div className="p-4">
-              <form onSubmit={handleSubmit} className="space-y-4">
+      {/* Holiday Form Dialog */}
+      <Dialog open={showForm} onOpenChange={setShowForm}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {editingHoliday ? 'Edit Holiday' : 'Add Holiday'}
+            </DialogTitle>
+            <DialogDescription>
+              {!editingHoliday
+                ? 'Create holiday for Federal (all states) or specific states'
+                : 'Update holiday details'}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} id="holiday-form" className="space-y-4 py-4">
                 {/* Holiday Name & Date */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
@@ -891,7 +968,7 @@ export default function CalendarMaintenancePage() {
                               : null,
                           })
                         }
-                        className="data-[state=checked]:bg-blue-600"
+                        className="data-[state=checked]:bg-blue-600 data-[state=unchecked]:bg-gray-200"
                       />
                       <Label htmlFor="is_recurring">Recurring Holiday</Label>
                     </div>
@@ -936,7 +1013,7 @@ export default function CalendarMaintenancePage() {
                       onCheckedChange={(checked) =>
                         setFormData({ ...formData, is_active: checked })
                       }
-                      className="data-[state=checked]:bg-blue-600"
+                      className="data-[state=checked]:bg-blue-600 data-[state=unchecked]:bg-gray-200"
                     />
                     <Label htmlFor="is_active">Active Status</Label>
                   </div>
@@ -945,44 +1022,42 @@ export default function CalendarMaintenancePage() {
                   </p>
                 </div>
 
-                {/* Form Actions */}
-                <div className="flex justify-end gap-3 pt-4">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      setShowForm(false);
-                      setEditingHoliday(null);
-                      resetForm();
-                    }}
-                    disabled={isSubmitting}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    className="bg-blue-600 hover:bg-blue-700"
-                    disabled={isSubmitting || (!editingHoliday && selectionMode === 'states' && selectedStateIds.length === 0)}
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <span className="animate-spin mr-2">⏳</span>
-                        {editingHoliday ? 'Updating...' : 'Creating...'}
-                      </>
-                    ) : editingHoliday ? (
-                      'Update'
-                    ) : selectionMode === 'federal' ? (
-                      'Create Federal Holiday'
-                    ) : (
-                      `Create ${selectedStateIds.length} Holiday${selectedStateIds.length > 1 ? 's' : ''}`
-                    )}
-                  </Button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+          </form>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setShowForm(false);
+                setEditingHoliday(null);
+                resetForm();
+              }}
+              disabled={isSubmitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="holiday-form"
+              className="bg-blue-600 hover:bg-blue-700"
+              disabled={isSubmitting || (!editingHoliday && selectionMode === 'states' && selectedStateIds.length === 0)}
+            >
+              {isSubmitting ? (
+                <>
+                  <span className="animate-spin mr-2">⏳</span>
+                  {editingHoliday ? 'Updating...' : 'Creating...'}
+                </>
+              ) : editingHoliday ? (
+                'Update'
+              ) : selectionMode === 'federal' ? (
+                'Create Federal Holiday'
+              ) : (
+                `Create ${selectedStateIds.length} Holiday${selectedStateIds.length > 1 ? 's' : ''}`
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,22 +1,25 @@
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { DM_Sans } from 'next/font/google';
 import './globals.css';
 import { Toaster } from '@/components/ui/sonner';
 import { Suspense } from 'react';
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
+const dmSans = DM_Sans({
   subsets: ['latin'],
-});
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
+  variable: '--font-dm-sans',
+  display: 'swap',
+  weight: ['300', '400', '500', '600', '700'],
 });
 
 export const metadata: Metadata = {
-  title: 'HRIS',
+  title: {
+    default: 'HRIS',
+    template: '%s | HRIS',
+  },
   description: 'Human Resource Information System',
+  icons: {
+    icon: '/favicon.ico',
+  },
 };
 
 export default function RootLayout({
@@ -25,10 +28,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="!h-[100%]">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased h-full m-0 p-0`}
-      >
+    <html lang="en" suppressHydrationWarning>
+      <body className={`${dmSans.variable} font-sans antialiased`}>
         <Suspense
           fallback={
             <div className="flex flex-col justify-center items-center h-64 gap-4">
@@ -39,7 +40,7 @@ export default function RootLayout({
         >
           {children}
         </Suspense>
-        <Toaster richColors />
+        <Toaster position="top-right" richColors closeButton />
       </body>
     </html>
   );

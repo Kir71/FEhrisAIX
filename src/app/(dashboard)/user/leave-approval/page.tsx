@@ -1,5 +1,5 @@
 'use client';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -24,6 +24,8 @@ import {
   RotateCcw,
   ChevronsUpDown,
   Search,
+  Columns3,
+  ChevronLeft,
 } from 'lucide-react';
 import {
   Table,
@@ -131,6 +133,15 @@ export default function LeaveApprovalPage() {
     undefined
   );
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [showColumnPanel, setShowColumnPanel] = useState(false);
+  const columnRef = useRef<HTMLDivElement>(null);
+  const [visibleColumns, setVisibleColumns] = useState({
+    leaveType: true,
+    duration: true,
+    startDate: true,
+    endDate: true,
+    submitted: true,
+  });
 
   const { userDetails } = useAuthStore();
   const { leaveTypes, getAllLeaveTypes } = useLeaveTypeStore();
@@ -589,21 +600,17 @@ export default function LeaveApprovalPage() {
   };
 
   return (
-    <div className="min-h-screen">
+    <div className="space-y-6 p-6">
       {/* Header */}
-      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10">
-        <div className="px-6 py-4">
-          <div className="flex items-center justify-between">
-            <Button variant="outline" size="sm" onClick={handleBack}>
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back
-            </Button>
-          </div>
-        </div>
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Leave Approvals</h1>
+        <p className="text-sm text-slate-600 mt-1">
+          Review and manage leave requests
+        </p>
       </div>
 
       {/* Main Content */}
-      <div className="px-4 py-8 sm:px-6 lg:px-8 mx-auto">
+      <div>
         <div className="space-y-4">
           {/* Filter Section - Enhanced UI */}
           <Card>
@@ -838,38 +845,175 @@ export default function LeaveApprovalPage() {
             </CardContent>
           </Card>
 
-          {/* Table */}
-          <div className="border rounded-lg overflow-hidden">
+          {/* Table Section with Sticky Header */}
+          <div className="border rounded-lg overflow-hidden space-y-0" style={{ overflow: 'clip' }}>
+            {/* Sticky Pagination & Column Settings Header */}
+            <div className="sticky top-14 z-20 bg-white border-b border-slate-200">
+              <div className="flex items-center justify-between px-6 py-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-slate-600 font-medium">
+                    {sortedRequests.length === 0
+                      ? '0 items'
+                      : `${(currentPage - 1) * rowsPerPage + 1}–${Math.min(
+                          currentPage * rowsPerPage,
+                          sortedRequests.length
+                        )} of ${sortedRequests.length}`}
+                  </span>
+                  <select
+                    value={rowsPerPage}
+                    onChange={(e) => {
+                      setRowsPerPage(Number(e.target.value));
+                      setCurrentPage(1);
+                    }}
+                    className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 bg-white hover:bg-slate-50 transition-colors"
+                  >
+                    <option value={10}>10 per page</option>
+                    <option value={30}>30 per page</option>
+                    <option value={50}>50 per page</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() =>
+                      setCurrentPage(Math.max(1, currentPage - 1))
+                    }
+                    disabled={currentPage === 1}
+                    className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <ChevronLeft className="h-3 w-3" />
+                  </button>
+                  <div className="flex items-center gap-1">
+                    {Array.from(
+                      { length: Math.min(totalPages, 5) },
+                      (_, i) => {
+                        let pageNum;
+                        if (totalPages <= 5) {
+                          pageNum = i + 1;
+                        } else if (currentPage <= 3) {
+                          pageNum = i + 1;
+                        } else if (currentPage >= totalPages - 2) {
+                          pageNum = totalPages - 4 + i;
+                        } else {
+                          pageNum = currentPage - 2 + i;
+                        }
+                        return (
+                          <button
+                            key={pageNum}
+                            onClick={() => setCurrentPage(pageNum)}
+                            className={cn(
+                              'px-2 py-1 h-8 text-xs font-medium border rounded transition-colors',
+                              currentPage === pageNum
+                                ? 'bg-blue-600 text-white border-blue-600'
+                                : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                            )}
+                          >
+                            {pageNum}
+                          </button>
+                        );
+                      }
+                    )}
+                  </div>
+                  <button
+                    onClick={() =>
+                      setCurrentPage(Math.min(totalPages, currentPage + 1))
+                    }
+                    disabled={currentPage === totalPages}
+                    className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <ChevronRight className="h-3 w-3" />
+                  </button>
+                  <div className="relative" ref={columnRef}>
+                    <button
+                      onClick={() => setShowColumnPanel(!showColumnPanel)}
+                      className="p-1.5 h-8 w-8 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded transition-colors"
+                      title="Column settings"
+                    >
+                      <Columns3 className="h-4 w-4" />
+                    </button>
+
+                    {showColumnPanel && (
+                      <div className="absolute right-0 top-full mt-2 w-48 rounded-lg border border-slate-200 bg-white shadow-lg z-50">
+                        <div className="border-b border-slate-200 px-4 py-3">
+                          <p className="text-xs font-semibold text-slate-700">Visible Columns</p>
+                        </div>
+                        <div className="space-y-2 px-4 py-3">
+                          {Object.entries(visibleColumns).map(([column, visible]) => (
+                            <label
+                              key={column}
+                              className="flex items-center gap-2 cursor-pointer"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={visible}
+                                onChange={() => {
+                                  setVisibleColumns((prev) => ({
+                                    ...prev,
+                                    [column]: !prev[column as keyof typeof visibleColumns],
+                                  }));
+                                }}
+                                className="h-4 w-4 rounded border-slate-300"
+                              />
+                              <span className="text-xs text-slate-700 capitalize">
+                                {column
+                                  .replace(/([A-Z])/g, ' $1')
+                                  .trim()}
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Table */}
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Employee</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead>Leave Type</TableHead>
-                  <TableHead>Leave Durations</TableHead>
-                  <TableHead>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 px-2 hover:bg-transparent"
-                      onClick={() =>
-                        setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')
-                      }
-                    >
-                      Start Date
-                      <ArrowUpDown className="ml-2 h-4 w-4" />
-                    </Button>
-                  </TableHead>
-                  <TableHead>End Date</TableHead>
-                  <TableHead>Days</TableHead>
-                  <TableHead>Submitted</TableHead>
+                  {visibleColumns.leaveType && (
+                    <TableHead>Leave Type</TableHead>
+                  )}
+                  {visibleColumns.duration && (
+                    <TableHead>Leave Duration</TableHead>
+                  )}
+                  {visibleColumns.startDate && (
+                    <TableHead>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-2 hover:bg-transparent"
+                        onClick={() =>
+                          setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')
+                        }
+                      >
+                        Start Date
+                        <ArrowUpDown className="ml-2 h-3 w-3" />
+                      </Button>
+                    </TableHead>
+                  )}
+                  {visibleColumns.endDate && (
+                    <TableHead>End Date</TableHead>
+                  )}
+                  {visibleColumns.submitted && (
+                    <TableHead>Submitted</TableHead>
+                  )}
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-12">
+                    <TableCell
+                      colSpan={
+                        Object.values(visibleColumns).filter(v => v).length + 3
+                      }
+                      className="text-center py-12"
+                    >
                       <p className="text-muted-foreground">
                         Loading leave applications...
                       </p>
@@ -877,7 +1021,12 @@ export default function LeaveApprovalPage() {
                   </TableRow>
                 ) : paginatedRequests.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-12">
+                    <TableCell
+                      colSpan={
+                        Object.values(visibleColumns).filter(v => v).length + 3
+                      }
+                      className="text-center py-12"
+                    >
                       <FileText className="h-12 w-12 mx-auto mb-4 opacity-50 text-muted-foreground" />
                       <p className="text-muted-foreground">
                         No leave applications found
@@ -901,12 +1050,21 @@ export default function LeaveApprovalPage() {
                           request.status_code
                         )}
                       </TableCell>
-                      <TableCell>{request.leave_type_name}</TableCell>
-                      <TableCell>{formatDayType(request.days[0]?.day_type)}</TableCell>
-                      <TableCell>{formatDate(request.start_date)}</TableCell>
-                      <TableCell>{formatDate(request.end_date)}</TableCell>
-                      <TableCell>{request.total_days} days</TableCell>
-                      <TableCell>{formatDate(request.applied_at)}</TableCell>
+                      {visibleColumns.leaveType && (
+                        <TableCell>{request.leave_type_name}</TableCell>
+                      )}
+                      {visibleColumns.duration && (
+                        <TableCell>{formatDayType(request.days[0]?.day_type)}</TableCell>
+                      )}
+                      {visibleColumns.startDate && (
+                        <TableCell>{formatDate(request.start_date)}</TableCell>
+                      )}
+                      {visibleColumns.endDate && (
+                        <TableCell>{formatDate(request.end_date)}</TableCell>
+                      )}
+                      {visibleColumns.submitted && (
+                        <TableCell>{formatDate(request.applied_at)}</TableCell>
+                      )}
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-2">
                           <Button
@@ -983,84 +1141,6 @@ export default function LeaveApprovalPage() {
               </TableBody>
             </Table>
           </div>
-
-          {/* Pagination Controls */}
-          {sortedRequests.length > 0 && (
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">
-                  Rows per page:
-                </span>
-                <Select
-                  value={rowsPerPage.toString()}
-                  onValueChange={(value) => {
-                    setRowsPerPage(Number(value));
-                    setCurrentPage(1);
-                  }}
-                >
-                  <SelectTrigger className="w-[100px]">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="10">10</SelectItem>
-                    <SelectItem value="30">30</SelectItem>
-                    <SelectItem value="50">50</SelectItem>
-                    <SelectItem value="100">100</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="flex items-center gap-4">
-                <p className="text-sm text-muted-foreground">
-                  Showing {(currentPage - 1) * rowsPerPage + 1} to{' '}
-                  {Math.min(currentPage * rowsPerPage, sortedRequests.length)}{' '}
-                  of {sortedRequests.length} results
-                </p>
-                <div className="flex items-center gap-1">
-                  {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
-                    let pageNum;
-                    if (totalPages <= 5) {
-                      pageNum = i + 1;
-                    } else if (currentPage <= 3) {
-                      pageNum = i + 1;
-                    } else if (currentPage >= totalPages - 2) {
-                      pageNum = totalPages - 4 + i;
-                    } else {
-                      pageNum = currentPage - 2 + i;
-                    }
-                    return (
-                      <Button
-                        key={pageNum}
-                        variant={
-                          pageNum === currentPage ? 'default' : 'outline'
-                        }
-                        size="sm"
-                        onClick={() => setCurrentPage(pageNum)}
-                        className={
-                          pageNum === currentPage
-                            ? 'bg-black text-white hover:bg-black/90 min-w-[36px]'
-                            : 'min-w-[36px]'
-                        }
-                      >
-                        {pageNum}
-                      </Button>
-                    );
-                  })}
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    setCurrentPage((prev) => Math.min(totalPages, prev + 1))
-                  }
-                  disabled={currentPage === totalPages}
-                >
-                  Next
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          )}
         </div>
       </div>
 

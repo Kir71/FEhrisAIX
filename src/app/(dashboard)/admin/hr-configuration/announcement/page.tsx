@@ -1,19 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import {
   Dialog,
   DialogContent,
@@ -40,7 +31,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { ArrowLeft, Plus, Pencil, Trash2, Megaphone } from 'lucide-react';
+import { Plus, Pencil, Trash2, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAnnouncementStore } from '@/lib/stores/hr/announcements';
 import type { Announcement } from '@/lib/stores/hr/announcements';
@@ -60,7 +51,6 @@ interface AnnouncementFormData {
 }
 
 export default function AnnouncementPage() {
-  const router = useRouter();
   const { userDetails } = useAuthStore();
 
   const {
@@ -79,6 +69,7 @@ export default function AnnouncementPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [selectedAnnouncement, setSelectedAnnouncement] =
     useState<Announcement | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
 
   const [formData, setFormData] = useState<AnnouncementFormData>({
     company_id: 1,
@@ -270,121 +261,144 @@ export default function AnnouncementPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="space-y-6 p-6">
       {/* Header */}
-      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => router.push('/admin')}
-              >
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back
-              </Button>
-              <div className="flex items-center gap-2">
-                <Megaphone className="h-5 w-5 text-primary" />
-                <h1 className="text-2xl font-semibold">Announcements</h1>
-              </div>
-            </div>
-            <Button onClick={handleCreate}>
-              <Plus className="h-4 w-4 mr-2" />
-              Create New
-            </Button>
-          </div>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Announcements</h1>
+          <p className="text-sm text-slate-600 mt-1">Create and manage organizational announcements</p>
         </div>
+        <Button onClick={handleCreate} className="bg-blue-600 hover:bg-blue-700">
+          <Plus className="h-4 w-4 mr-2" />
+          Create New
+        </Button>
       </div>
 
-      {/* Content */}
-      <div className="p-6">
-        <div className="bg-white rounded-lg border">
-          {announcements.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12">
-              <Megaphone className="h-12 w-12 text-muted-foreground mb-4" />
-              <p className="text-lg font-medium text-muted-foreground mb-2">
-                No announcements yet
-              </p>
-              <p className="text-sm text-muted-foreground mb-4">
-                Create your first announcement to get started
-              </p>
-              <Button onClick={handleCreate}>
-                <Plus className="h-4 w-4 mr-2" />
-                Create Announcement
-              </Button>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Title</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>Release Date</TableHead>
-                  <TableHead>Expiry Date</TableHead>
-                  <TableHead>Priority</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {announcements.map((announcement) => (
-                  <TableRow key={announcement.id}>
-                    <TableCell className="font-medium">
-                      {announcement.title}
-                    </TableCell>
-                    <TableCell className="max-w-md truncate">
-                      {announcement.description}
-                    </TableCell>
-                    <TableCell>
-                      {formatDate(announcement.date_release)}
-                    </TableCell>
-                    <TableCell>
-                      {formatDate(announcement.date_expiry)}
-                    </TableCell>
-                    <TableCell>
-                      <span
-                        className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getPriorityBadge(
-                          announcement.priority_level
-                        )}`}
-                      >
-                        {announcement.priority_level}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <span
-                        className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-                          announcement.is_active
-                            ? 'bg-green-100 text-green-700'
-                            : 'bg-gray-100 text-gray-700'
-                        }`}
-                      >
-                        {announcement.is_active ? 'Active' : 'Inactive'}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleEdit(announcement)}
+      {/* Content Card */}
+      <div className="border border-slate-200 bg-white rounded-lg overflow-hidden">
+        {/* Search */}
+        <div className="p-6 border-b border-slate-200">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+            <Input
+              type="text"
+              placeholder="Search announcements..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-10 h-9 text-sm"
+            />
+          </div>
+        </div>
+
+        {/* Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1000px]">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Title
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Description
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Release Date
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Expiry Date
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Priority
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Status
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
+                    Loading...
+                  </td>
+                </tr>
+              ) : announcements.filter(
+                  (announcement) =>
+                    announcement.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                    announcement.description.toLowerCase().includes(searchTerm.toLowerCase())
+                ).length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
+                    No announcements found
+                  </td>
+                </tr>
+              ) : (
+                announcements
+                  .filter(
+                    (announcement) =>
+                      announcement.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                      announcement.description.toLowerCase().includes(searchTerm.toLowerCase())
+                  )
+                  .map((announcement) => (
+                    <tr key={announcement.id} className="hover:bg-gray-50">
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm font-medium text-gray-900">
+                          {announcement.title}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 text-sm text-gray-500 max-w-md truncate">
+                        {announcement.description}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        {formatDate(announcement.date_release)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        {formatDate(announcement.date_expiry)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span
+                          className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getPriorityBadge(
+                            announcement.priority_level
+                          )}`}
                         >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDelete(announcement)}
+                          {announcement.priority_level}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span
+                          className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                            announcement.is_active
+                              ? 'bg-blue-100 text-blue-600'
+                              : 'bg-red-100 text-red-800'
+                          }`}
                         >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+                          {announcement.is_active ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => handleEdit(announcement)}
+                            className="text-blue-600 hover:text-blue-900"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(announcement)}
+                            className="text-red-600 hover:text-red-900"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -525,6 +539,7 @@ export default function AnnouncementPage() {
                 onCheckedChange={(checked) =>
                   setFormData({ ...formData, is_active: checked })
                 }
+                className="data-[state=checked]:bg-blue-600 data-[state=unchecked]:bg-gray-200"
               />
               <Label htmlFor="create-active">Active</Label>
             </div>

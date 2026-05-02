@@ -790,10 +790,10 @@ export default function LeaveManagementReportPage() {
         <div className="px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              <Button variant="outline" size="sm" onClick={handleBack}>
+              {/* <Button variant="outline" size="sm" onClick={handleBack}>
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back
-              </Button>
+              </Button> */}
               <div>
                 <h1 className="text-xl font-semibold">Monthly Leave Report</h1>
                 <p className="text-sm text-muted-foreground">
