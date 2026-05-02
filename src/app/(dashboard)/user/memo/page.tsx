@@ -217,8 +217,12 @@ export default function MemoPage() {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Memo</h1>
-        <p className="text-sm text-slate-600 mt-1">
+        {/* Admin */}
+        {/* <p className="text-sm text-slate-600 mt-1">
           View and manage organizational memos
+        </p> */}
+        <p className="text-sm text-slate-600 mt-1">
+          View organizational memos
         </p>
       </div>
 
@@ -311,21 +315,21 @@ export default function MemoPage() {
                   label: 'Live',
                   count: statusCounts.live,
                 },
-                {
-                  value: 'scheduled' as const,
-                  label: 'Scheduled',
-                  count: statusCounts.scheduled,
-                },
-                {
-                  value: 'draft' as const,
-                  label: 'Draft',
-                  count: statusCounts.draft,
-                },
-                {
-                  value: 'archived' as const,
-                  label: 'Archived',
-                  count: statusCounts.archived,
-                },
+                // {
+                //   value: 'scheduled' as const,
+                //   label: 'Scheduled',
+                //   count: statusCounts.scheduled,
+                // },
+                // {
+                //   value: 'draft' as const,
+                //   label: 'Draft',
+                //   count: statusCounts.draft,
+                // },
+                // {
+                //   value: 'archived' as const,
+                //   label: 'Archived',
+                //   count: statusCounts.archived,
+                // },
               ].map((tab) => (
                 <button
                   key={tab.value}
@@ -428,9 +432,9 @@ export default function MemoPage() {
                   {filteredMemos.length === 0
                     ? '0 items'
                     : `${startIndex + 1}–${Math.min(
-                        startIndex + itemsPerPage,
-                        filteredMemos.length
-                      )} of ${filteredMemos.length}`}
+                      startIndex + itemsPerPage,
+                      filteredMemos.length
+                    )} of ${filteredMemos.length}`}
                 </span>
                 <div className="flex items-center gap-2">
                   <Button

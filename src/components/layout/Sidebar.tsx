@@ -7,7 +7,7 @@ import { useSidebarStore } from '@/lib/stores/ui/sidebar.store';
 import useAuthStore from '@/lib/stores/global/user';
 import { useEmployeeRole } from '@/hooks/useRole';
 import { hasRouteAccess, type RoleCode } from '@/config/route-permissions';
-import { getAccessTokenByApp } from '@/services/api/applications';
+import { getAccessTokenByApp, getUserById } from '@/services/api/applications';
 import storage from '@/components/utils/storageUtils';
 import {
   ChevronDown,
@@ -34,8 +34,15 @@ import {
   Laptop,
   Monitor,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
+
+interface AllowedModule {
+  module_id: number;
+  description: string;
+  module_code: string;
+  module_name: string;
+}
 
 interface MenuItem {
   title: string;
@@ -213,6 +220,8 @@ export function Sidebar() {
   const { isCollapsed, isMobileOpen, closeMobile } = useSidebarStore();
   const { employeeRole, isLoading: roleLoading } = useEmployeeRole();
   const userRoleCode = employeeRole?.role_code as RoleCode | undefined;
+  const [allowedModules, setAllowedModules] = useState<AllowedModule[]>([]);
+  const [modulesLoading, setModulesLoading] = useState(true);
 
   // ── SSO click handler (same logic as Header's handleSSOHomepageClick) ──
   const decodeJWT = (token: string) => {
@@ -235,22 +244,7 @@ export function Sidebar() {
 
     if (result.status !== 'error') {
       const token = result.data.token;
-      let url_link: string;
-      const isDevelopment =
-        process.env.NEXT_PUBLIC_APP_ENV === 'development' ||
-        process.env.NODE_ENV === 'development';
-      const isProduction =
-        process.env.NEXT_PUBLIC_APP_ENV === 'production' ||
-        process.env.NODE_ENV === 'production';
-
-      if (window.location.hostname === 'localhost') {
-        url_link = 'http://localhost:3000/sso?token=' + token;
-      } else if (isDevelopment || isProduction) {
-        url_link = process.env.NEXT_PUBLIC_SSO_URL + token;
-      } else {
-        url_link = result.data.modulePath + '?token=' + token;
-      }
-
+      const url_link = `${process.env.NEXT_PUBLIC_SSO_URL}${token}`;
       window.location.href = new URL(url_link).toString();
     } else {
       alert('Failed to navigate to SSO. Please contact System Administrator.');
@@ -258,11 +252,144 @@ export function Sidebar() {
   };
   // ───────────────────────────────────────────────────────────────────────
 
-  // Walk the menu tree and inject onClick for items matching by title
+  // Fetch allowed modules for the user
+  useEffect(() => {
+    const fetchAllowedModules = async () => {
+      try {
+        const SSOToken = storage.getItem('sso_token') as string;
+        if (!SSOToken) {
+          setModulesLoading(false);
+          return;
+        }
+
+        const decodeJWT = (token: string) => {
+          try {
+            const base64Url = token.split('.')[1];
+            const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+            return JSON.parse(window.atob(base64));
+          } catch {
+            return null;
+          }
+        };
+
+        const decodedToken = decodeJWT(SSOToken);
+        if (!decodedToken?.userId) {
+          console.warn('No userId found in JWT token');
+          setModulesLoading(false);
+          return;
+        }
+
+        const result = await getUserById(decodedToken.userId);
+        console.log('getUserById response:', result);
+
+        if (result.status === 'ok') {
+          // API returns data in nested structure: result.data.data[0].allowed_modules
+          const userData = result.data?.data?.[0];
+          const modules = userData?.allowed_modules;
+          
+          if (modules && Array.isArray(modules)) {
+            console.log('Found modules:', modules);
+            setAllowedModules(modules);
+          } else {
+            console.warn('No allowed_modules found in response:', userData);
+          }
+        } else {
+          console.error('Failed to fetch modules:', result);
+        }
+      } catch (error) {
+        console.error('Failed to fetch allowed modules:', error);
+      } finally {
+        setModulesLoading(false);
+      }
+    };
+
+    fetchAllowedModules();
+  }, []);
+
+  // Handle module navigation
+  const handleModuleClick = async (module: AllowedModule) => {
+    const SSOToken = storage.getItem('sso_token') as string;
+    const decodeJWT = (token: string) => {
+      try {
+        const base64Url = token.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        return JSON.parse(window.atob(base64));
+      } catch {
+        return null;
+      }
+    };
+
+    const decodedToken = decodeJWT(SSOToken);
+    const sso_user_id = decodedToken?.userId;
+    const sso_username = decodedToken?.username;
+
+    if (!sso_user_id || !sso_username) {
+      alert('Unable to authenticate. Please refresh and try again.');
+      return;
+    }
+
+    const result = await getAccessTokenByApp(
+      sso_username,
+      module.module_name,
+      module.module_id,
+      sso_user_id
+    );
+
+    if (result.status !== 'error') {
+      const token = result.data.token;
+      const decodedAccessToken = decodeJWT(token);
+      const sessionId = decodedAccessToken?.sessionId;
+      let url_link: string;
+
+      // Route based on module ID using environment variables
+      switch (module.module_id) {
+        case 1: // SSO
+          url_link = `${process.env.NEXT_PUBLIC_SSO_URL}${token}`;
+          break;
+
+        case 2: // HRIS
+          url_link = `${process.env.NEXT_PUBLIC_HRIS_URL}${sessionId}`;
+          break;
+
+        case 3: // TRAX
+          url_link = `${process.env.NEXT_PUBLIC_TRAX_URL}${sessionId}`;
+          break;
+
+        case 4: // VINEX
+          url_link = `${process.env.NEXT_PUBLIC_VINEX_URL}${sessionId}`;
+          break;
+
+        case 5: // RC
+          url_link = `${process.env.NEXT_PUBLIC_RC_URL}${sessionId}`;
+          break;
+
+        default:
+          url_link = result.data.modulePath + '?token=' + token;
+      }
+
+      window.location.href = new URL(url_link).toString();
+    } else {
+      alert(
+        `Failed to navigate to ${module.module_name}. Please contact System Administrator.`
+      );
+    }
+  };
+
   const injectHandlers = (items: MenuItem[]): MenuItem[] =>
     items.map((item) => {
       if (item.title === 'SSO') {
         return { ...item, onClick: handleSSOClick };
+      }
+      if (item.title === 'Applications') {
+        // Replace Applications children with dynamic modules
+        const dynamicChildren: MenuItem[] = allowedModules
+        .filter((m) => m.module_code !== 'HR_APP') // skip current app
+        .map((module) => ({
+          title: module.module_name,
+          icon: Monitor,
+          onClick: () => handleModuleClick(module),
+        }));
+        return { ...item, children: dynamicChildren };
       }
       if (item.children) {
         return { ...item, children: injectHandlers(item.children) };
