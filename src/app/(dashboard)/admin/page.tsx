@@ -12,6 +12,10 @@ import {
   UserMinus,
   ArrowUpDown,
   Check,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  Columns3,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -368,8 +372,23 @@ const HomePage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-white">
-      <div className="p-6">
+    <div className="min-h-screen">
+      <div className="p-6 space-y-6">
+        {/* Header Section */}
+        <div className="flex justify-between items-start">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Employee Dashboard</h1>
+            <p className="text-sm text-gray-600 mt-2">View and manage all employees in your organization</p>
+          </div>
+          <Button
+            className="bg-blue-600 hover:bg-blue-700 text-white"
+            onClick={() => router.push(`${urlPrefix}/add-employee`)}
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Add Employee
+          </Button>
+        </div>
+
         <div className="flex flex-1 flex-col gap-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <Card className="bg-blue-50 border-blue-100">
@@ -453,18 +472,21 @@ const HomePage = () => {
             </Card>
           </div>
 
-          <Card className="bg-white border-gray-200">
-            <CardHeader className="pb-4">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-xl font-semibold text-gray-900">
+          <div className="border border-slate-200 bg-white rounded-lg overflow-clip">
+            {/* Sticky Header with Filters and Pagination */}
+            <div className="sticky top-0 z-20 bg-white">
+              <div className="pb-4 px-6 pt-6">
+                <h2 className="text-lg font-semibold text-gray-900 mb-4">
                   Employee List
-                </CardTitle>
-                <div className="flex items-center gap-3">
-                  <div className="relative">
+                </h2>
+                
+                {/* Filters Row */}
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="relative flex-1 max-w-xs">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
                     <Input
                       placeholder="Search by name or employee ID"
-                      className="pl-10 w-64 border-gray-300"
+                      className="pl-10 border-gray-300"
                       value={globalFilter ?? ''}
                       onChange={(e) => setGlobalFilter(e.target.value)}
                     />
@@ -602,6 +624,7 @@ const HomePage = () => {
                     </DropdownMenuContent>
                   </DropdownMenu>
 
+                  {/* Sort By */}
                   <div className="flex items-center gap-2 text-sm text-gray-600">
                     <span>Sort by:</span>
                     <DropdownMenu>
@@ -646,18 +669,114 @@ const HomePage = () => {
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                  <Button
-                    className="bg-blue-600 hover:bg-blue-700 text-white"
-                    onClick={() => router.push(`${urlPrefix}/add-employee`)}
-                  >
-                    New Employee
-                  </Button>
+                </div>
+
+                {/* Top Pagination Bar */}
+                <div className="flex items-center justify-between border-t border-slate-200 px-0 py-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-600 font-medium">
+                      {table.getFilteredRowModel().rows.length === 0
+                        ? '0 items'
+                        : `${table.getState().pagination.pageIndex * table.getState().pagination.pageSize + 1}–${Math.min(
+                            (table.getState().pagination.pageIndex + 1) * table.getState().pagination.pageSize,
+                            table.getFilteredRowModel().rows.length
+                          )} of ${table.getFilteredRowModel().rows.length}`}
+                    </span>
+                    <select
+                      value={table.getState().pagination.pageSize}
+                      onChange={(e) => {
+                        table.setPageSize(Number(e.target.value));
+                      }}
+                      className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 bg-white hover:bg-slate-50 transition-colors"
+                    >
+                      <option value={10}>10 per page</option>
+                      <option value={25}>25 per page</option>
+                      <option value={50}>50 per page</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => table.previousPage()}
+                      disabled={!table.getCanPreviousPage()}
+                      className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <ChevronLeft className="h-3 w-3" />
+                    </button>
+                    <div className="flex items-center gap-1">
+                      {Array.from(
+                        { length: Math.min(table.getPageCount(), 5) },
+                        (_, i) => {
+                          let pageNum;
+                          const totalPages = table.getPageCount();
+                          const currentPage = table.getState().pagination.pageIndex + 1;
+                          if (totalPages <= 5) {
+                            pageNum = i + 1;
+                          } else if (currentPage <= 3) {
+                            pageNum = i + 1;
+                          } else if (currentPage >= totalPages - 2) {
+                            pageNum = totalPages - 4 + i;
+                          } else {
+                            pageNum = currentPage - 2 + i;
+                          }
+                          return (
+                            <button
+                              key={pageNum}
+                              onClick={() => table.setPageIndex(pageNum - 1)}
+                              className={`px-2 py-1 h-8 text-xs font-medium border rounded transition-colors ${
+                                currentPage === pageNum
+                                  ? 'bg-blue-600 text-white border-blue-600'
+                                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                              }`}
+                            >
+                              {pageNum}
+                            </button>
+                          );
+                        }
+                      )}
+                    </div>
+                    <button
+                      onClick={() => table.nextPage()}
+                      disabled={!table.getCanNextPage()}
+                      className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <ChevronRight className="h-3 w-3" />
+                    </button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button className="p-1.5 h-8 w-8 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded transition-colors" title="Column settings">
+                          <Columns3 className="h-4 w-4" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <div className="border-b border-slate-200 px-4 py-3">
+                          <p className="text-xs font-semibold text-slate-700">Visible Columns</p>
+                        </div>
+                        <div className="space-y-2 px-4 py-3">
+                          {table.getAllColumns().map((column) => (
+                            <label key={column.id} className="flex items-center gap-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={column.getIsVisible()}
+                                onChange={(e) => column.toggleVisibility(e.target.checked)}
+                                className="rounded"
+                              />
+                              <span className="text-xs text-slate-600">
+                                {column.id.charAt(0).toUpperCase() + column.id.slice(1)}
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 </div>
               </div>
-            </CardHeader>
-            <CardContent>
-              <div className="rounded-lg border border-gray-200">
-                <Table>
+            </div>
+
+            {/* Table */}
+            <div className="border-b border-slate-200 overflow-hidden">
+              <Table>
                   <TableHeader>
                     {table.getHeaderGroups().map((headerGroup) => (
                       <TableRow
@@ -709,117 +828,109 @@ const HomePage = () => {
                     )}
                   </TableBody>
                 </Table>
-              </div>
+            </div>
 
-              <div className="flex items-center justify-between mt-6">
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <span>Show</span>
+            {/* Bottom Pagination Bar */}
+            <div className="flex items-center justify-between border-t border-slate-200 px-6 py-3 bg-slate-50">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-slate-600 font-medium">
+                    {table.getFilteredRowModel().rows.length === 0
+                      ? '0 items'
+                      : `${table.getState().pagination.pageIndex * table.getState().pagination.pageSize + 1}–${Math.min(
+                          (table.getState().pagination.pageIndex + 1) * table.getState().pagination.pageSize,
+                          table.getFilteredRowModel().rows.length
+                        )} of ${table.getFilteredRowModel().rows.length}`}
+                  </span>
+                  <select
+                    value={table.getState().pagination.pageSize}
+                    onChange={(e) => {
+                      table.setPageSize(Number(e.target.value));
+                    }}
+                    className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 bg-white hover:bg-slate-50 transition-colors"
+                  >
+                    <option value={10}>10 per page</option>
+                    <option value={25}>25 per page</option>
+                    <option value={50}>50 per page</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => table.previousPage()}
+                    disabled={!table.getCanPreviousPage()}
+                    className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <ChevronLeft className="h-3 w-3" />
+                  </button>
+                  <div className="flex items-center gap-1">
+                    {Array.from(
+                      { length: Math.min(table.getPageCount(), 5) },
+                      (_, i) => {
+                        let pageNum;
+                        const totalPages = table.getPageCount();
+                        const currentPage = table.getState().pagination.pageIndex + 1;
+                        if (totalPages <= 5) {
+                          pageNum = i + 1;
+                        } else if (currentPage <= 3) {
+                          pageNum = i + 1;
+                        } else if (currentPage >= totalPages - 2) {
+                          pageNum = totalPages - 4 + i;
+                        } else {
+                          pageNum = currentPage - 2 + i;
+                        }
+                        return (
+                          <button
+                            key={pageNum}
+                            onClick={() => table.setPageIndex(pageNum - 1)}
+                            className={`px-2 py-1 h-8 text-xs font-medium border rounded transition-colors ${
+                              currentPage === pageNum
+                                ? 'bg-blue-600 text-white border-blue-600'
+                                : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                            }`}
+                          >
+                            {pageNum}
+                          </button>
+                        );
+                      }
+                    )}
+                  </div>
+                  <button
+                    onClick={() => table.nextPage()}
+                    disabled={!table.getCanNextPage()}
+                    className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <ChevronRight className="h-3 w-3" />
+                  </button>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-8 border-gray-300 bg-transparent"
-                      >
-                        {table.getState().pagination.pageSize}{' '}
-                        <ChevronDown className="h-3 w-3 ml-1" />
-                      </Button>
+                      <button className="p-1.5 h-8 w-8 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded transition-colors" title="Column settings">
+                        <Columns3 className="h-4 w-4" />
+                      </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                      {[10, 25, 50].map((pageSize) => (
-                        <DropdownMenuItem
-                          key={pageSize}
-                          onClick={() => table.setPageSize(pageSize)}
-                        >
-                          {pageSize}
-                        </DropdownMenuItem>
-                      ))}
+                    <DropdownMenuContent align="end">
+                      <div className="border-b border-slate-200 px-4 py-3">
+                        <p className="text-xs font-semibold text-slate-700">Visible Columns</p>
+                      </div>
+                      <div className="space-y-2 px-4 py-3">
+                        {table.getAllColumns().map((column) => (
+                          <label key={column.id} className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={column.getIsVisible()}
+                              onChange={(e) => column.toggleVisibility(e.target.checked)}
+                              className="rounded"
+                            />
+                            <span className="text-xs text-slate-600">
+                              {column.id.charAt(0).toUpperCase() + column.id.slice(1)}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
                     </DropdownMenuContent>
                   </DropdownMenu>
-                  <span>
-                    of {table.getFilteredRowModel().rows.length} results
-                  </span>
                 </div>
-
-                <div className="flex items-center gap-4">
-                  <Pagination>
-                    <PaginationContent>
-                      <PaginationItem>
-                        <PaginationPrevious
-                          href="#"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            table.previousPage();
-                          }}
-                          className={
-                            !table.getCanPreviousPage()
-                              ? 'pointer-events-none opacity-50'
-                              : 'cursor-pointer'
-                          }
-                        />
-                      </PaginationItem>
-                      {Array.from(
-                        { length: Math.min(table.getPageCount(), 5) },
-                        (_, i) => {
-                          const currentPage =
-                            table.getState().pagination.pageIndex + 1;
-                          let pageNumber = i + 1;
-
-                          if (table.getPageCount() > 5) {
-                            if (currentPage <= 3) {
-                              pageNumber = i + 1;
-                            } else if (
-                              currentPage >=
-                              table.getPageCount() - 2
-                            ) {
-                              pageNumber = table.getPageCount() - 4 + i;
-                            } else {
-                              pageNumber = currentPage - 2 + i;
-                            }
-                          }
-
-                          return (
-                            <PaginationItem key={pageNumber}>
-                              <PaginationLink
-                                href="#"
-                                isActive={pageNumber === currentPage}
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  table.setPageIndex(pageNumber - 1);
-                                }}
-                                className="cursor-pointer"
-                              >
-                                {pageNumber}
-                              </PaginationLink>
-                            </PaginationItem>
-                          );
-                        }
-                      )}
-                      {table.getPageCount() > 5 && (
-                        <PaginationItem>
-                          <PaginationEllipsis />
-                        </PaginationItem>
-                      )}
-                      <PaginationItem>
-                        <PaginationNext
-                          href="#"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            table.nextPage();
-                          }}
-                          className={
-                            !table.getCanNextPage()
-                              ? 'pointer-events-none opacity-50'
-                              : 'cursor-pointer'
-                          }
-                        />
-                      </PaginationItem>
-                    </PaginationContent>
-                  </Pagination>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </div>
       </div>
     </div>

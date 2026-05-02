@@ -136,15 +136,15 @@ const menuItems: MenuItem[] = [
     defaultOpen: false,
     children: [
       {
-        title: 'Add Employee',
-        href: '/add-employee',
-        icon: UserRound,
-      },
-      {
-        title: 'Employees',
+        title: 'Employee',
         href: '/admin',
         icon: Users,
         absolutePath: true,
+      },
+      {
+        title: 'Add Employee',
+        href: '/add-employee',
+        icon: UserRound,
       },
       {
         title: 'HR Configuration',
