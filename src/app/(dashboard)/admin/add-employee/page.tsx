@@ -153,6 +153,14 @@ export default function AddEmployeePage() {
   const [educationForm, setEducationForm] = useState(emptyEducation);
   const [familyForm,    setFamilyForm]    = useState(emptyFamily);
 
+  // ── Per-entry edit maps ───────────────────────────────────────────────────────
+  // Tracks in-progress edits for existing entries (keyed by entry id).
+  // When an entry's id is present here, its editable form is shown.
+  // "Save" commits remove + re-add; "Delete" removes without saving.
+  const [careerEditMap,    setCareerEditMap]    = useState<Record<string, typeof emptyCareer>>({});
+  const [educationEditMap, setEducationEditMap] = useState<Record<string, typeof emptyEducation>>({});
+  const [familyEditMap,    setFamilyEditMap]    = useState<Record<string, typeof emptyFamily>>({});
+
   // ── Refs for section elements ─────────────────────────────────────────────────
   const sectionRefs = useRef<Partial<Record<SectionKey, HTMLDivElement>>>({});
 
@@ -319,6 +327,22 @@ export default function AddEmployeePage() {
     return `+60${digits}`;                             // bare    → "+60xxx"
   };
 
+  // ── Career end-date sanitizer ─────────────────────────────────────────────────
+  // Prevents the literal string "Present" (common in OCR output) from reaching
+  // the DB date column. When is_current is true we always send '' (→ NULL).
+  const sanitizeEndDate = (endDate: string | null | undefined, isCurrent: boolean): string => {
+    if (isCurrent) return '';
+    if (!endDate) return '';
+    const lower = endDate.toLowerCase().trim();
+    if (lower === 'present' || lower === 'current' || lower === 'now') return '';
+    return endDate;
+  };
+
+  // ── Default document expiry — 1 year from today ───────────────────────────────
+  const defaultDocExpiry = new Date();
+  defaultDocExpiry.setFullYear(defaultDocExpiry.getFullYear() + 1);
+  const defaultDocExpiryStr = defaultDocExpiry.toISOString().split('T')[0]; // "YYYY-MM-DD"
+
   // ── Apply OCR data to form ────────────────────────────────────────────────────
   const handleApplyOcrData = () => {
     if (!ocrExtractedData) return;
@@ -333,13 +357,23 @@ export default function AddEmployeePage() {
 
     updateCurrentEmployee({ first_name: firstName, last_name: lastName, email: ocrExtractedData.email || currentEmployee.email || '', phone: normalizeMyPhone(ocrExtractedData.contact_number) || currentEmployee.phone || '', nric: (ocrExtractedData.nric_no || '').replace(/\D/g, ''), gender: matchedGender?.code || currentEmployee.gender || '', birthDate: ocrExtractedData.date_of_birth || currentEmployee.birthDate || '', race: matchedRace?.code || currentEmployee.race || '', qualification: qualCode });
 
-    ocrExtractedData.employment_history?.forEach((job) => addCareer({ employer: job.employer || '', position: job.position || '', employment_type: job.employment_type || '', start_date: job.start_date || '', end_date: job.end_date || '', is_current: false, start_salary: job.start_salary || '', end_salary: job.end_salary || '', responsibilities: job.responsibilities || '', achievements: job.achievements || '', reason_for_leaving: '' }));
+    ocrExtractedData.employment_history?.forEach((job) => {
+      const isCurrent = !job.end_date || job.end_date.toLowerCase().trim() === 'present' || job.end_date.toLowerCase().trim() === 'current';
+      addCareer({
+        employer: job.employer || '', position: job.position || '',
+        employment_type: job.employment_type || '', start_date: job.start_date || '',
+        end_date: sanitizeEndDate(job.end_date, isCurrent), is_current: isCurrent,
+        start_salary: job.start_salary || '', end_salary: job.end_salary || '',
+        responsibilities: job.responsibilities || '', achievements: job.achievements || '',
+        reason_for_leaving: '',
+      });
+    });
 
     if (ocrExtractedData.highest_qualification) addEducation({ institution_name: ocrExtractedData.institution || '', qualification: ocrExtractedData.highest_qualification || '', field_of_study: '', start_date: ocrExtractedData.education_start_date || '', end_date: ocrExtractedData.education_end_date || '', status: ocrExtractedData.education_status || '', grade_type: ocrExtractedData.grade_type || '', grade_value: ocrExtractedData.grade_value || '', country: '' });
 
     ocrExtractedData.family_members?.forEach((member) => addFamilyMember({ full_name: member.name || '', nric_no: member.nric_no || '', date_of_birth: member.date_of_birth || '', relationship: member.relationship || '', contact_number: normalizeMyPhone(member.contact_number), occupation: member.occupation || '', employer: member.employer || '', address: member.address || '', is_dependent: false, is_emergency_contact: false }));
 
-    if (ocrFile) updateCurrentEmployee({ applicationFormFile: ocrFile } as any);
+    if (ocrFile) updateCurrentEmployee({ applicationFormFile: ocrFile, applicationFormExpiry: defaultDocExpiryStr } as any);
 
     if (ocrExtractedData.emergency_contact?.name) updateCurrentEmployee({ emergencyContactName: ocrExtractedData.emergency_contact.name || '', emergencyContactRelationship: ocrExtractedData.emergency_contact.relationship || '', emergencyContactPhone: normalizeMyPhone(ocrExtractedData.emergency_contact.contact_number) });
 
@@ -415,8 +449,34 @@ export default function AddEmployeePage() {
     if (missing.length > 0) { toast.error('Missing Required Information', { description: `Please fill in: ${missing.join(', ')}` }); return; }
     if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) { toast.error('Invalid Email'); return; }
 
+    // ── Education entry validation ─────────────────────────────────────────────
+    if (f.education?.length > 0) {
+      for (let i = 0; i < f.education.length; i++) {
+        const edu = f.education[i];
+        const eduMissing: string[] = [];
+        if (!edu.institution_name?.trim()) eduMissing.push('Institution Name');
+        if (!edu.qualification?.trim())    eduMissing.push('Qualification');
+        if (!edu.field_of_study?.trim())   eduMissing.push('Field of Study');
+        if (!edu.start_date?.trim())       eduMissing.push('Start Date');
+        if (eduMissing.length > 0) {
+          toast.error(`Education entry ${i + 1} is incomplete`, {
+            description: `Please fill in: ${eduMissing.join(', ')}`,
+          });
+          scrollToSection('education');
+          return;
+        }
+      }
+    }
+
+    // ── Sanitize career end dates before saving ────────────────────────────────
+    // Prevents "Present" / empty strings from reaching the DB date column.
+    const sanitizedCareers = (f.careerHistory || []).map((c) => ({
+      ...c,
+      end_date: sanitizeEndDate(c.end_date, c.is_current),
+    }));
+
     try {
-      const response = await saveEmployee({ ...f });
+      const response = await saveEmployee({ ...f, careerHistory: sanitizedCareers });
       if (response.ok) {
         toast.success('Success', { description: 'Employee has been added successfully.' });
         router.push(`/${urlPrefix}/employee/${response.data.data.employee.basicInfo.id}`);
@@ -520,7 +580,7 @@ export default function AddEmployeePage() {
                 </div>
                 <div className="col-span-2 space-y-6">
                   <div className="space-y-2">
-                    <Label className="font-medium">Company *</Label>
+                    <Label className="font-medium">Company <span className="text-red-500">*</span></Label>
                     <ComboBox
                       items={companies}
                       value={currentEmployee.company || ''}
@@ -558,7 +618,7 @@ export default function AddEmployeePage() {
                         <ComboBox items={employmentTypes} value={currentEmployee.employmentType || ''} onValueChange={(v) => updateCurrentEmployee({ employmentType: v })} placeholder="Select employment type" displayKey="description" valueKey="code" popoverKey="employmentType" />
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="joinedDate">Join Date *</Label>
+                        <Label htmlFor="joinedDate">Join Date <span className="text-red-500">*</span></Label>
                         <Input id="joinedDate" type="date" className="w-full h-8 text-sm px-3" value={currentEmployee.joined_date || ''} onChange={(e) => updateCurrentEmployee({ joined_date: e.target.value })} />
                       </div>
                       <div className="space-y-2">
@@ -585,24 +645,24 @@ export default function AddEmployeePage() {
                     <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wide border-b pb-2">Personal Information</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label htmlFor="firstName">First Name *</Label>
+                        <Label htmlFor="firstName">First Name <span className="text-red-500">*</span></Label>
                         <Input id="firstName" className="w-full h-8 text-sm px-3" value={currentEmployee.first_name || ''} onChange={(e) => updateCurrentEmployee({ first_name: e.target.value })} placeholder="Enter first name" />
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="lastName">Last Name *</Label>
+                        <Label htmlFor="lastName">Last Name <span className="text-red-500">*</span></Label>
                         <Input id="lastName" className="w-full h-8 text-sm px-3" value={currentEmployee.last_name || ''} onChange={(e) => updateCurrentEmployee({ last_name: e.target.value })} placeholder="Enter last name" />
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="employeeId">Employee ID *</Label>
+                        <Label htmlFor="employeeId">Employee ID <span className="text-red-500">*</span></Label>
                         <Input id="employeeId" className="w-full h-8 text-sm px-3" value={currentEmployee.employeeId || ''} onChange={(e) => updateCurrentEmployee({ employeeId: e.target.value.replace(/[^a-zA-Z0-9]/g, '') })} placeholder="Alphanumeric only" maxLength={20} />
                         <p className="text-xs text-muted-foreground">Only letters and numbers allowed</p>
                       </div>
                       <div className="space-y-2">
-                        <Label>Gender *</Label>
+                        <Label>Gender <span className="text-red-500">*</span></Label>
                         <ComboBox items={genders} value={currentEmployee.gender || ''} onValueChange={(v) => updateCurrentEmployee({ gender: v })} placeholder="Select gender" displayKey="description" valueKey="code" popoverKey="gender" />
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="nric">Identification Number *</Label>
+                        <Label htmlFor="nric">Identification Number <span className="text-red-500">*</span></Label>
                         <Input
                           id="nric"
                           className="w-full h-8 text-sm px-3"
@@ -624,7 +684,7 @@ export default function AddEmployeePage() {
                         <Input id="email" type="email" className="w-full h-8 text-sm px-3" value={currentEmployee.email || ''} onChange={(e) => updateCurrentEmployee({ email: e.target.value })} placeholder="Enter email address" />
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="phone">Phone Number *</Label>
+                        <Label htmlFor="phone">Phone Number <span className="text-red-500">*</span></Label>
                         <PhoneInput international defaultCountry="MY" placeholder="Enter a phone number" className="w-full h-8 text-sm" value={currentEmployee.phone || ''} onChange={(val) => updateCurrentEmployee({ phone: val || '' })} />
                       </div>
                       <div className="space-y-2">
@@ -632,23 +692,23 @@ export default function AddEmployeePage() {
                         <Input id="placeOfBirth" className="w-full h-8 text-sm px-3" value={currentEmployee.placeOfBirth || ''} onChange={(e) => updateCurrentEmployee({ placeOfBirth: e.target.value })} placeholder="Enter place of birth" />
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="birthDate">Birth Date *</Label>
+                        <Label htmlFor="birthDate">Birth Date <span className="text-red-500">*</span></Label>
                         <Input id="birthDate" type="date" className="w-full h-8 text-sm px-3" value={currentEmployee.birthDate || ''} onChange={(e) => updateCurrentEmployee({ birthDate: e.target.value })} />
                       </div>
                       <div className="space-y-2">
-                        <Label>Marital Status *</Label>
+                        <Label>Marital Status <span className="text-red-500">*</span></Label>
                         <ComboBox items={maritalStatuses} value={currentEmployee.maritalStatus || ''} onValueChange={(v) => updateCurrentEmployee({ maritalStatus: v })} placeholder="Select marital status" displayKey="description" valueKey="code" popoverKey="maritalStatus" />
                       </div>
                       <div className="space-y-2">
-                        <Label>Religion *</Label>
+                        <Label>Religion <span className="text-red-500">*</span></Label>
                         <ComboBox items={religions} value={currentEmployee.religion || ''} onValueChange={(v) => updateCurrentEmployee({ religion: v })} placeholder="Select religion" displayKey="description" valueKey="code" popoverKey="religion" />
                       </div>
                       <div className="space-y-2">
-                        <Label>Race *</Label>
+                        <Label>Race <span className="text-red-500">*</span></Label>
                         <ComboBox items={races} value={currentEmployee.race || ''} onValueChange={(v) => updateCurrentEmployee({ race: v })} placeholder="Select race" displayKey="description" valueKey="code" popoverKey="race" />
                       </div>
                       <div className="space-y-2">
-                        <Label>Qualification *</Label>
+                        <Label>Qualification <span className="text-red-500">*</span></Label>
                         <ComboBox items={qualifications} value={currentEmployee.qualification || ''} onValueChange={(v) => updateCurrentEmployee({ qualification: v })} placeholder="Select qualification" displayKey="description" valueKey="code" popoverKey="qualification" />
                       </div>
                     </div>
@@ -737,26 +797,89 @@ export default function AddEmployeePage() {
                     </Button>
                   </div>
                   {currentEmployee.careerHistory?.length > 0 && (
-                    <div className="space-y-2 mb-4">
-                      {currentEmployee.careerHistory.map((career) => (
-                        <div key={career.id} className="flex items-start justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                          <div>
-                            <p className="text-sm font-medium text-slate-900">{career.position || '—'} @ {career.employer || '—'}</p>
-                            <p className="text-xs text-slate-500 mt-0.5">{career.employment_type || ''} · {career.start_date || '—'} → {career.is_current ? 'Present' : (career.end_date || '—')}</p>
+                    <div className="space-y-4 mb-4">
+                      {currentEmployee.careerHistory.map((career) => {
+                        // Fall back to store data if the entry hasn't been touched yet
+                        const editData = careerEditMap[career.id] ?? {
+                          employer: career.employer || '', position: career.position || '',
+                          employment_type: career.employment_type || '', start_date: career.start_date || '',
+                          end_date: career.end_date || '', is_current: career.is_current || false,
+                          start_salary: career.start_salary || '', end_salary: career.end_salary || '',
+                          responsibilities: career.responsibilities || '', achievements: career.achievements || '',
+                          reason_for_leaving: career.reason_for_leaving || '',
+                        };
+                        const isDirty = !!careerEditMap[career.id];
+                        const set = (field: keyof typeof emptyCareer, val: any) =>
+                          setCareerEditMap(prev => ({ ...prev, [career.id]: { ...editData, [field]: val } }));
+
+                        return (
+                          <div key={career.id} className="border border-blue-200 rounded-lg overflow-hidden">
+                            {/* Card header — live-updates as user types */}
+                            <div className="flex items-center justify-between px-4 py-3 bg-blue-50 border-b border-blue-100">
+                              <div>
+                                <p className="text-sm font-semibold text-blue-900">
+                                  {editData.position || '—'}{editData.employer ? ` @ ${editData.employer}` : ''}
+                                </p>
+                                <p className="text-xs text-blue-600">
+                                  {editData.start_date || '—'} → {editData.is_current ? 'Present' : (editData.end_date || '—')}
+                                </p>
+                              </div>
+                              <div className="flex gap-2 shrink-0 ml-4">
+                                {isDirty && (
+                                  <Button type="button" size="sm" onClick={() => {
+                                    if (!editData.employer.trim() || !editData.position.trim()) { toast.error('Please fill in Company and Position.'); return; }
+                                    const sanitized = { ...editData, end_date: sanitizeEndDate(editData.end_date, editData.is_current) };
+                                    removeCareer(career.id);
+                                    addCareer(sanitized);
+                                    setCareerEditMap(prev => { const n = { ...prev }; delete n[career.id]; return n; });
+                                    toast.success('Career entry updated.');
+                                  }}>
+                                    Save Changes
+                                  </Button>
+                                )}
+                                <Button type="button" variant="ghost" size="sm"
+                                  onClick={() => { removeCareer(career.id); setCareerEditMap(prev => { const n = { ...prev }; delete n[career.id]; return n; }); }}
+                                  className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                            {/* Always-visible editable fields */}
+                            <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <div className="space-y-1"><Label className="text-xs">Company / Employer <span className="text-red-500">*</span></Label><Input className="h-8 text-sm" value={editData.employer} onChange={(e) => set('employer', e.target.value)} placeholder="Company name" /></div>
+                              <div className="space-y-1"><Label className="text-xs">Position / Job Title <span className="text-red-500">*</span></Label><Input className="h-8 text-sm" value={editData.position} onChange={(e) => set('position', e.target.value)} placeholder="Job title" /></div>
+                              <div className="space-y-1">
+                                <Label className="text-xs">Employment Type</Label>
+                                <Select value={editData.employment_type} onValueChange={(v) => set('employment_type', v)}>
+                                  <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select type" /></SelectTrigger>
+                                  <SelectContent>{employmentTypes.map((et) => <SelectItem key={et.id} value={et.description}>{et.description}</SelectItem>)}</SelectContent>
+                                </Select>
+                              </div>
+                              <div className="space-y-1"><Label className="text-xs">Start Date</Label><Input type="date" className="h-8 text-sm" value={editData.start_date} onChange={(e) => set('start_date', e.target.value)} /></div>
+                              <div className="space-y-1"><Label className="text-xs">End Date</Label><Input type="date" className="h-8 text-sm" value={editData.end_date} onChange={(e) => set('end_date', e.target.value)} disabled={editData.is_current} /></div>
+                              <div className="space-y-1"><Label className="text-xs">Start Salary</Label><Input className="h-8 text-sm" value={editData.start_salary} onChange={(e) => set('start_salary', e.target.value)} placeholder="e.g. 3000" /></div>
+                              <div className="space-y-1"><Label className="text-xs">End Salary</Label><Input className="h-8 text-sm" value={editData.end_salary} onChange={(e) => set('end_salary', e.target.value)} placeholder="e.g. 5000" /></div>
+                              <div className="space-y-1"><Label className="text-xs">Reason for Leaving</Label><Input className="h-8 text-sm" value={editData.reason_for_leaving} onChange={(e) => set('reason_for_leaving', e.target.value)} placeholder="Optional" /></div>
+                            </div>
+                            <div className="px-4 pb-4 space-y-3">
+                              <div className="space-y-1"><Label className="text-xs">Responsibilities</Label><Textarea className="text-sm" rows={2} value={editData.responsibilities} onChange={(e) => set('responsibilities', e.target.value)} placeholder="Describe responsibilities" /></div>
+                              <div className="flex items-center gap-2">
+                                <Checkbox id={`cur_${career.id}`} checked={editData.is_current} onCheckedChange={(c) => set('is_current', c as boolean)} />
+                                <Label htmlFor={`cur_${career.id}`} className="text-xs font-normal cursor-pointer">Current position</Label>
+                              </div>
+                            </div>
                           </div>
-                          <Button type="button" variant="ghost" size="sm" onClick={() => removeCareer(career.id)} className="text-red-500 hover:text-red-700 hover:bg-red-50 ml-2 shrink-0">
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                   {showAddCareer && (
                     <div className="border border-blue-200 rounded-lg p-4 bg-blue-50 space-y-4">
                       <h4 className="text-sm font-semibold text-blue-900">New Career Entry</h4>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-1"><Label className="text-xs">Company / Employer *</Label><Input className="h-8 text-sm" value={careerForm.employer} onChange={(e) => setCareerForm({ ...careerForm, employer: e.target.value })} placeholder="Company name" /></div>
-                        <div className="space-y-1"><Label className="text-xs">Position / Job Title *</Label><Input className="h-8 text-sm" value={careerForm.position} onChange={(e) => setCareerForm({ ...careerForm, position: e.target.value })} placeholder="Job title" /></div>
+                        <div className="space-y-1"><Label className="text-xs">Company / Employer <span className="text-red-500">*</span></Label><Input className="h-8 text-sm" value={careerForm.employer} onChange={(e) => setCareerForm({ ...careerForm, employer: e.target.value })} placeholder="Company name" /></div>
+                        <div className="space-y-1"><Label className="text-xs">Position / Job Title <span className="text-red-500">*</span></Label><Input className="h-8 text-sm" value={careerForm.position} onChange={(e) => setCareerForm({ ...careerForm, position: e.target.value })} placeholder="Job title" /></div>
                         <div className="space-y-1">
                           <Label className="text-xs">Employment Type</Label>
                           <Select value={careerForm.employment_type} onValueChange={(v) => setCareerForm({ ...careerForm, employment_type: v })}>
@@ -779,7 +902,8 @@ export default function AddEmployeePage() {
                         <Button type="button" variant="outline" size="sm" onClick={() => setShowAddCareer(false)}>Cancel</Button>
                         <Button type="button" size="sm" onClick={() => {
                           if (!careerForm.employer.trim() || !careerForm.position.trim()) { toast.error('Please fill in Company and Position.'); return; }
-                          addCareer(careerForm); setShowAddCareer(false); setCareerForm(emptyCareer);
+                          addCareer({ ...careerForm, end_date: sanitizeEndDate(careerForm.end_date, careerForm.is_current) });
+                          setShowAddCareer(false); setCareerForm(emptyCareer);
                         }}>Add Entry</Button>
                       </div>
                     </div>
@@ -807,33 +931,113 @@ export default function AddEmployeePage() {
                     </Button>
                   </div>
                   {currentEmployee.education?.length > 0 && (
-                    <div className="space-y-2 mb-4">
-                      {currentEmployee.education.map((edu) => (
-                        <div key={edu.id} className="flex items-start justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                          <div>
-                            <p className="text-sm font-medium text-slate-900">{edu.qualification || '—'} — {edu.institution_name || '—'}</p>
-                            <p className="text-xs text-slate-500 mt-0.5">{edu.field_of_study || ''} · {edu.start_date || '—'} → {edu.end_date || '—'}</p>
+                    <div className="space-y-4 mb-4">
+                      {currentEmployee.education.map((edu) => {
+                        const editData = educationEditMap[edu.id] ?? {
+                          institution_name: edu.institution_name || '', qualification: edu.qualification || '',
+                          field_of_study: edu.field_of_study || '', start_date: edu.start_date || '',
+                          end_date: edu.end_date || '', status: edu.status || '',
+                          grade_type: edu.grade_type || '', grade_value: edu.grade_value || '',
+                          country: edu.country || '',
+                        };
+                        const isDirty = !!educationEditMap[edu.id];
+                        const set = (field: keyof typeof emptyEducation, val: any) =>
+                          setEducationEditMap(prev => ({ ...prev, [edu.id]: { ...editData, [field]: val } }));
+
+                        return (
+                          <div key={edu.id} className="border border-blue-200 rounded-lg overflow-hidden">
+                            <div className="flex items-center justify-between px-4 py-3 bg-blue-50 border-b border-blue-100">
+                              <div>
+                                <p className="text-sm font-semibold text-blue-900">
+                                  {editData.qualification || '—'} — {editData.institution_name || '—'}
+                                </p>
+                                <p className="text-xs text-blue-600">
+                                  {editData.field_of_study || ''}{editData.field_of_study ? ' · ' : ''}{editData.start_date || '—'} → {editData.end_date || '—'}
+                                </p>
+                              </div>
+                              <div className="flex gap-2 shrink-0 ml-4">
+                                {isDirty && (
+                                  <Button type="button" size="sm" onClick={() => {
+                                    const eduErrors: string[] = [];
+                                    if (!editData.institution_name.trim()) eduErrors.push('Institution Name');
+                                    if (!editData.qualification.trim())    eduErrors.push('Qualification');
+                                    if (!editData.field_of_study.trim())   eduErrors.push('Field of Study');
+                                    if (!editData.start_date.trim())       eduErrors.push('Start Date');
+                                    if (eduErrors.length > 0) { toast.error(`Please fill in: ${eduErrors.join(', ')}`); return; }
+                                    removeEducation(edu.id);
+                                    addEducation(editData);
+                                    setEducationEditMap(prev => { const n = { ...prev }; delete n[edu.id]; return n; });
+                                    toast.success('Education entry updated.');
+                                  }}>
+                                    Save Changes
+                                  </Button>
+                                )}
+                                <Button type="button" variant="ghost" size="sm"
+                                  onClick={() => { removeEducation(edu.id); setEducationEditMap(prev => { const n = { ...prev }; delete n[edu.id]; return n; }); }}
+                                  className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                            <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <div className="space-y-1"><Label className="text-xs">Institution Name <span className="text-red-500">*</span></Label><Input className="h-8 text-sm" value={editData.institution_name} onChange={(e) => set('institution_name', e.target.value)} placeholder="Institution name" /></div>
+                              <div className="space-y-1">
+                                <Label className="text-xs">Qualification <span className="text-red-500">*</span></Label>
+                                <Select value={editData.qualification} onValueChange={(v) => set('qualification', v)}>
+                                  <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select qualification" /></SelectTrigger>
+                                  <SelectContent>{qualifications.map((q) => <SelectItem key={q.id} value={q.description}>{q.description}</SelectItem>)}</SelectContent>
+                                </Select>
+                              </div>
+                              <div className="space-y-1"><Label className="text-xs">Field of Study <span className="text-red-500">*</span></Label><Input className="h-8 text-sm" value={editData.field_of_study} onChange={(e) => set('field_of_study', e.target.value)} placeholder="e.g. Computer Science" /></div>
+                              <div className="space-y-1"><Label className="text-xs">Country</Label><ComboBox items={countries} value={editData.country} onValueChange={(v) => set('country', v)} placeholder="Select country" displayKey="name" valueKey="name" popoverKey={`eduCountry_${edu.id}`} /></div>
+                              <div className="space-y-1"><Label className="text-xs">Start Date <span className="text-red-500">*</span></Label><Input type="date" className="h-8 text-sm" value={editData.start_date} onChange={(e) => set('start_date', e.target.value)} /></div>
+                              <div className="space-y-1"><Label className="text-xs">End Date</Label><Input type="date" className="h-8 text-sm" value={editData.end_date} onChange={(e) => set('end_date', e.target.value)} /></div>
+                              <div className="space-y-1">
+                                <Label className="text-xs">Status</Label>
+                                <Select value={editData.status} onValueChange={(v) => set('status', v)}>
+                                  <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select status" /></SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="COMPLETED">Completed</SelectItem>
+                                    <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
+                                    <SelectItem value="INCOMPLETE">Incomplete</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <div className="space-y-1">
+                                <Label className="text-xs">Grade Type</Label>
+                                <Select value={editData.grade_type} onValueChange={(v) => set('grade_type', v)}>
+                                  <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select grade type" /></SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="GPA">GPA</SelectItem>
+                                    <SelectItem value="CGPA">CGPA</SelectItem>
+                                    <SelectItem value="Percentage">Percentage</SelectItem>
+                                    <SelectItem value="Grade">Grade</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <div className="space-y-1"><Label className="text-xs">Grade Value</Label><Input className="h-8 text-sm" value={editData.grade_value} onChange={(e) => set('grade_value', e.target.value)} placeholder="e.g. 3.75" /></div>
+                            </div>
                           </div>
-                          <Button type="button" variant="ghost" size="sm" onClick={() => removeEducation(edu.id)} className="text-red-500 hover:text-red-700 hover:bg-red-50 ml-2 shrink-0"><Trash2 className="h-4 w-4" /></Button>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                   {showAddEducation && (
                     <div className="border border-blue-200 rounded-lg p-4 bg-blue-50 space-y-4">
                       <h4 className="text-sm font-semibold text-blue-900">New Education Entry</h4>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-1"><Label className="text-xs">Institution Name *</Label><Input className="h-8 text-sm" value={educationForm.institution_name} onChange={(e) => setEducationForm({ ...educationForm, institution_name: e.target.value })} placeholder="Institution name" /></div>
+                        <div className="space-y-1"><Label className="text-xs">Institution Name <span className="text-red-500">*</span></Label><Input className="h-8 text-sm" value={educationForm.institution_name} onChange={(e) => setEducationForm({ ...educationForm, institution_name: e.target.value })} placeholder="Institution name" /></div>
                         <div className="space-y-1">
-                          <Label className="text-xs">Qualification *</Label>
+                          <Label className="text-xs">Qualification <span className="text-red-500">*</span></Label>
                           <Select value={educationForm.qualification} onValueChange={(v) => setEducationForm({ ...educationForm, qualification: v })}>
                             <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select qualification" /></SelectTrigger>
                             <SelectContent>{qualifications.map((q) => <SelectItem key={q.id} value={q.description}>{q.description}</SelectItem>)}</SelectContent>
                           </Select>
                         </div>
-                        <div className="space-y-1"><Label className="text-xs">Field of Study</Label><Input className="h-8 text-sm" value={educationForm.field_of_study} onChange={(e) => setEducationForm({ ...educationForm, field_of_study: e.target.value })} placeholder="e.g. Computer Science" /></div>
+                        <div className="space-y-1"><Label className="text-xs">Field of Study <span className="text-red-500">*</span></Label><Input className="h-8 text-sm" value={educationForm.field_of_study} onChange={(e) => setEducationForm({ ...educationForm, field_of_study: e.target.value })} placeholder="e.g. Computer Science" /></div>
                         <div className="space-y-1"><Label className="text-xs">Country</Label><ComboBox items={countries} value={educationForm.country} onValueChange={(v) => setEducationForm({ ...educationForm, country: v })} placeholder="Select country" displayKey="name" valueKey="name" popoverKey="eduCountry" /></div>
-                        <div className="space-y-1"><Label className="text-xs">Start Date</Label><Input type="date" className="h-8 text-sm" value={educationForm.start_date} onChange={(e) => setEducationForm({ ...educationForm, start_date: e.target.value })} /></div>
+                        <div className="space-y-1"><Label className="text-xs">Start Date <span className="text-red-500">*</span></Label><Input type="date" className="h-8 text-sm" value={educationForm.start_date} onChange={(e) => setEducationForm({ ...educationForm, start_date: e.target.value })} /></div>
                         <div className="space-y-1"><Label className="text-xs">End Date</Label><Input type="date" className="h-8 text-sm" value={educationForm.end_date} onChange={(e) => setEducationForm({ ...educationForm, end_date: e.target.value })} /></div>
                         <div className="space-y-1">
                           <Label className="text-xs">Status</Label>
@@ -863,7 +1067,12 @@ export default function AddEmployeePage() {
                       <div className="flex gap-2 justify-end">
                         <Button type="button" variant="outline" size="sm" onClick={() => setShowAddEducation(false)}>Cancel</Button>
                         <Button type="button" size="sm" onClick={() => {
-                          if (!educationForm.institution_name.trim() || !educationForm.qualification.trim()) { toast.error('Please fill in Institution and Qualification.'); return; }
+                          const eduErrors: string[] = [];
+                          if (!educationForm.institution_name.trim()) eduErrors.push('Institution Name');
+                          if (!educationForm.qualification.trim())    eduErrors.push('Qualification');
+                          if (!educationForm.field_of_study.trim())   eduErrors.push('Field of Study');
+                          if (!educationForm.start_date.trim())       eduErrors.push('Start Date');
+                          if (eduErrors.length > 0) { toast.error(`Please fill in: ${eduErrors.join(', ')}`); return; }
                           addEducation(educationForm); setShowAddEducation(false); setEducationForm(emptyEducation);
                         }}>Add Entry</Button>
                       </div>
@@ -892,24 +1101,84 @@ export default function AddEmployeePage() {
                     </Button>
                   </div>
                   {currentEmployee.family?.length > 0 && (
-                    <div className="space-y-2 mb-4">
-                      {currentEmployee.family.map((member) => (
-                        <div key={member.id} className="flex items-start justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                          <div>
-                            <p className="text-sm font-medium text-slate-900">{member.full_name || '—'} — {member.relationship || '—'}</p>
-                            <p className="text-xs text-slate-500 mt-0.5">{member.contact_number || ''}{member.occupation ? ` · ${member.occupation}` : ''}</p>
+                    <div className="space-y-4 mb-4">
+                      {currentEmployee.family.map((member) => {
+                        const editData = familyEditMap[member.id] ?? {
+                          full_name: member.full_name || '', nric_no: member.nric_no || '',
+                          date_of_birth: member.date_of_birth || '', relationship: member.relationship || '',
+                          contact_number: member.contact_number || '', occupation: member.occupation || '',
+                          employer: member.employer || '', address: member.address || '',
+                          is_dependent: member.is_dependent || false,
+                          is_emergency_contact: member.is_emergency_contact || false,
+                        };
+                        const isDirty = !!familyEditMap[member.id];
+                        const set = (field: keyof typeof emptyFamily, val: any) =>
+                          setFamilyEditMap(prev => ({ ...prev, [member.id]: { ...editData, [field]: val } }));
+
+                        return (
+                          <div key={member.id} className="border border-blue-200 rounded-lg overflow-hidden">
+                            <div className="flex items-center justify-between px-4 py-3 bg-blue-50 border-b border-blue-100">
+                              <div>
+                                <p className="text-sm font-semibold text-blue-900">
+                                  {editData.full_name || '—'} — {editData.relationship || '—'}
+                                </p>
+                                <p className="text-xs text-blue-600">
+                                  {editData.contact_number || ''}{editData.occupation ? ` · ${editData.occupation}` : ''}
+                                </p>
+                              </div>
+                              <div className="flex gap-2 shrink-0 ml-4">
+                                {isDirty && (
+                                  <Button type="button" size="sm" onClick={() => {
+                                    if (!editData.full_name.trim() || !editData.relationship.trim()) { toast.error('Please fill in Full Name and Relationship.'); return; }
+                                    removeFamilyMember(member.id);
+                                    addFamilyMember(editData);
+                                    setFamilyEditMap(prev => { const n = { ...prev }; delete n[member.id]; return n; });
+                                    toast.success('Family member updated.');
+                                  }}>
+                                    Save Changes
+                                  </Button>
+                                )}
+                                <Button type="button" variant="ghost" size="sm"
+                                  onClick={() => { removeFamilyMember(member.id); setFamilyEditMap(prev => { const n = { ...prev }; delete n[member.id]; return n; }); }}
+                                  className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                            <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <div className="space-y-1"><Label className="text-xs">Full Name <span className="text-red-500">*</span></Label><Input className="h-8 text-sm" value={editData.full_name} onChange={(e) => set('full_name', e.target.value)} placeholder="Full name" /></div>
+                              <div className="space-y-1"><Label className="text-xs">Relationship <span className="text-red-500">*</span></Label><ComboBox items={relationships} value={editData.relationship} onValueChange={(v) => set('relationship', v)} placeholder="Select relationship" displayKey="description" valueKey="description" popoverKey={`famRel_${member.id}`} /></div>
+                              <div className="space-y-1"><Label className="text-xs">NRIC / Passport</Label><Input className="h-8 text-sm" value={editData.nric_no} onChange={(e) => set('nric_no', e.target.value)} placeholder="NRIC or passport" /></div>
+                              <div className="space-y-1"><Label className="text-xs">Date of Birth</Label><Input type="date" className="h-8 text-sm" value={editData.date_of_birth} onChange={(e) => set('date_of_birth', e.target.value)} /></div>
+                              <div className="space-y-1"><Label className="text-xs">Phone Number</Label><PhoneInput international defaultCountry="MY" placeholder="Phone number" className="h-8 text-sm" value={editData.contact_number} onChange={(v) => set('contact_number', v || '')} /></div>
+                              <div className="space-y-1"><Label className="text-xs">Occupation</Label><Input className="h-8 text-sm" value={editData.occupation} onChange={(e) => set('occupation', e.target.value)} placeholder="Occupation" /></div>
+                              <div className="space-y-1"><Label className="text-xs">Employer</Label><Input className="h-8 text-sm" value={editData.employer} onChange={(e) => set('employer', e.target.value)} placeholder="Employer" /></div>
+                            </div>
+                            <div className="px-4 pb-4 space-y-3">
+                              <div className="space-y-1"><Label className="text-xs">Address</Label><Textarea className="text-sm" rows={2} value={editData.address} onChange={(e) => set('address', e.target.value)} placeholder="Address" /></div>
+                              <div className="flex gap-4">
+                                <div className="flex items-center gap-2">
+                                  <Checkbox id={`dep_${member.id}`} checked={editData.is_dependent} onCheckedChange={(c) => set('is_dependent', c as boolean)} />
+                                  <Label htmlFor={`dep_${member.id}`} className="text-xs font-normal cursor-pointer">Is Dependent</Label>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <Checkbox id={`emg_${member.id}`} checked={editData.is_emergency_contact} onCheckedChange={(c) => set('is_emergency_contact', c as boolean)} />
+                                  <Label htmlFor={`emg_${member.id}`} className="text-xs font-normal cursor-pointer">Is Emergency Contact</Label>
+                                </div>
+                              </div>
+                            </div>
                           </div>
-                          <Button type="button" variant="ghost" size="sm" onClick={() => removeFamilyMember(member.id)} className="text-red-500 hover:text-red-700 hover:bg-red-50 ml-2 shrink-0"><Trash2 className="h-4 w-4" /></Button>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                   {showAddFamily && (
                     <div className="border border-blue-200 rounded-lg p-4 bg-blue-50 space-y-4">
                       <h4 className="text-sm font-semibold text-blue-900">New Family Member</h4>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-1"><Label className="text-xs">Full Name *</Label><Input className="h-8 text-sm" value={familyForm.full_name} onChange={(e) => setFamilyForm({ ...familyForm, full_name: e.target.value })} placeholder="Full name" /></div>
-                        <div className="space-y-1"><Label className="text-xs">Relationship *</Label><ComboBox items={relationships} value={familyForm.relationship} onValueChange={(v) => setFamilyForm({ ...familyForm, relationship: v })} placeholder="Select relationship" displayKey="description" valueKey="description" popoverKey="familyRelationship" /></div>
+                        <div className="space-y-1"><Label className="text-xs">Full Name <span className="text-red-500">*</span></Label><Input className="h-8 text-sm" value={familyForm.full_name} onChange={(e) => setFamilyForm({ ...familyForm, full_name: e.target.value })} placeholder="Full name" /></div>
+                        <div className="space-y-1"><Label className="text-xs">Relationship <span className="text-red-500">*</span></Label><ComboBox items={relationships} value={familyForm.relationship} onValueChange={(v) => setFamilyForm({ ...familyForm, relationship: v })} placeholder="Select relationship" displayKey="description" valueKey="description" popoverKey="familyRelationship" /></div>
                         <div className="space-y-1"><Label className="text-xs">NRIC / Passport</Label><Input className="h-8 text-sm" value={familyForm.nric_no} onChange={(e) => setFamilyForm({ ...familyForm, nric_no: e.target.value })} placeholder="NRIC or passport" /></div>
                         <div className="space-y-1"><Label className="text-xs">Date of Birth</Label><Input type="date" className="h-8 text-sm" value={familyForm.date_of_birth} onChange={(e) => setFamilyForm({ ...familyForm, date_of_birth: e.target.value })} /></div>
                         <div className="space-y-1"><Label className="text-xs">Phone Number</Label><PhoneInput international defaultCountry="MY" placeholder="Phone number" className="h-8 text-sm" value={familyForm.contact_number} onChange={(v) => setFamilyForm({ ...familyForm, contact_number: v || '' })} /></div>
