@@ -130,6 +130,7 @@ export default function AddEmployeePage() {
   >({});
 
   const [activeTab, setActiveTab] = useState('ocr');
+  const [manualSection, setManualSection] = useState('employment');
 
   const [openPopovers, setOpenPopovers] = useState<Record<string, boolean>>({});
 
@@ -638,42 +639,72 @@ export default function AddEmployeePage() {
       {/* Main Content with Sticky Tabs */}
       <div className="border border-slate-200 bg-white rounded-lg overflow-clip">
         {/* Sticky Tabs Navigation */}
-        <div className="sticky top-14 z-20 flex border-b border-slate-200 bg-white">
-          {['ocr', 'manual'].map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={cn(
-                'px-6 py-4 text-sm font-medium transition-colors border-b-2',
-                activeTab === tab
-                  ? 'text-blue-600 border-blue-600'
-                  : 'text-slate-600 border-transparent hover:text-slate-900'
-              )}
-            >
-              {tab === 'ocr' ? 'OCR Upload' : 'Manual Entry'}
-            </button>
-          ))}
+        <div className="sticky top-14 z-20 bg-white border-b border-slate-200">
+          {/* Top-level OCR / Manual tabs */}
+          <div className="flex">
+            {['ocr', 'manual'].map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                className={cn(
+                  'px-6 py-4 text-sm font-medium transition-colors border-b-2',
+                  activeTab === tab
+                    ? 'text-blue-600 border-blue-600'
+                    : 'text-slate-600 border-transparent hover:text-slate-900'
+                )}
+              >
+                {tab === 'ocr' ? 'OCR Upload' : 'Manual Entry'}
+              </button>
+            ))}
+          </div>
+
+          {/* Manual section sub-tabs (only visible on Manual tab) */}
+          {activeTab === 'manual' && (
+            <div className="flex gap-0 overflow-x-auto border-t border-slate-100 bg-slate-50">
+              {[
+                { key: 'employment', label: 'Employment' },
+                { key: 'personal',   label: 'Personal Info' },
+                { key: 'address',    label: 'Address' },
+                { key: 'emergency',  label: 'Emergency Contact' },
+                { key: 'career',     label: `Career${currentEmployee.careerHistory.length ? ` (${currentEmployee.careerHistory.length})` : ''}` },
+                { key: 'education',  label: `Education${currentEmployee.education.length ? ` (${currentEmployee.education.length})` : ''}` },
+                { key: 'family',     label: `Family${currentEmployee.family.length ? ` (${currentEmployee.family.length})` : ''}` },
+              ].map(({ key, label }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setManualSection(key)}
+                  className={cn(
+                    'shrink-0 px-5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap border-b-2',
+                    manualSection === key
+                      ? 'text-blue-600 border-blue-600 bg-white'
+                      : 'text-slate-500 border-transparent hover:text-slate-900 hover:bg-slate-100'
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Tab Content */}
-        <div className="p-6">
+        <div>
 
           {/* ── MANUAL TAB ── */}
           {activeTab === 'manual' && (
-            <div className="space-y-6">
-              <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
-                <CardHeader>
-                  <CardTitle className="text-blue-900 flex items-center gap-2">
-                    <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
-                    Employment Company
-                  </CardTitle>
-                  <p className="text-sm text-blue-700">
-                    Select the company and employment details for this employee
-                  </p>
-                </CardHeader>
-                <CardContent className="space-y-6">
+            <div>
+
+              {/* ── Employment section ── */}
+              {manualSection === 'employment' && (
+              <div className="p-6 grid grid-cols-3 gap-6">
+                <div className="pr-4">
+                  <h2 className="text-lg font-semibold text-slate-900 mb-2">Employment</h2>
+                  <p className="text-sm text-slate-600">Company and employment details for this employee.</p>
+                </div>
+                <div className="col-span-2 space-y-6">
                   <div className="space-y-2">
-                    <Label className="text-blue-900 font-medium">Company *</Label>
+                    <Label className="font-medium">Company *</Label>
                     <ComboBox
                       items={companies}
                       value={currentEmployee.company || ''}
@@ -687,7 +718,7 @@ export default function AddEmployeePage() {
                   </div>
 
                   <div className="space-y-4">
-                    <h3 className="text-lg font-medium text-blue-900 border-b border-blue-200 pb-2">
+                    <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wide border-b pb-2">
                       Employment Details
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -819,16 +850,20 @@ export default function AddEmployeePage() {
                       </div>
                     </div>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
+              )}
 
-              <Card className="bg-white">
-                <CardHeader>
-                  <CardTitle>Basic Information</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-6">
+              {/* ── Personal Info section ── */}
+              {manualSection === 'personal' && (
+              <div className="border-t border-slate-100 p-6 grid grid-cols-3 gap-6">
+                <div className="pr-4">
+                  <h2 className="text-lg font-semibold text-slate-900 mb-2">Personal Info</h2>
+                  <p className="text-sm text-slate-600">Name, ID, contact details and demographic information.</p>
+                </div>
+                <div className="col-span-2 space-y-6">
                   <div className="space-y-4">
-                    <h3 className="text-lg font-medium text-gray-900 border-b pb-2">
+                    <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wide border-b pb-2">
                       Personal Information
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1010,15 +1045,18 @@ export default function AddEmployeePage() {
                       </div>
                     </div>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
+              )}
 
               {/* ── Address ── */}
-              <Card className="bg-white">
-                <CardHeader>
-                  <CardTitle>Address</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
+              {manualSection === 'address' && (
+              <div className="border-t border-slate-100 p-6 grid grid-cols-3 gap-6">
+                <div className="pr-4">
+                  <h2 className="text-lg font-semibold text-slate-900 mb-2">Address</h2>
+                  <p className="text-sm text-slate-600">Residential address and location details.</p>
+                </div>
+                <div className="col-span-2 space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="address">Address</Label>
                     <Textarea
@@ -1080,15 +1118,18 @@ export default function AddEmployeePage() {
                       />
                     </div>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
+              )}
 
               {/* ── Emergency Contact ── */}
-              <Card className="bg-white">
-                <CardHeader>
-                  <CardTitle>Emergency Contact</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
+              {manualSection === 'emergency' && (
+              <div className="border-t border-slate-100 p-6 grid grid-cols-3 gap-6">
+                <div className="pr-4">
+                  <h2 className="text-lg font-semibold text-slate-900 mb-2">Emergency Contact</h2>
+                  <p className="text-sm text-slate-600">Person to contact in case of an emergency.</p>
+                </div>
+                <div className="col-span-2">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="emergencyContactName">Name</Label>
@@ -1122,14 +1163,19 @@ export default function AddEmployeePage() {
                       />
                     </div>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
+              )}
 
               {/* ── Career History ── */}
-              <Card className="bg-white">
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <CardTitle>Career History</CardTitle>
+              {manualSection === 'career' && (
+              <div className="border-t border-slate-100 p-6 grid grid-cols-3 gap-6">
+                <div className="pr-4">
+                  <h2 className="text-lg font-semibold text-slate-900 mb-2">Career History</h2>
+                  <p className="text-sm text-slate-600">Previous employment and work experience.</p>
+                </div>
+                <div className="col-span-2">
+                  <div className="flex justify-end mb-4">
                     <Button
                       type="button"
                       variant="outline"
@@ -1140,8 +1186,6 @@ export default function AddEmployeePage() {
                       Add Career
                     </Button>
                   </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
                   {/* Existing entries */}
                   {currentEmployee.careerHistory.length > 0 && (
                     <div className="space-y-2">
@@ -1236,14 +1280,19 @@ export default function AddEmployeePage() {
                   {currentEmployee.careerHistory.length === 0 && !showAddCareer && (
                     <p className="text-sm text-slate-400 text-center py-4">No career history added yet.</p>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              </div>
+              )}
 
               {/* ── Education ── */}
-              <Card className="bg-white">
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <CardTitle>Education History</CardTitle>
+              {manualSection === 'education' && (
+              <div className="border-t border-slate-100 p-6 grid grid-cols-3 gap-6">
+                <div className="pr-4">
+                  <h2 className="text-lg font-semibold text-slate-900 mb-2">Education</h2>
+                  <p className="text-sm text-slate-600">Academic qualifications and certifications.</p>
+                </div>
+                <div className="col-span-2">
+                  <div className="flex justify-end mb-4">
                     <Button
                       type="button"
                       variant="outline"
@@ -1254,8 +1303,6 @@ export default function AddEmployeePage() {
                       Add Education
                     </Button>
                   </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
                   {currentEmployee.education.length > 0 && (
                     <div className="space-y-2">
                       {currentEmployee.education.map((edu) => (
@@ -1359,14 +1406,19 @@ export default function AddEmployeePage() {
                   {currentEmployee.education.length === 0 && !showAddEducation && (
                     <p className="text-sm text-slate-400 text-center py-4">No education history added yet.</p>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              </div>
+              )}
 
               {/* ── Family Members ── */}
-              <Card className="bg-white">
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <CardTitle>Family Members</CardTitle>
+              {manualSection === 'family' && (
+              <div className="border-t border-slate-100 p-6 grid grid-cols-3 gap-6">
+                <div className="pr-4">
+                  <h2 className="text-lg font-semibold text-slate-900 mb-2">Family Members</h2>
+                  <p className="text-sm text-slate-600">Dependants, next of kin and emergency contacts.</p>
+                </div>
+                <div className="col-span-2">
+                  <div className="flex justify-end mb-4">
                     <Button
                       type="button"
                       variant="outline"
@@ -1377,8 +1429,6 @@ export default function AddEmployeePage() {
                       Add Family Member
                     </Button>
                   </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
                   {currentEmployee.family.length > 0 && (
                     <div className="space-y-2">
                       {currentEmployee.family.map((member) => (
@@ -1466,14 +1516,16 @@ export default function AddEmployeePage() {
                   {currentEmployee.family.length === 0 && !showAddFamily && (
                     <p className="text-sm text-slate-400 text-center py-4">No family members added yet.</p>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              </div>
+              )}
+
             </div>
           )}
 
           {/* ── OCR TAB ── */}
           {activeTab === 'ocr' && (
-            <div className="space-y-6">
+            <div className="space-y-6 p-6">
               {/* Download section */}
               <Card>
                 <CardHeader>
