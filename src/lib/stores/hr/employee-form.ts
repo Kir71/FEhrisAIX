@@ -6,37 +6,52 @@ import { useDivisionStore } from './division';
 import { useBranchStore } from './branch';
 import { useRefStore } from '../ref';
 import { createEmployeeCompleteProfile } from '@/services/api/employee-creation';
+import { createCareerHistory as createCareerHistoryApi } from '@/services/api/career';
+import { createEducationHistory as createEducationHistoryApi } from '@/services/api/education';
+import { createFamilyMember as createFamilyMemberApi } from '@/services/api/family';
+import { uploadEmployeeDocument as uploadEmployeeDocumentApi } from '@/services/api/documents';
 import type { ApiResponse } from 'apisauce';
 
 export interface EducationEntry {
   id: string;
-  degree: string;
-  institution: string;
-  field: string;
-  gpa: string;
-  startYear: string;
-  endYear: string;
+  institution_name: string;
+  qualification: string;   // text description / code
+  field_of_study: string;
+  start_date: string;
+  end_date: string;
+  status: string;
+  grade_type: string;
+  grade_value: string;
+  country: string;         // country name
 }
 
 export interface CareerEntry {
   id: string;
+  employer: string;
   position: string;
-  company: string;
-  employmentType: 'Full Time' | 'Part Time' | 'Contract' | 'Internship';
-  workType: 'Onsite' | 'Remote' | 'Hybrid';
-  startDate: string;
-  endDate: string;
-  isCurrent: boolean;
+  employment_type: string;  // text description
+  start_date: string;
+  end_date: string;
+  is_current: boolean;
+  start_salary: string;
+  end_salary: string;
+  responsibilities: string;
+  achievements: string;
+  reason_for_leaving: string;
 }
 
 export interface FamilyMember {
   id: string;
-  type: 'Father' | 'Mother' | 'Siblings' | 'Husband' | 'Wife' | 'Children';
-  name: string;
-  relationship: string;
-  phoneNumber: string;
+  full_name: string;
+  nric_no: string;
+  date_of_birth: string;
+  relationship: string;    // text description
+  contact_number: string;
   occupation: string;
+  employer: string;
   address: string;
+  is_dependent: boolean;
+  is_emergency_contact: boolean;
 }
 
 export interface EmployeeFormData {
@@ -79,6 +94,8 @@ export interface EmployeeFormData {
   education: EducationEntry[];
   careerHistory: CareerEntry[];
   family: FamilyMember[];
+
+  applicationFormFile?: File | null;
 
   leaveEntitlement?: {
     year: number;
@@ -436,7 +453,100 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
       const response = await createEmployeeCompleteProfile(payload);
 
       if (response.ok && response.data) {
-        //console.log(' Employee created successfully:', response.data);
+        const employeeId: number = (response.data as any).data.employee.basicInfo.id;
+
+        // ── Post-creation: career history ─────────────────────────────────────
+        for (const career of employeeData.careerHistory) {
+          const empTypeId = career.employment_type
+            ? refData.employmentTypes?.find(
+                (et: any) => et.description === career.employment_type
+              )?.id || null
+            : null;
+
+          const parseSalary = (val: string) => {
+            if (!val) return null;
+            const num = Number(val.replace(/[^0-9.]/g, ''));
+            return isNaN(num) ? null : Math.round(num * 100);
+          };
+
+          const careerPayload: any = {
+            employee_id: employeeId,
+            is_internal: false,
+            external_company_name: career.employer || '',
+            custom_job_title: career.position || '',
+            employment_type_id: empTypeId,
+            start_date: career.start_date || null,
+            end_date: career.end_date || null,
+            is_current: career.is_current ?? false,
+            start_salary: parseSalary(career.start_salary),
+            end_salary: parseSalary(career.end_salary),
+            responsibilities: career.responsibilities || '',
+            achievements: career.achievements || '',
+            reason_for_leaving: career.reason_for_leaving || null,
+          };
+          try { await createCareerHistoryApi(employeeId, careerPayload); } catch { /* non-fatal */ }
+        }
+
+        // ── Post-creation: education history ─────────────────────────────────
+        for (const edu of employeeData.education) {
+          const qualId =
+            refData.qualifications?.find(
+              (q: any) =>
+                q.description === edu.qualification ||
+                q.code === edu.qualification
+            )?.id || null;
+          const countryId =
+            refData.countries?.find((c: any) => c.name === edu.country)?.id ||
+            null;
+
+          const eduPayload: any = {
+            institution_name: edu.institution_name || '',
+            country_id: countryId,
+            qualification_id: qualId,
+            field_of_study: edu.field_of_study || '',
+            start_date: edu.start_date || null,
+            end_date: edu.end_date || null,
+            status: edu.status || null,
+            grade_type: edu.grade_type || null,
+            grade_value: edu.grade_value || null,
+          };
+          try { await createEducationHistoryApi(employeeId, eduPayload); } catch { /* non-fatal */ }
+        }
+
+        // ── Post-creation: family members ─────────────────────────────────────
+        for (const member of employeeData.family) {
+          const relId =
+            refData.relationships?.find(
+              (r: any) =>
+                r.description?.toLowerCase() ===
+                (member.relationship || '').toLowerCase()
+            )?.id || null;
+
+          const familyPayload: any = {
+            nric: member.nric_no || undefined,
+            relationship_id: relId,
+            full_name: member.full_name || '',
+            phone_number: member.contact_number || undefined,
+            occupation: member.occupation || undefined,
+            employer: member.employer || undefined,
+            address: member.address || undefined,
+            date_of_birth: member.date_of_birth || undefined,
+            is_dependent: member.is_dependent ?? false,
+            is_emergency_contact: member.is_emergency_contact ?? false,
+          };
+          try { await createFamilyMemberApi(employeeId, familyPayload); } catch { /* non-fatal */ }
+        }
+
+        // ── Post-creation: application form document upload ───────────────────
+        if (employeeData.applicationFormFile) {
+          try {
+            const docFormData = new FormData();
+            docFormData.append('document', employeeData.applicationFormFile);
+            docFormData.append('document_type', 'EMPLOYMENT_APPLICATION');
+            await uploadEmployeeDocumentApi(employeeId, docFormData);
+          } catch { /* non-fatal */ }
+        }
+
         get().resetCurrentEmployee();
         set({ isSubmitting: false });
       }

@@ -20,9 +20,18 @@ import {
   CommandInput,
   CommandList,
 } from '@/components/ui/command';
-import { Check, ChevronsUpDown, Save, ArrowLeft, Download, Upload, FileUp, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Check, ChevronsUpDown, Save, ArrowLeft, Download, Upload, FileUp, Loader2, CheckCircle2, AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useRefStore } from '@/lib/stores/ref';
 import { useEmployeeFormStore } from '@/lib/stores/hr/employee-form';
 import { useCompanyStore } from '@/lib/stores/hr/company';
@@ -65,6 +74,8 @@ export default function AddEmployeePage() {
     employmentTypes,
     jobTitles,
     qualifications,
+    relationships,
+    educations,
     getFnCountries: fetchCountries,
     getFnCitiesByState: fetchCities,
     getFnGenders: fetchGenders,
@@ -76,6 +87,8 @@ export default function AddEmployeePage() {
     getFnQualifications: fetchQualifications,
     getFnCities,
     getFnStates,
+    getFnRelationships,
+    getFnEducationLevel,
   } = useRefStore();
 
   const {
@@ -126,6 +139,23 @@ export default function AddEmployeePage() {
   const [ocrExtractedData, setOcrExtractedData]   = useState<InterviewFormOcrResult | null>(null);
   const [ocrMeta, setOcrMeta]                     = useState<OcrApiResponse['ocr'] | null>(null);
   const [ocrError, setOcrError]                   = useState<string | null>(null);
+
+  // ── Inline add-form visibility ────────────────────────────────────────────────
+  const [showAddCareer, setShowAddCareer]     = useState(false);
+  const [showAddEducation, setShowAddEducation] = useState(false);
+  const [showAddFamily, setShowAddFamily]     = useState(false);
+
+  // ── Inline career form ────────────────────────────────────────────────────────
+  const emptyCareer = { employer: '', position: '', employment_type: '', start_date: '', end_date: '', is_current: false, start_salary: '', end_salary: '', responsibilities: '', achievements: '', reason_for_leaving: '' };
+  const [careerForm, setCareerForm] = useState(emptyCareer);
+
+  // ── Inline education form ─────────────────────────────────────────────────────
+  const emptyEducation = { institution_name: '', qualification: '', field_of_study: '', start_date: '', end_date: '', status: '', grade_type: '', grade_value: '', country: '' };
+  const [educationForm, setEducationForm] = useState(emptyEducation);
+
+  // ── Inline family form ────────────────────────────────────────────────────────
+  const emptyFamily = { full_name: '', nric_no: '', date_of_birth: '', relationship: '', contact_number: '', occupation: '', employer: '', address: '', is_dependent: false, is_emergency_contact: false };
+  const [familyForm, setFamilyForm] = useState(emptyFamily);
 
   const togglePopover = (key: string) => {
     setOpenPopovers((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -344,43 +374,62 @@ export default function AddEmployeePage() {
           employment_type  : job.employment_type  || '',
           start_date       : job.start_date       || '',
           end_date         : job.end_date         || '',
+          is_current       : false,
           start_salary     : job.start_salary     || '',
           end_salary       : job.end_salary       || '',
           responsibilities : job.responsibilities || '',
           achievements     : job.achievements     || '',
+          reason_for_leaving: '',
         });
       });
     }
 
     if (ocrExtractedData.highest_qualification) {
       addEducation({
-        qualification : ocrExtractedData.highest_qualification || '',
-        institution   : ocrExtractedData.institution           || '',
-        start_date    : ocrExtractedData.education_start_date  || '',
-        end_date      : ocrExtractedData.education_end_date    || '',
-        grade_type    : ocrExtractedData.grade_type            || '',
-        grade_value   : ocrExtractedData.grade_value           || '',
-        status        : ocrExtractedData.education_status      || '',
+        institution_name : ocrExtractedData.institution           || '',
+        qualification    : ocrExtractedData.highest_qualification || '',
+        field_of_study   : '',
+        start_date       : ocrExtractedData.education_start_date  || '',
+        end_date         : ocrExtractedData.education_end_date    || '',
+        status           : ocrExtractedData.education_status      || '',
+        grade_type       : ocrExtractedData.grade_type            || '',
+        grade_value      : ocrExtractedData.grade_value           || '',
+        country          : '',
       });
     }
 
     if (ocrExtractedData.family_members?.length > 0) {
       ocrExtractedData.family_members.forEach((member) => {
         addFamilyMember({
-          name           : member.name           || '',
-          nric_no        : member.nric_no        || '',
-          date_of_birth  : member.date_of_birth  || '',
-          relationship   : member.relationship   || '',
-          contact_number : member.contact_number || '',
-          occupation     : member.occupation     || '',
-          employer       : member.employer       || '',
-          education      : member.education      || '',
-          address        : member.address        || '',
+          full_name        : member.name           || '',
+          nric_no          : member.nric_no        || '',
+          date_of_birth    : member.date_of_birth  || '',
+          relationship     : member.relationship   || '',
+          contact_number   : member.contact_number || '',
+          occupation       : member.occupation     || '',
+          employer         : member.employer       || '',
+          address          : member.address        || '',
+          is_dependent     : false,
+          is_emergency_contact: false,
         });
       });
     }
 
-    setActiveTab('ocr');
+    // Store the OCR file so it gets uploaded as EMPLOYMENT_APPLICATION on save
+    if (ocrFile) {
+      updateCurrentEmployee({ applicationFormFile: ocrFile } as any);
+    }
+
+    // Auto-fill emergency contact from OCR if present
+    if (ocrExtractedData.emergency_contact?.name) {
+      updateCurrentEmployee({
+        emergencyContactName         : ocrExtractedData.emergency_contact.name         || '',
+        emergencyContactRelationship : ocrExtractedData.emergency_contact.relationship || '',
+        emergencyContactPhone        : ocrExtractedData.emergency_contact.contact_number || '',
+      });
+    }
+
+    setActiveTab('manual');
     toast.success(
       'OCR data applied. Please review all fields and fill in any missing information before saving.'
     );
@@ -410,6 +459,8 @@ export default function AddEmployeePage() {
     getAllDivisions();
     getAllBranches();
     getAllLeaveTypes();
+    getFnRelationships();
+    getFnEducationLevel();
   }, []);
 
   useEffect(() => {
@@ -959,6 +1010,462 @@ export default function AddEmployeePage() {
                       </div>
                     </div>
                   </div>
+                </CardContent>
+              </Card>
+
+              {/* ── Address ── */}
+              <Card className="bg-white">
+                <CardHeader>
+                  <CardTitle>Address</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="address">Address</Label>
+                    <Textarea
+                      id="address"
+                      className="text-sm"
+                      value={currentEmployee.address || ''}
+                      onChange={(e) => updateCurrentEmployee({ address: e.target.value })}
+                      placeholder="Enter full address"
+                      rows={3}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Country</Label>
+                      <ComboBox
+                        items={countries}
+                        value={currentEmployee.country || ''}
+                        onValueChange={(value) => updateCurrentEmployee({ country: value })}
+                        placeholder="Select country"
+                        displayKey="name"
+                        valueKey="name"
+                        popoverKey="country"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>State</Label>
+                      <ComboBox
+                        items={getFilteredStates()}
+                        value={currentEmployee.state || ''}
+                        onValueChange={(value) => updateCurrentEmployee({ state: value })}
+                        placeholder={!currentEmployee.country ? 'Select country first' : 'Select state'}
+                        displayKey="name"
+                        valueKey="name"
+                        popoverKey="state"
+                        disabled={!currentEmployee.country}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>City</Label>
+                      <ComboBox
+                        items={getFilteredCities()}
+                        value={currentEmployee.city || ''}
+                        onValueChange={(value) => updateCurrentEmployee({ city: value })}
+                        placeholder={!currentEmployee.state ? 'Select state first' : 'Select city'}
+                        displayKey="name"
+                        valueKey="name"
+                        popoverKey="city"
+                        disabled={!currentEmployee.state}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="postcode">Postcode</Label>
+                      <Input
+                        id="postcode"
+                        className="w-full h-8 text-sm px-3"
+                        value={currentEmployee.postcode || ''}
+                        onChange={(e) => updateCurrentEmployee({ postcode: e.target.value })}
+                        placeholder="Enter postcode"
+                      />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* ── Emergency Contact ── */}
+              <Card className="bg-white">
+                <CardHeader>
+                  <CardTitle>Emergency Contact</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="emergencyContactName">Name</Label>
+                      <Input
+                        id="emergencyContactName"
+                        className="w-full h-8 text-sm px-3"
+                        value={currentEmployee.emergencyContactName || ''}
+                        onChange={(e) => updateCurrentEmployee({ emergencyContactName: e.target.value })}
+                        placeholder="Enter contact name"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="emergencyContactRelationship">Relationship</Label>
+                      <Input
+                        id="emergencyContactRelationship"
+                        className="w-full h-8 text-sm px-3"
+                        value={currentEmployee.emergencyContactRelationship || ''}
+                        onChange={(e) => updateCurrentEmployee({ emergencyContactRelationship: e.target.value })}
+                        placeholder="e.g. Spouse, Parent"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="emergencyContactPhone">Phone Number</Label>
+                      <PhoneInput
+                        international
+                        defaultCountry="MY"
+                        placeholder="Enter phone number"
+                        className="w-full h-8 text-sm"
+                        value={currentEmployee.emergencyContactPhone || ''}
+                        onChange={(val) => updateCurrentEmployee({ emergencyContactPhone: val || '' })}
+                      />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* ── Career History ── */}
+              <Card className="bg-white">
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle>Career History</CardTitle>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => { setShowAddCareer(true); setCareerForm(emptyCareer); }}
+                    >
+                      <Plus className="h-4 w-4 mr-1" />
+                      Add Career
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {/* Existing entries */}
+                  {currentEmployee.careerHistory.length > 0 && (
+                    <div className="space-y-2">
+                      {currentEmployee.careerHistory.map((career) => (
+                        <div key={career.id} className="flex items-start justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                          <div>
+                            <p className="text-sm font-medium text-slate-900">{career.position || '—'} @ {career.employer || '—'}</p>
+                            <p className="text-xs text-slate-500 mt-0.5">{career.employment_type || ''} · {career.start_date || '—'} → {career.is_current ? 'Present' : (career.end_date || '—')}</p>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => removeCareer(career.id)}
+                            className="text-red-500 hover:text-red-700 hover:bg-red-50 ml-2 shrink-0"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Inline add form */}
+                  {showAddCareer && (
+                    <div className="border border-blue-200 rounded-lg p-4 bg-blue-50 space-y-4">
+                      <h4 className="text-sm font-semibold text-blue-900">New Career Entry</h4>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <Label className="text-xs">Company / Employer *</Label>
+                          <Input className="h-8 text-sm" value={careerForm.employer} onChange={(e) => setCareerForm({ ...careerForm, employer: e.target.value })} placeholder="Company name" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Position / Job Title *</Label>
+                          <Input className="h-8 text-sm" value={careerForm.position} onChange={(e) => setCareerForm({ ...careerForm, position: e.target.value })} placeholder="Job title" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Employment Type</Label>
+                          <Select value={careerForm.employment_type} onValueChange={(v) => setCareerForm({ ...careerForm, employment_type: v })}>
+                            <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select type" /></SelectTrigger>
+                            <SelectContent>
+                              {employmentTypes.map((et) => (
+                                <SelectItem key={et.id} value={et.description}>{et.description}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Start Date</Label>
+                          <Input type="date" className="h-8 text-sm" value={careerForm.start_date} onChange={(e) => setCareerForm({ ...careerForm, start_date: e.target.value })} />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">End Date</Label>
+                          <Input type="date" className="h-8 text-sm" value={careerForm.end_date} onChange={(e) => setCareerForm({ ...careerForm, end_date: e.target.value })} disabled={careerForm.is_current} />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Start Salary</Label>
+                          <Input className="h-8 text-sm" value={careerForm.start_salary} onChange={(e) => setCareerForm({ ...careerForm, start_salary: e.target.value })} placeholder="e.g. 3000" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">End Salary</Label>
+                          <Input className="h-8 text-sm" value={careerForm.end_salary} onChange={(e) => setCareerForm({ ...careerForm, end_salary: e.target.value })} placeholder="e.g. 5000" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Reason for Leaving</Label>
+                          <Input className="h-8 text-sm" value={careerForm.reason_for_leaving} onChange={(e) => setCareerForm({ ...careerForm, reason_for_leaving: e.target.value })} placeholder="Optional" />
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Responsibilities</Label>
+                        <Textarea className="text-sm" rows={2} value={careerForm.responsibilities} onChange={(e) => setCareerForm({ ...careerForm, responsibilities: e.target.value })} placeholder="Describe responsibilities" />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Checkbox id="is_current_career" checked={careerForm.is_current} onCheckedChange={(c) => setCareerForm({ ...careerForm, is_current: c as boolean, end_date: c ? '' : careerForm.end_date })} />
+                        <Label htmlFor="is_current_career" className="text-xs font-normal cursor-pointer">Current position</Label>
+                      </div>
+                      <div className="flex gap-2 justify-end">
+                        <Button type="button" variant="outline" size="sm" onClick={() => setShowAddCareer(false)}>Cancel</Button>
+                        <Button type="button" size="sm" onClick={() => {
+                          if (!careerForm.employer.trim() || !careerForm.position.trim()) {
+                            toast.error('Please fill in Company and Position.');
+                            return;
+                          }
+                          addCareer(careerForm);
+                          setShowAddCareer(false);
+                          setCareerForm(emptyCareer);
+                        }}>Add Entry</Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {currentEmployee.careerHistory.length === 0 && !showAddCareer && (
+                    <p className="text-sm text-slate-400 text-center py-4">No career history added yet.</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* ── Education ── */}
+              <Card className="bg-white">
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle>Education History</CardTitle>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => { setShowAddEducation(true); setEducationForm(emptyEducation); }}
+                    >
+                      <Plus className="h-4 w-4 mr-1" />
+                      Add Education
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {currentEmployee.education.length > 0 && (
+                    <div className="space-y-2">
+                      {currentEmployee.education.map((edu) => (
+                        <div key={edu.id} className="flex items-start justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                          <div>
+                            <p className="text-sm font-medium text-slate-900">{edu.qualification || '—'} — {edu.institution_name || '—'}</p>
+                            <p className="text-xs text-slate-500 mt-0.5">{edu.field_of_study || ''} · {edu.start_date || '—'} → {edu.end_date || '—'}</p>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => removeEducation(edu.id)}
+                            className="text-red-500 hover:text-red-700 hover:bg-red-50 ml-2 shrink-0"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {showAddEducation && (
+                    <div className="border border-blue-200 rounded-lg p-4 bg-blue-50 space-y-4">
+                      <h4 className="text-sm font-semibold text-blue-900">New Education Entry</h4>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <Label className="text-xs">Institution Name *</Label>
+                          <Input className="h-8 text-sm" value={educationForm.institution_name} onChange={(e) => setEducationForm({ ...educationForm, institution_name: e.target.value })} placeholder="Institution name" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Qualification *</Label>
+                          <Select value={educationForm.qualification} onValueChange={(v) => setEducationForm({ ...educationForm, qualification: v })}>
+                            <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select qualification" /></SelectTrigger>
+                            <SelectContent>
+                              {qualifications.map((q) => (
+                                <SelectItem key={q.id} value={q.description}>{q.description}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Field of Study</Label>
+                          <Input className="h-8 text-sm" value={educationForm.field_of_study} onChange={(e) => setEducationForm({ ...educationForm, field_of_study: e.target.value })} placeholder="e.g. Computer Science" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Country</Label>
+                          <ComboBox items={countries} value={educationForm.country} onValueChange={(v) => setEducationForm({ ...educationForm, country: v })} placeholder="Select country" displayKey="name" valueKey="name" popoverKey="eduCountry" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Start Date</Label>
+                          <Input type="date" className="h-8 text-sm" value={educationForm.start_date} onChange={(e) => setEducationForm({ ...educationForm, start_date: e.target.value })} />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">End Date</Label>
+                          <Input type="date" className="h-8 text-sm" value={educationForm.end_date} onChange={(e) => setEducationForm({ ...educationForm, end_date: e.target.value })} />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Status</Label>
+                          <Select value={educationForm.status} onValueChange={(v) => setEducationForm({ ...educationForm, status: v })}>
+                            <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select status" /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="COMPLETED">Completed</SelectItem>
+                              <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
+                              <SelectItem value="INCOMPLETE">Incomplete</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Grade Type</Label>
+                          <Select value={educationForm.grade_type} onValueChange={(v) => setEducationForm({ ...educationForm, grade_type: v })}>
+                            <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select grade type" /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="GPA">GPA</SelectItem>
+                              <SelectItem value="CGPA">CGPA</SelectItem>
+                              <SelectItem value="Percentage">Percentage</SelectItem>
+                              <SelectItem value="Grade">Grade</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Grade Value</Label>
+                          <Input className="h-8 text-sm" value={educationForm.grade_value} onChange={(e) => setEducationForm({ ...educationForm, grade_value: e.target.value })} placeholder="e.g. 3.75" />
+                        </div>
+                      </div>
+                      <div className="flex gap-2 justify-end">
+                        <Button type="button" variant="outline" size="sm" onClick={() => setShowAddEducation(false)}>Cancel</Button>
+                        <Button type="button" size="sm" onClick={() => {
+                          if (!educationForm.institution_name.trim() || !educationForm.qualification.trim()) {
+                            toast.error('Please fill in Institution and Qualification.');
+                            return;
+                          }
+                          addEducation(educationForm);
+                          setShowAddEducation(false);
+                          setEducationForm(emptyEducation);
+                        }}>Add Entry</Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {currentEmployee.education.length === 0 && !showAddEducation && (
+                    <p className="text-sm text-slate-400 text-center py-4">No education history added yet.</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* ── Family Members ── */}
+              <Card className="bg-white">
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle>Family Members</CardTitle>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => { setShowAddFamily(true); setFamilyForm(emptyFamily); }}
+                    >
+                      <Plus className="h-4 w-4 mr-1" />
+                      Add Family Member
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {currentEmployee.family.length > 0 && (
+                    <div className="space-y-2">
+                      {currentEmployee.family.map((member) => (
+                        <div key={member.id} className="flex items-start justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                          <div>
+                            <p className="text-sm font-medium text-slate-900">{member.full_name || '—'} — {member.relationship || '—'}</p>
+                            <p className="text-xs text-slate-500 mt-0.5">{member.contact_number || ''}{member.occupation ? ` · ${member.occupation}` : ''}</p>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => removeFamilyMember(member.id)}
+                            className="text-red-500 hover:text-red-700 hover:bg-red-50 ml-2 shrink-0"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {showAddFamily && (
+                    <div className="border border-blue-200 rounded-lg p-4 bg-blue-50 space-y-4">
+                      <h4 className="text-sm font-semibold text-blue-900">New Family Member</h4>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <Label className="text-xs">Full Name *</Label>
+                          <Input className="h-8 text-sm" value={familyForm.full_name} onChange={(e) => setFamilyForm({ ...familyForm, full_name: e.target.value })} placeholder="Full name" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Relationship *</Label>
+                          <ComboBox items={relationships} value={familyForm.relationship} onValueChange={(v) => setFamilyForm({ ...familyForm, relationship: v })} placeholder="Select relationship" displayKey="description" valueKey="description" popoverKey="familyRelationship" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">NRIC / Passport</Label>
+                          <Input className="h-8 text-sm" value={familyForm.nric_no} onChange={(e) => setFamilyForm({ ...familyForm, nric_no: e.target.value })} placeholder="NRIC or passport" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Date of Birth</Label>
+                          <Input type="date" className="h-8 text-sm" value={familyForm.date_of_birth} onChange={(e) => setFamilyForm({ ...familyForm, date_of_birth: e.target.value })} />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Phone Number</Label>
+                          <PhoneInput international defaultCountry="MY" placeholder="Phone number" className="h-8 text-sm" value={familyForm.contact_number} onChange={(v) => setFamilyForm({ ...familyForm, contact_number: v || '' })} />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Occupation</Label>
+                          <Input className="h-8 text-sm" value={familyForm.occupation} onChange={(e) => setFamilyForm({ ...familyForm, occupation: e.target.value })} placeholder="Occupation" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Employer</Label>
+                          <Input className="h-8 text-sm" value={familyForm.employer} onChange={(e) => setFamilyForm({ ...familyForm, employer: e.target.value })} placeholder="Employer" />
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Address</Label>
+                        <Textarea className="text-sm" rows={2} value={familyForm.address} onChange={(e) => setFamilyForm({ ...familyForm, address: e.target.value })} placeholder="Address" />
+                      </div>
+                      <div className="flex gap-4">
+                        <div className="flex items-center gap-2">
+                          <Checkbox id="fam_dependent" checked={familyForm.is_dependent} onCheckedChange={(c) => setFamilyForm({ ...familyForm, is_dependent: c as boolean })} />
+                          <Label htmlFor="fam_dependent" className="text-xs font-normal cursor-pointer">Is Dependent</Label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Checkbox id="fam_emergency" checked={familyForm.is_emergency_contact} onCheckedChange={(c) => setFamilyForm({ ...familyForm, is_emergency_contact: c as boolean })} />
+                          <Label htmlFor="fam_emergency" className="text-xs font-normal cursor-pointer">Is Emergency Contact</Label>
+                        </div>
+                      </div>
+                      <div className="flex gap-2 justify-end">
+                        <Button type="button" variant="outline" size="sm" onClick={() => setShowAddFamily(false)}>Cancel</Button>
+                        <Button type="button" size="sm" onClick={() => {
+                          if (!familyForm.full_name.trim() || !familyForm.relationship.trim()) {
+                            toast.error('Please fill in Full Name and Relationship.');
+                            return;
+                          }
+                          addFamilyMember(familyForm);
+                          setShowAddFamily(false);
+                          setFamilyForm(emptyFamily);
+                        }}>Add Entry</Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {currentEmployee.family.length === 0 && !showAddFamily && (
+                    <p className="text-sm text-slate-400 text-center py-4">No family members added yet.</p>
+                  )}
                 </CardContent>
               </Card>
             </div>
