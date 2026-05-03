@@ -170,9 +170,9 @@ export default function NotificationsPage() {
               {filteredNotifications.length === 0
                 ? '0 items'
                 : `${startIndex + 1}–${Math.min(
-                    startIndex + itemsPerPage,
-                    filteredNotifications.length
-                  )} of ${filteredNotifications.length}`}
+                  startIndex + itemsPerPage,
+                  filteredNotifications.length
+                )} of ${filteredNotifications.length}`}
             </span>
             <div className="flex items-center gap-2 ml-auto">
               <select
@@ -524,9 +524,9 @@ export default function NotificationsPage() {
                 <div className="bg-slate-50 rounded-lg p-4 mb-6 text-sm">
                   <h4 className="font-semibold text-slate-900 mb-3">Details</h4>
                   <div className="space-y-2">
-                    {Object.entries(selectedNotification.metadata).map(
+                    {(Object.entries(selectedNotification.metadata) as [string, unknown][]).map(
                       ([key, value]) =>
-                        value && (
+                        value != null && (
                           <div key={key} className="flex justify-between">
                             <span className="text-slate-600 capitalize">
                               {key.replace(/_/g, ' ')}:
