@@ -163,6 +163,7 @@ export default function AddEmployeePage() {
 
   // ── Refs for section elements ─────────────────────────────────────────────────
   const sectionRefs = useRef<Partial<Record<SectionKey, HTMLDivElement>>>({});
+  const step3Ref    = useRef<HTMLDivElement | null>(null);
 
   // ── Auto-highlight active tab on scroll ──────────────────────────────────────
   // Mirrors the same approach used in StickyTabCases: on every scroll event,
@@ -300,7 +301,11 @@ export default function AddEmployeePage() {
       }
       setOcrExtractedData(response.data.extractedFields);
       setOcrMeta(response.data.ocr);
-      toast.success('OCR processing completed. Please review the extracted data.');
+      toast.success('OCR processing completed. Please review the extracted data below.');
+      // Wait one frame for Step 3 card to mount, then scroll into view
+      setTimeout(() => {
+        step3Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
     } catch {
       setOcrError('An unexpected error occurred during OCR processing.');
       toast.error('OCR processing failed');
@@ -1289,7 +1294,7 @@ export default function AddEmployeePage() {
 
               {/* Step 3 — Review extracted data */}
               {ocrExtractedData && (
-                <Card>
+                <Card ref={step3Ref} className="ring-2 ring-blue-400 ring-offset-2 scroll-mt-6">
                   <CardHeader>
                     <CardTitle className="text-lg flex items-center gap-2">
                       <CheckCircle2 className="h-5 w-5 text-green-600" />
