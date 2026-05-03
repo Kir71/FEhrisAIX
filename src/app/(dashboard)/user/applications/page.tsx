@@ -52,8 +52,8 @@ export default function ApplicationsPage() {
     filterStatus === 'active'
       ? activeApps
       : filterStatus === 'recent'
-      ? recentApps
-      : applications;
+        ? recentApps
+        : applications;
 
   const searchedApps = filteredApps.filter(
     (app) =>
@@ -143,16 +143,12 @@ export default function ApplicationsPage() {
           {/* Rows */}
           <CardContent className="p-0">
             {loading ? (
-              <div className="grid grid-cols-[40px_1fr_120px_100px_120px] gap-0 px-6 py-8 text-center text-muted-foreground">
-                <span colSpan={5} className="col-span-full">
-                  Loading applications...
-                </span>
+              <div className="col-span-full px-6 py-8 text-center text-muted-foreground">
+                Loading applications...
               </div>
             ) : searchedApps.length === 0 ? (
-              <div className="grid grid-cols-[40px_1fr_120px_100px_120px] gap-0 px-6 py-8 text-center text-muted-foreground">
-                <span colSpan={5} className="col-span-full">
-                  No applications found
-                </span>
+              <div className="col-span-full px-6 py-8 text-center text-muted-foreground">
+                No applications found
               </div>
             ) : (
               <div className="divide-y divide-slate-200">
@@ -178,8 +174,8 @@ export default function ApplicationsPage() {
                         app.category === 'productivity'
                           ? 'bg-blue-50 text-blue-700 border-blue-200'
                           : app.category === 'analytics'
-                          ? 'bg-purple-50 text-purple-700 border-purple-200'
-                          : 'bg-green-50 text-green-700 border-green-200'
+                            ? 'bg-purple-50 text-purple-700 border-purple-200'
+                            : 'bg-green-50 text-green-700 border-green-200'
                       )}
                     >
                       {app.category}
