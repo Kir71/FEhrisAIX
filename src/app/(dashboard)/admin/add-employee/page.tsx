@@ -116,7 +116,7 @@ export default function AddEmployeePage() {
     Record<number, string>
   >({});
 
-  const [activeTab, setActiveTab] = useState('manual');
+  const [activeTab, setActiveTab] = useState('ocr');
 
   const [openPopovers, setOpenPopovers] = useState<Record<string, boolean>>({});
 
@@ -380,7 +380,7 @@ export default function AddEmployeePage() {
       });
     }
 
-    setActiveTab('manual');
+    setActiveTab('ocr');
     toast.success(
       'OCR data applied. Please review all fields and fill in any missing information before saving.'
     );
@@ -588,7 +588,7 @@ export default function AddEmployeePage() {
       <div className="border border-slate-200 bg-white rounded-lg overflow-clip">
         {/* Sticky Tabs Navigation */}
         <div className="sticky top-14 z-20 flex border-b border-slate-200 bg-white">
-          {['manual', 'ocr'].map((tab) => (
+          {['ocr', 'manual'].map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -599,7 +599,7 @@ export default function AddEmployeePage() {
                   : 'text-slate-600 border-transparent hover:text-slate-900'
               )}
             >
-              {tab.toUpperCase() === 'MANUAL' ? 'Manual Entry' : 'OCR Upload'}
+              {tab === 'ocr' ? 'OCR Upload' : 'Manual Entry'}
             </button>
           ))}
         </div>
@@ -1320,18 +1320,20 @@ export default function AddEmployeePage() {
         </div>
 
         {/* Card Footer with Save Button */}
-        <div className="border-t border-slate-200 bg-slate-50 px-6 py-4 flex items-center justify-between">
-          <div className="flex flex-col">
-            <p className="text-sm font-medium text-slate-900">Ready to save?</p>
-            <p className="text-xs text-slate-600">
-              Please review all details carefully before submitting
-            </p>
+        {activeTab === 'manual' && (
+          <div className="border-t border-slate-200 bg-slate-50 px-6 py-4 flex items-center justify-between">
+            <div className="flex flex-col">
+              <p className="text-sm font-medium text-slate-900">Ready to save?</p>
+              <p className="text-xs text-slate-600">
+                Please review all details carefully before submitting
+              </p>
+            </div>
+            <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700">
+              <Save className="h-4 w-4 mr-2" />
+              Save Employee
+            </Button>
           </div>
-          <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700">
-            <Save className="h-4 w-4 mr-2" />
-            Save Employee
-          </Button>
-        </div>
+        )}
       </div>
     </div>
   );
