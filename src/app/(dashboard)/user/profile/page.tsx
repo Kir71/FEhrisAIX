@@ -392,7 +392,7 @@ export default function ProfilePage() {
                 {/* Work Email */}
                 <InfoRow
                   label="Work Email"
-                  value={basicInfo.company_email || 'N/A'}
+                  value={basicInfo.email || 'N/A'}
                 />
 
                 {/* Department */}
@@ -470,7 +470,7 @@ export default function ProfilePage() {
                 {/* Nationality */}
                 <InfoRow
                   label="Nationality"
-                  value={personalInfo?.nationality_name || 'N/A'}
+                  value={personalInfo?.country_name || 'N/A'}
                 />
 
                 {/* Address */}
@@ -526,7 +526,7 @@ export default function ProfilePage() {
                 {/* Reporting To */}
                 <InfoRow
                   label="Reporting To"
-                  value={employmentInfo?.reporting_to_name || 'N/A'}
+                  value={employmentInfo?.manager_name || 'N/A'}
                 />
 
                 {/* Joined Date */}
@@ -558,13 +558,13 @@ export default function ProfilePage() {
                     <div key={index} className="rounded-lg border p-4 bg-slate-50">
                       <div className="flex items-start justify-between mb-3">
                         <div>
-                          <h3 className="font-semibold text-slate-900">{career.position_name}</h3>
-                          <p className="text-sm text-slate-600">{career.department_name}</p>
+                          <h3 className="font-semibold text-slate-900">{career.job_title}</h3>
+                          <p className="text-sm text-slate-600">{career.company_name}</p>
                         </div>
-                        <Badge variant="outline">{career.category}</Badge>
+                        <Badge variant="outline">{career.employment_type}</Badge>
                       </div>
                       <div className="text-xs text-slate-500">
-                        {formatDate(career.effective_date)} - {formatDate(career.end_date) === 'N/A' ? 'Present' : formatDate(career.end_date)}
+                        {formatDate(career.start_date)} - {formatDate(career.end_date) === 'N/A' ? 'Present' : formatDate(career.end_date)}
                       </div>
                     </div>
                   ))}
@@ -625,7 +625,7 @@ export default function ProfilePage() {
                       <TableBody>
                         {paginatedDocuments.map((doc) => (
                           <TableRow key={doc.id}>
-                            <TableCell className="font-medium">{doc.document_name}</TableCell>
+                            <TableCell className="font-medium">{doc.file_name}</TableCell>
                             <TableCell>{doc.document_type}</TableCell>
                             <TableCell>{formatDate(doc.created_at)}</TableCell>
                             <TableCell className="text-right">
