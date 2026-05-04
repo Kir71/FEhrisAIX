@@ -1223,7 +1223,20 @@ export default function AddEmployeePage() {
                   <p className="text-sm text-gray-600 mt-1">Upload the filled-in PDF. Only PDF files are accepted (max 10 MB).</p>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition-colors">
+                  <div 
+                    className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition-colors cursor-pointer"
+                    onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('border-blue-400', 'bg-blue-50'); }}
+                    onDragLeave={(e) => { e.currentTarget.classList.remove('border-blue-400', 'bg-blue-50'); }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.currentTarget.classList.remove('border-blue-400', 'bg-blue-50');
+                      const files = e.dataTransfer.files;
+                      if (files.length > 0) {
+                        const file = files[0];
+                        handleOcrFileUpload({ target: { files } } as any);
+                      }
+                    }}
+                  >
                     <input id="ocr-file-input" type="file" accept=".pdf" onChange={handleOcrFileUpload} className="hidden" />
                     <label htmlFor="ocr-file-input" className="cursor-pointer flex flex-col items-center gap-2">
                       <Upload className="h-8 w-8 text-gray-400" />
