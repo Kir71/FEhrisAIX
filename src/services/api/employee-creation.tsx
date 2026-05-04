@@ -169,13 +169,16 @@ export interface CreatedEmployeeResponse {
 export interface OcrEmploymentHistory {
   employer: string | null;
   position: string | null;
+  department: string | null;
   employment_type: string | null;
   start_date: string | null;
   end_date: string | null;
+  work_model: string | null;
   start_salary: string | null;
   end_salary: string | null;
   responsibilities: string | null;
   achievements: string | null;
+  reason_for_leaving: string | null;
 }
 
 export interface OcrFamilyMember {
@@ -186,6 +189,8 @@ export interface OcrFamilyMember {
   contact_number: string | null;
   occupation: string | null;
   employer: string | null;
+  tax_id: string | null;
+  type: string | null; // "Dependent" | "Emergency Contact"
   education: string | null;
   address: string | null;
 }
@@ -208,37 +213,63 @@ export interface OcrReference {
 }
 
 export interface InterviewFormOcrResult {
-  // Personal
+  // Name — parsed by Gemini
   full_name: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  patronymic_name: string | null;
+  name_type: 'malay' | 'chinese' | 'single' | 'general' | 'unknown' | null;
+
+  // Personal
   nric_no: string | null;
   date_of_birth: string | null;
   gender: string | null;
   race: string | null;
+  religion: string | null;
+  marital_status: string | null;
   contact_number: string | null;
+  home_telephone: string | null;
   email: string | null;
   address: string | null;
   no_of_children: number | null;
+
+  // Financial IDs
+  epf_number: string | null;
+  socso_number: string | null;
+  tax_number: string | null;
+  tabung_haji_no: string | null;
+  asnb_number: string | null;
+
   // Employment
   employment_history: OcrEmploymentHistory[];
+
   // Education
   highest_qualification: string | null;
   institution: string | null;
+  field_of_study: string | null;
   education_start_date: string | null;
   education_end_date: string | null;
+  education_status: string | null;
   grade_type: string | null;
   grade_value: string | null;
-  education_status: string | null;
+
   // Career
   career_objectives: string | null;
   availability: string | null;
+  expected_salary: string | null;
   skills: string[];
+
   // Family & Emergency
   family_members: OcrFamilyMember[];
   emergency_contact: OcrEmergencyContact | null;
   references: OcrReference[];
+
   // Official use
   interview_date: string | null;
+  interviewer_name: string | null;
   position_applied: string | null;
+  decision: string | null;
+
   // Meta
   confidence: string | null;
   extractionNotes: string | null;
@@ -283,8 +314,8 @@ export const createEmployeeCompleteProfile = async (data: CreateEmployeePayload)
 };
 
 /**
- * Step 1 fix: use native fetch with arrayBuffer so the PDF bytes
- * are never interpreted as JSON or a string.
+ * Step 1: Download interview form as ArrayBuffer.
+ * Uses native fetch so PDF bytes are never interpreted as JSON.
  */
 export const getInterviewForm = async (): Promise<{
   ok: boolean;
@@ -314,8 +345,9 @@ export const getInterviewForm = async (): Promise<{
 };
 
 /**
- * Step 2: Send the completed interview form PDF to the shared OCR service.
- * Uses /ocr/v2/extract-structured with document_type: hr_application_form.
+ * Step 2: Send completed interview form PDF to the shared OCR service.
+ * Uses /ocr/v2/extract-structured with document_type: jb_hr_application_form
+ * and use_ai: true to skip Vision API and go straight to Gemini Vision.
  */
 export const processInterviewOcr = async (
   file: File
@@ -325,9 +357,10 @@ export const processInterviewOcr = async (
   const formData = new FormData();
   formData.append('file', file);
   formData.append('app_name', 'HRIS');
-  formData.append('document_type', 'hr_application_form');
+  formData.append('document_type', 'jb_hr_application_form');
   formData.append('caller_reference_type', 'employee_onboarding');
   formData.append('save_text', 'true');
+  formData.append('use_ai', 'true');
 
   try {
     const response = await fetch(
@@ -335,11 +368,7 @@ export const processInterviewOcr = async (
       {
         method: 'POST',
         headers: {
-          // Authorization only — intentionally no Content-Type.
-          // When body is FormData the browser sets Content-Type to
-          // multipart/form-data with the correct boundary automatically.
-          // Setting it manually (or letting apisauce set application/json)
-          // strips the boundary and breaks multer.
+          // No Content-Type — browser sets multipart/form-data with correct boundary automatically
           Authorization: `Bearer ${authToken}`,
         },
         body: formData,

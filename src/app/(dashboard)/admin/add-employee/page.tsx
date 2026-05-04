@@ -95,17 +95,8 @@ export default function AddEmployeePage() {
   } = useEmployeeFormStore();
 
   const {
-    countries,
-    states,
-    cities,
-    genders,
-    races,
-    religions,
-    maritalStatuses,
-    employmentTypes,
-    jobTitles,
-    qualifications,
-    relationships,
+    countries, states, cities, genders, races, religions, maritalStatuses,
+    employmentTypes, jobTitles, qualifications, relationships,
     getFnCountries: fetchCountries,
     getFnGenders: fetchGenders,
     getFnRaces: fetchRaces,
@@ -120,19 +111,19 @@ export default function AddEmployeePage() {
     getFnEducationLevel,
   } = useRefStore();
 
-  const { companies, getAllCompanies, loading: companiesLoading }     = useCompanyStore();
-  const { regions,   getAllRegions,   loading: regionsLoading }        = useRegionStore();
-  const { departments, getAllDepartments, loading: departmentsLoading } = useDepartmentStore();
-  const { divisions,   getAllDivisions,   loading: divisionsLoading }   = useDivisionStore();
-  const { branches,    getAllBranches,    loading: branchesLoading }    = useBranchStore();
-  const { managers,    getManagersList,  loading: managersLoading }    = useEmployeeStore();
-  const { leaveTypes,  getAllLeaveTypes,  loading: leaveTypesLoading }  = useLeaveTypeStore();
+  const { companies,   getAllCompanies,   loading: companiesLoading   } = useCompanyStore();
+  const { regions,     getAllRegions,     loading: regionsLoading      } = useRegionStore();
+  const { departments, getAllDepartments, loading: departmentsLoading  } = useDepartmentStore();
+  const { divisions,   getAllDivisions,   loading: divisionsLoading    } = useDivisionStore();
+  const { branches,    getAllBranches,    loading: branchesLoading     } = useBranchStore();
+  const { managers,    getManagersList,  loading: managersLoading     } = useEmployeeStore();
+  const { leaveTypes,  getAllLeaveTypes,  loading: leaveTypesLoading   } = useLeaveTypeStore();
   const { uploadEmployeeDocument } = useDocumentStore();
 
   // ── Tab / section state ───────────────────────────────────────────────────────
-  const [activeTab,      setActiveTab]      = useState<'ocr' | 'manual'>('ocr');
-  const [activeSection,  setActiveSection]  = useState<SectionKey>('employment');
-  const [openPopovers,   setOpenPopovers]   = useState<Record<string, boolean>>({});
+  const [activeTab,     setActiveTab]     = useState<'ocr' | 'manual'>('ocr');
+  const [activeSection, setActiveSection] = useState<SectionKey>('employment');
+  const [openPopovers,  setOpenPopovers]  = useState<Record<string, boolean>>({});
 
   // ── OCR state ─────────────────────────────────────────────────────────────────
   const [ocrFile,          setOcrFile]          = useState<File | null>(null);
@@ -143,9 +134,9 @@ export default function AddEmployeePage() {
   const [ocrSectionIssues, setOcrSectionIssues] = useState<Set<SectionKey>>(new Set());
 
   // ── Inline form visibility ────────────────────────────────────────────────────
-  const [showAddCareer,     setShowAddCareer]     = useState(false);
-  const [showAddEducation,  setShowAddEducation]  = useState(false);
-  const [showAddFamily,     setShowAddFamily]     = useState(false);
+  const [showAddCareer,    setShowAddCareer]    = useState(false);
+  const [showAddEducation, setShowAddEducation] = useState(false);
+  const [showAddFamily,    setShowAddFamily]    = useState(false);
 
   // ── Inline form blank states ──────────────────────────────────────────────────
   const emptyCareer    = { employer: '', position: '', employment_type: '', start_date: '', end_date: '', is_current: false, start_salary: '', end_salary: '', responsibilities: '', achievements: '', reason_for_leaving: '' };
@@ -157,9 +148,6 @@ export default function AddEmployeePage() {
   const [familyForm,    setFamilyForm]    = useState(emptyFamily);
 
   // ── Per-entry edit maps ───────────────────────────────────────────────────────
-  // Tracks in-progress edits for existing entries (keyed by entry id).
-  // When an entry's id is present here, its editable form is shown.
-  // "Save" commits remove + re-add; "Delete" removes without saving.
   const [careerEditMap,    setCareerEditMap]    = useState<Record<string, typeof emptyCareer>>({});
   const [educationEditMap, setEducationEditMap] = useState<Record<string, typeof emptyEducation>>({});
   const [familyEditMap,    setFamilyEditMap]    = useState<Record<string, typeof emptyFamily>>({});
@@ -169,10 +157,7 @@ export default function AddEmployeePage() {
   const step3Ref    = useRef<HTMLDivElement | null>(null);
 
   // ── Auto-highlight active tab on scroll ──────────────────────────────────────
-  // Mirrors the same approach used in StickyTabCases: on every scroll event,
-  // walk sections bottom-to-top and set the first one whose top edge is at or
-  // above (scrollY + HEADER_OFFSET) as the active section.
-  const HEADER_OFFSET = 120; // sticky header height + a small buffer
+  const HEADER_OFFSET = 120;
 
   useEffect(() => {
     if (activeTab !== 'manual') return;
@@ -290,38 +275,63 @@ export default function AddEmployeePage() {
     setOcrFile(file); setOcrError(null); setOcrExtractedData(null); setOcrMeta(null);
   };
 
+  // ── Phone normaliser ──────────────────────────────────────────────────────────
+  const normalizeMyPhone = (phone: string | null | undefined): string => {
+    if (!phone) return '';
+    const raw = phone.trim();
+    if (!raw) return '';
+    if (raw.startsWith('+')) return raw;
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('60')) return `+${digits}`;
+    if (digits.startsWith('0'))  return `+6${digits}`;
+    return `+60${digits}`;
+  };
+
+  // ── Career end-date sanitizer ─────────────────────────────────────────────────
+  const sanitizeEndDate = (endDate: string | null | undefined, isCurrent: boolean): string => {
+    if (isCurrent) return '';
+    if (!endDate)  return '';
+    const lower = endDate.toLowerCase().trim();
+    if (lower === 'present' || lower === 'current' || lower === 'now') return '';
+    return endDate;
+  };
+
   // ── OCR processing ────────────────────────────────────────────────────────────
   const handleProcessOcr = async () => {
     if (!ocrFile) { setOcrError('Please select a PDF file to process.'); return; }
     setOcrProcessing(true); setOcrError(null);
+
     try {
       const response = await processInterviewOcr(ocrFile);
+
       if (!response.ok || !response.data) {
+        console.log('[OCR] Raw response:', response.data);
         const msg = response.errorType === 'password_required'
           ? 'The PDF is password protected. Please remove the password and try again.'
           : response.error || 'OCR processing failed. Please try again.';
         setOcrError(msg); toast.error('OCR processing failed'); return;
       }
+
+      console.log('[OCR] Extracted fields:', response.data.extractedFields);
+      console.log('[OCR] OCR meta:',        response.data.ocr);
+
       setOcrExtractedData(response.data.extractedFields);
       setOcrMeta(response.data.ocr);
-      
-      // Detect which sections have issues
+
       const issues = detectOcrIssues(response.data.extractedFields);
       setOcrSectionIssues(issues);
-      
-      // Populate form from OCR data
+
+      resetCurrentEmployee();
       populateFormFromOcr(response.data.extractedFields);
-      
-      // Switch to Manual Entry tab
       setActiveTab('manual');
-      
-      // Scroll to first section with issues, or to employment if no issues
+
       const firstIssueSection = Array.from(issues)[0] || 'employment';
       setActiveSection(firstIssueSection);
       setTimeout(() => {
         sectionRefs.current[firstIssueSection]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 100);
-      
+
       toast.success('OCR completed. Please review the extracted data in the Manual Entry tab.');
     } catch {
       setOcrError('An unexpected error occurred during OCR processing.');
@@ -331,189 +341,220 @@ export default function AddEmployeePage() {
     }
   };
 
-  // ── Detect OCR issues per section ───────────────────────────────────────────
+  // ── Detect OCR issues per section ─────────────────────────────────────────────
   const detectOcrIssues = (data: InterviewFormOcrResult): Set<SectionKey> => {
     const issues = new Set<SectionKey>();
-    
-    // Employment: check if employment history is missing or incomplete
+
     if (!data.employment_history || data.employment_history.length === 0) {
       issues.add('employment');
     } else {
-      const incomplete = data.employment_history.some(
-        (job) => !job.employer || !job.position || !job.start_date
-      );
-      if (incomplete) issues.add('employment');
+      if (data.employment_history.some((job) => !job.employer || !job.position || !job.start_date))
+        issues.add('employment');
     }
-    
-    // Personal: check required personal fields
-    if (!data.full_name || !data.nric_no || !data.gender) {
-      issues.add('personal');
-    }
-    
-    // Address: check if address is missing
-    if (!data.address) {
-      issues.add('address');
-    }
-    
-    // Emergency: check if emergency contact is missing
-    if (!data.emergency_contact?.name || !data.emergency_contact?.contact_number) {
+
+    if (!data.full_name || !data.nric_no || !data.gender) issues.add('personal');
+    if (!data.address)                                      issues.add('address');
+
+    if (!data.emergency_contact?.name || !data.emergency_contact?.contact_number)
       issues.add('emergency');
-    }
-    
-    // Career: check if career info is missing
-    if (!data.career_objectives && !data.availability && (!data.skills || data.skills.length === 0)) {
+
+    if (!data.career_objectives && !data.availability && (!data.skills || data.skills.length === 0))
       issues.add('career');
-    }
-    
-    // Education: check if education info is missing
-    if (!data.highest_qualification || !data.institution) {
-      issues.add('education');
-    }
-    
-    // Family: check if family members are missing or incomplete
+
+    if (!data.highest_qualification || !data.institution) issues.add('education');
+
     if (!data.family_members || data.family_members.length === 0) {
       issues.add('family');
     } else {
-      const incomplete = data.family_members.some((member) => !member.name || !member.relationship);
-      if (incomplete) issues.add('family');
+      if (data.family_members.some((m) => !m.name || !m.relationship))
+        issues.add('family');
     }
-    
+
     return issues;
   };
 
-  // ── Populate form from OCR extracted data ────────────────────────────────────
+  // ── Populate form from OCR extracted data ─────────────────────────────────────
   const populateFormFromOcr = (data: InterviewFormOcrResult) => {
-    // Personal info
+    console.log('[OCR] populateFormFromOcr input:', data);
+
+    const matchedGender        = genders.find((g) => g.description.toLowerCase() === (data.gender        || '').toLowerCase());
+    const matchedRace          = races.find((r)   => r.description.toLowerCase().includes((data.race     || '').toLowerCase()));
+    const matchedReligion      = religions.find((r) => r.description.toLowerCase() === (data.religion    || '').toLowerCase());
+    const matchedMaritalStatus = maritalStatuses.find((m) => m.description.toLowerCase() === (data.marital_status || '').toLowerCase());
+    const matchedQualification = qualifications.find((q) => q.description.toLowerCase().includes((data.highest_qualification || '').toLowerCase()));
+
+    // Use pre-parsed first/last name from Gemini — no splitting needed
     updateCurrentEmployee({
-      first_name: data.full_name || '',
-      last_name: '',
-      nric: data.nric_no || '',
-      birthDate: data.date_of_birth || '',
-      gender: data.gender || '',
-      race: data.race || '',
-      email: data.email || '',
-      phone: normalizeMyPhone(data.contact_number),
-      address: data.address || '',
+      first_name   : data.first_name || data.full_name || '',
+      last_name    : data.last_name  || '',
+      nric         : (data.nric_no || '').replace(/\D/g, ''),
+      birthDate    : data.date_of_birth   || '',
+      gender       : matchedGender?.code        || '',
+      race         : matchedRace?.code          || '',
+      religion     : matchedReligion?.code      || '',
+      maritalStatus: matchedMaritalStatus?.code || '',
+      qualification: matchedQualification?.code || '',
+      email        : data.email              || '',
+      phone        : normalizeMyPhone(data.contact_number),
+      address      : data.address            || '',
     });
-    
-    // Career history
-    if (data.employment_history && data.employment_history.length > 0) {
+
+    // Employment history
+    if (data.employment_history?.length > 0) {
       data.employment_history.forEach((job) => {
+        const isCurrent = !job.end_date
+          || job.end_date.toLowerCase().trim() === 'present'
+          || job.end_date.toLowerCase().trim() === 'current';
+
         addCareer({
-          employer: job.employer || '',
-          position: job.position || '',
-          employment_type: job.employment_type || '',
-          start_date: job.start_date || '',
-          end_date: job.end_date || '',
-          is_current: false,
-          start_salary: job.start_salary || '',
-          end_salary: job.end_salary || '',
-          responsibilities: job.responsibilities || '',
-          achievements: '',
-          reason_for_leaving: '',
+          employer           : job.employer          || '',
+          position           : job.position          || '',
+          employment_type    : job.employment_type    || '',
+          start_date         : job.start_date         || '',
+          end_date           : sanitizeEndDate(job.end_date, isCurrent),
+          is_current         : false,
+          start_salary       : job.start_salary       || '',
+          end_salary         : job.end_salary         || '',
+          responsibilities   : job.responsibilities   || '',
+          achievements       : job.achievements       || '',
+          reason_for_leaving : job.reason_for_leaving || '',
         });
       });
     }
-    
-    // Education
+
+    // Education — includes field_of_study
     if (data.highest_qualification || data.institution) {
       addEducation({
-        institution_name: data.institution || '',
-        qualification: data.highest_qualification || '',
-        field_of_study: '',
-        start_date: data.education_start_date || '',
-        end_date: data.education_end_date || '',
-        status: data.education_status || '',
-        grade_type: data.grade_type || '',
-        grade_value: data.grade_value || '',
-        country: '',
+        institution_name : data.institution          || '',
+        qualification    : data.highest_qualification || '',
+        field_of_study   : data.field_of_study        || '',
+        start_date       : data.education_start_date  || '',
+        end_date         : data.education_end_date    || '',
+        status           : data.education_status      || '',
+        grade_type       : data.grade_type            || '',
+        grade_value      : data.grade_value           || '',
+        country          : '',
       });
     }
-    
-    // Family members
-    if (data.family_members && data.family_members.length > 0) {
+
+    // Emergency contact
+    if (data.emergency_contact?.name) {
+      updateCurrentEmployee({
+        emergencyContactName        : data.emergency_contact.name         || '',
+        emergencyContactRelationship: data.emergency_contact.relationship  || '',
+        emergencyContactPhone       : normalizeMyPhone(data.emergency_contact.contact_number),
+      });
+    }
+
+    // Family members — use type field to drive flags
+    if (data.family_members?.length > 0) {
       data.family_members.forEach((member) => {
         addFamilyMember({
-          full_name: member.name || '',
-          nric_no: member.nric_no || '',
-          date_of_birth: member.date_of_birth || '',
-          relationship: member.relationship || '',
-          contact_number: normalizeMyPhone(member.contact_number),
-          occupation: member.occupation || '',
-          employer: member.employer || '',
-          address: member.address || '',
-          is_dependent: false,
-          is_emergency_contact: false,
+          full_name           : member.name        || '',
+          nric_no             : member.nric_no      || '',
+          date_of_birth       : member.date_of_birth || '',
+          relationship        : member.relationship  || '',
+          contact_number      : normalizeMyPhone(member.contact_number),
+          occupation          : member.occupation    || '',
+          employer            : member.employer      || '',
+          address             : member.address       || '',
+          is_dependent        : member.type === 'Dependent',
+          is_emergency_contact: member.type === 'Emergency Contact',
         });
       });
     }
-  };
-  // Handles the common OCR output formats:
-  //   "0123456789"  → "+60123456789"  (local with leading 0)
-  //   "60123456789" → "+60123456789"  (already has country code, missing +)
-  //   "+60123456789"→ "+60123456789"  (already correct, pass through)
-  //   "123456789"   → "+60123456789"  (bare number, prepend +60)
-  const normalizeMyPhone = (phone: string | null | undefined): string => {
-    if (!phone) return '';
-    const raw = phone.trim();
-    if (!raw) return '';
-    if (raw.startsWith('+')) return raw;           // already E.164 — keep as-is
-    const digits = raw.replace(/\D/g, '');
-    if (!digits) return '';
-    if (digits.startsWith('60')) return `+${digits}`;  // "60xxx" → "+60xxx"
-    if (digits.startsWith('0'))  return `+6${digits}`; // "0xxx"  → "+60xxx"
-    return `+60${digits}`;                             // bare    → "+60xxx"
-  };
-
-  // ── Career end-date sanitizer ─────────────────────────────────────────────────
-  // Prevents the literal string "Present" (common in OCR output) from reaching
-  // the DB date column. When is_current is true we always send '' (→ NULL).
-  const sanitizeEndDate = (endDate: string | null | undefined, isCurrent: boolean): string => {
-    if (isCurrent) return '';
-    if (!endDate) return '';
-    const lower = endDate.toLowerCase().trim();
-    if (lower === 'present' || lower === 'current' || lower === 'now') return '';
-    return endDate;
   };
 
   // ── Default document expiry — 1 year from today ───────────────────────────────
-  const defaultDocExpiry = new Date();
+  const defaultDocExpiry    = new Date();
   defaultDocExpiry.setFullYear(defaultDocExpiry.getFullYear() + 1);
-  const defaultDocExpiryStr = defaultDocExpiry.toISOString().split('T')[0]; // "YYYY-MM-DD"
+  const defaultDocExpiryStr = defaultDocExpiry.toISOString().split('T')[0];
 
   // ── Apply OCR data to form ────────────────────────────────────────────────────
   const handleApplyOcrData = () => {
     if (!ocrExtractedData) return;
-    const nameParts = (ocrExtractedData.full_name || '').trim().split(/\s+/);
-    const firstName = nameParts[0] || currentEmployee.first_name || '';
-    const lastName  = nameParts.slice(1).join(' ') || currentEmployee.last_name || '';
-    const matchedGender = genders.find((g) => g.description.toLowerCase() === (ocrExtractedData.gender || '').toLowerCase());
-    const matchedRace   = races.find((r) => r.description.toLowerCase().includes((ocrExtractedData.race || '').toLowerCase()));
-    const qualMap: Record<string, string> = { "diploma": "DIP", "certificate": "CERT", "stpm": "STPM", "spm": "SPM", "bachelor's degree": "BCS", "master's degree": "MCS", "doctorate": "PHD" };
-    const qualKey  = (ocrExtractedData.highest_qualification || '').toLowerCase();
-    const qualCode = qualMap[qualKey] || qualifications.find((q) => q.description.toLowerCase() === qualKey)?.code || currentEmployee.qualification || '';
+    console.log('[OCR] handleApplyOcrData - ocrExtractedData:', ocrExtractedData);
 
-    updateCurrentEmployee({ first_name: firstName, last_name: lastName, email: ocrExtractedData.email || currentEmployee.email || '', phone: normalizeMyPhone(ocrExtractedData.contact_number) || currentEmployee.phone || '', nric: (ocrExtractedData.nric_no || '').replace(/\D/g, ''), gender: matchedGender?.code || currentEmployee.gender || '', birthDate: ocrExtractedData.date_of_birth || currentEmployee.birthDate || '', race: matchedRace?.code || currentEmployee.race || '', qualification: qualCode });
+    const matchedGender        = genders.find((g) => g.description.toLowerCase() === (ocrExtractedData.gender        || '').toLowerCase());
+    const matchedRace          = races.find((r)   => r.description.toLowerCase().includes((ocrExtractedData.race     || '').toLowerCase()));
+    const matchedReligion      = religions.find((r) => r.description.toLowerCase() === (ocrExtractedData.religion    || '').toLowerCase());
+    const matchedMaritalStatus = maritalStatuses.find((m) => m.description.toLowerCase() === (ocrExtractedData.marital_status || '').toLowerCase());
+    const matchedQualification = qualifications.find((q) => q.description.toLowerCase().includes((ocrExtractedData.highest_qualification || '').toLowerCase()));
+
+    // Use pre-parsed names from Gemini — no manual splitting
+    updateCurrentEmployee({
+      first_name   : ocrExtractedData.first_name || ocrExtractedData.full_name || currentEmployee.first_name || '',
+      last_name    : ocrExtractedData.last_name  || currentEmployee.last_name  || '',
+      email        : ocrExtractedData.email         || currentEmployee.email        || '',
+      phone        : normalizeMyPhone(ocrExtractedData.contact_number) || currentEmployee.phone || '',
+      nric         : (ocrExtractedData.nric_no || '').replace(/\D/g, '') || currentEmployee.nric || '',
+      gender       : matchedGender?.code        || currentEmployee.gender        || '',
+      birthDate    : ocrExtractedData.date_of_birth  || currentEmployee.birthDate    || '',
+      race         : matchedRace?.code          || currentEmployee.race          || '',
+      religion     : matchedReligion?.code      || currentEmployee.religion      || '',
+      maritalStatus: matchedMaritalStatus?.code || currentEmployee.maritalStatus || '',
+      qualification: matchedQualification?.code || currentEmployee.qualification || '',
+      address      : ocrExtractedData.address   || currentEmployee.address       || '',
+    });
 
     ocrExtractedData.employment_history?.forEach((job) => {
-      const isCurrent = !job.end_date || job.end_date.toLowerCase().trim() === 'present' || job.end_date.toLowerCase().trim() === 'current';
+      const isCurrent = !job.end_date
+        || job.end_date.toLowerCase().trim() === 'present'
+        || job.end_date.toLowerCase().trim() === 'current';
+
       addCareer({
-        employer: job.employer || '', position: job.position || '',
-        employment_type: job.employment_type || '', start_date: job.start_date || '',
-        end_date: sanitizeEndDate(job.end_date, isCurrent), is_current: isCurrent,
-        start_salary: job.start_salary || '', end_salary: job.end_salary || '',
-        responsibilities: job.responsibilities || '', achievements: job.achievements || '',
-        reason_for_leaving: '',
+        employer           : job.employer          || '',
+        position           : job.position          || '',
+        employment_type    : job.employment_type    || '',
+        start_date         : job.start_date         || '',
+        end_date           : sanitizeEndDate(job.end_date, isCurrent),
+        is_current         : false,
+        start_salary       : job.start_salary       || '',
+        end_salary         : job.end_salary         || '',
+        responsibilities   : job.responsibilities   || '',
+        achievements       : job.achievements       || '',
+        reason_for_leaving : job.reason_for_leaving || '',
       });
     });
 
-    if (ocrExtractedData.highest_qualification) addEducation({ institution_name: ocrExtractedData.institution || '', qualification: ocrExtractedData.highest_qualification || '', field_of_study: '', start_date: ocrExtractedData.education_start_date || '', end_date: ocrExtractedData.education_end_date || '', status: ocrExtractedData.education_status || '', grade_type: ocrExtractedData.grade_type || '', grade_value: ocrExtractedData.grade_value || '', country: '' });
+    if (ocrExtractedData.highest_qualification) {
+      addEducation({
+        institution_name : ocrExtractedData.institution          || '',
+        qualification    : ocrExtractedData.highest_qualification || '',
+        field_of_study   : ocrExtractedData.field_of_study        || '',
+        start_date       : ocrExtractedData.education_start_date  || '',
+        end_date         : ocrExtractedData.education_end_date    || '',
+        status           : ocrExtractedData.education_status      || '',
+        grade_type       : ocrExtractedData.grade_type            || '',
+        grade_value      : ocrExtractedData.grade_value           || '',
+        country          : '',
+      });
+    }
 
-    ocrExtractedData.family_members?.forEach((member) => addFamilyMember({ full_name: member.name || '', nric_no: member.nric_no || '', date_of_birth: member.date_of_birth || '', relationship: member.relationship || '', contact_number: normalizeMyPhone(member.contact_number), occupation: member.occupation || '', employer: member.employer || '', address: member.address || '', is_dependent: false, is_emergency_contact: false }));
+    ocrExtractedData.family_members?.forEach((member) =>
+      addFamilyMember({
+        full_name           : member.name        || '',
+        nric_no             : member.nric_no      || '',
+        date_of_birth       : member.date_of_birth || '',
+        relationship        : member.relationship  || '',
+        contact_number      : normalizeMyPhone(member.contact_number),
+        occupation          : member.occupation    || '',
+        employer            : member.employer      || '',
+        address             : member.address       || '',
+        is_dependent        : member.type === 'Dependent',
+        is_emergency_contact: member.type === 'Emergency Contact',
+      })
+    );
 
     if (ocrFile) updateCurrentEmployee({ applicationFormFile: ocrFile, applicationFormExpiry: defaultDocExpiryStr } as any);
 
-    if (ocrExtractedData.emergency_contact?.name) updateCurrentEmployee({ emergencyContactName: ocrExtractedData.emergency_contact.name || '', emergencyContactRelationship: ocrExtractedData.emergency_contact.relationship || '', emergencyContactPhone: normalizeMyPhone(ocrExtractedData.emergency_contact.contact_number) });
+    if (ocrExtractedData.emergency_contact?.name) {
+      updateCurrentEmployee({
+        emergencyContactName        : ocrExtractedData.emergency_contact.name         || '',
+        emergencyContactRelationship: ocrExtractedData.emergency_contact.relationship  || '',
+        emergencyContactPhone       : normalizeMyPhone(ocrExtractedData.emergency_contact.contact_number),
+      });
+    }
 
     setActiveTab('manual');
     toast.success('OCR data applied. Please review all fields and fill in any missing information before saving.');
@@ -544,32 +585,20 @@ export default function AddEmployeePage() {
     }
   }, [currentEmployee.company, companies]);
 
-  useEffect(() => { if (currentEmployee.region) updateCurrentEmployee({ branch: '', department: '', division: '' }); }, [currentEmployee.region]);
-  useEffect(() => { if (currentEmployee.branch) updateCurrentEmployee({ department: '', division: '' }); }, [currentEmployee.branch]);
-  useEffect(() => { if (currentEmployee.country) updateCurrentEmployee({ state: '', city: '' }); }, [currentEmployee.country, countries]);
-  useEffect(() => { if (currentEmployee.state)   updateCurrentEmployee({ city: '' }); }, [currentEmployee.state, states]);
+  useEffect(() => { if (currentEmployee.region)  updateCurrentEmployee({ branch: '', department: '', division: '' }); }, [currentEmployee.region]);
+  useEffect(() => { if (currentEmployee.branch)  updateCurrentEmployee({ department: '', division: '' }); },           [currentEmployee.branch]);
+  useEffect(() => { if (currentEmployee.country) updateCurrentEmployee({ state: '', city: '' }); },                    [currentEmployee.country, countries]);
+  useEffect(() => { if (currentEmployee.state)   updateCurrentEmployee({ city: '' }); },                              [currentEmployee.state, states]);
 
   // ── Filtered lists ────────────────────────────────────────────────────────────
-  const getFilteredRegions = () => {
-    const co = companies.find((c) => c.name === currentEmployee.company);
-    return co ? regions.filter((r) => r.company_id === co.id) : [];
-  };
-  const getFilteredBranches = () => {
-    const rg = regions.find((r) => r.name === currentEmployee.region);
-    return rg ? branches.filter((b) => b.region_id === rg.id) : [];
-  };
-  const getFilteredStates = () => {
-    const co = countries.find((c) => c.name === currentEmployee.country);
-    return co ? states.filter((s) => s.country_id === co.id) : [];
-  };
-  const getFilteredCities = () => {
-    const st = states.find((s) => s.name === currentEmployee.state);
-    return st ? cities.filter((c) => c.state_id === st.id) : [];
-  };
+  const getFilteredRegions  = () => { const co = companies.find((c) => c.name === currentEmployee.company); return co ? regions.filter((r) => r.company_id === co.id) : []; };
+  const getFilteredBranches = () => { const rg = regions.find((r) => r.name === currentEmployee.region);   return rg ? branches.filter((b) => b.region_id === rg.id) : []; };
+  const getFilteredStates   = () => { const co = countries.find((c) => c.name === currentEmployee.country); return co ? states.filter((s) => s.country_id === co.id) : []; };
+  const getFilteredCities   = () => { const st = states.find((s) => s.name === currentEmployee.state);     return st ? cities.filter((c) => c.state_id === st.id) : []; };
 
   // ── Save ──────────────────────────────────────────────────────────────────────
   const handleSave = async () => {
-    const f = currentEmployee;
+    const f       = currentEmployee;
     const missing: string[] = [];
     if (!f.first_name?.trim())    missing.push('First Name');
     if (!f.last_name?.trim())     missing.push('Last Name');
@@ -584,13 +613,10 @@ export default function AddEmployeePage() {
     if (!f.qualification?.trim()) missing.push('Qualification');
     if (!f.company?.trim())       missing.push('Company');
     if (!f.joined_date?.trim())   missing.push('Join Date');
+
     if (missing.length > 0) { toast.error('Missing Required Information', { description: `Please fill in: ${missing.join(', ')}` }); return; }
     if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) { toast.error('Invalid Email'); return; }
 
-    // ── Note: Education, Address, Career History, Emergency Contact, and Family are optional ──
-
-    // ── Sanitize career end dates before saving ────────────────────────────────
-    // Prevents "Present" / empty strings from reaching the DB date column.
     const sanitizedCareers = (f.careerHistory || []).map((c) => ({
       ...c,
       end_date: sanitizeEndDate(c.end_date, c.is_current),
@@ -598,34 +624,27 @@ export default function AddEmployeePage() {
 
     try {
       const response = await saveEmployee({ ...f, careerHistory: sanitizedCareers });
+
       if (response.ok) {
         const newEmployeeId: number = response.data.data.employee.basicInfo.id;
 
-        // ── Upload the OCR interview form as EMPLOYMENT_APPLICATION ───────────
         const appFile = (f as any).applicationFormFile as File | undefined;
         if (appFile) {
           try {
             const docResponse = await uploadEmployeeDocument(newEmployeeId, {
-              document:      appFile,
+              document     : appFile,
               document_type: 'EMPLOYMENT_APPLICATION',
-              expiry_date:   (f as any).applicationFormExpiry || defaultDocExpiryStr,
-              notes:         'Uploaded automatically from OCR interview form',
+              expiry_date  : (f as any).applicationFormExpiry || defaultDocExpiryStr,
+              notes        : 'Uploaded automatically from OCR interview form',
             });
 
             if (docResponse.ok) {
-              toast.success('Document uploaded', {
-                description: 'Interview application form has been attached to the employee record.',
-              });
+              toast.success('Document uploaded', { description: 'Interview application form has been attached to the employee record.' });
             } else {
-              // Non-blocking — employee was already saved successfully
-              toast.warning('Document upload failed', {
-                description: 'Employee was saved but the interview form could not be attached. Please upload it manually from the Documents tab.',
-              });
+              toast.warning('Document upload failed', { description: 'Employee was saved but the interview form could not be attached. Please upload it manually from the Documents tab.' });
             }
           } catch {
-            toast.warning('Document upload failed', {
-              description: 'Employee was saved but the interview form could not be attached. Please upload it manually from the Documents tab.',
-            });
+            toast.warning('Document upload failed', { description: 'Employee was saved but the interview form could not be attached. Please upload it manually from the Documents tab.' });
           }
         }
 
@@ -644,18 +663,30 @@ export default function AddEmployeePage() {
   // ── Dynamic sub-tab labels (with counts) ──────────────────────────────────────
   const sectionLabels: Record<SectionKey, string> = {
     employment: 'Employment',
-    personal:   'Personal Info',
-    address:    'Address',
-    emergency:  'Emergency Contact',
-    career:     `Career${currentEmployee.careerHistory?.length ? ` (${currentEmployee.careerHistory.length})` : ''}`,
-    education:  `Education${currentEmployee.education?.length ? ` (${currentEmployee.education.length})` : ''}`,
-    family:     `Family${currentEmployee.family?.length ? ` (${currentEmployee.family.length})` : ''}`,
+    personal  : 'Personal Info',
+    address   : 'Address',
+    emergency : 'Emergency Contact',
+    career    : `Career${currentEmployee.careerHistory?.length ? ` (${currentEmployee.careerHistory.length})` : ''}`,
+    education : `Education${currentEmployee.education?.length ? ` (${currentEmployee.education.length})` : ''}`,
+    family    : `Family${currentEmployee.family?.length ? ` (${currentEmployee.family.length})` : ''}`,
   };
 
   // ── Ref callback helper ───────────────────────────────────────────────────────
   const setSectionRef = (key: SectionKey) => (el: HTMLDivElement | null) => {
     if (el) sectionRefs.current[key] = el;
   };
+
+  // ── OCR issue banner ──────────────────────────────────────────────────────────
+  const OcrIssueBanner = ({ section }: { section: SectionKey }) =>
+    ocrSectionIssues.has(section) ? (
+      <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg mb-4">
+        <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+        <div>
+          <p className="text-sm font-medium text-amber-900">OCR Issue Detected</p>
+          <p className="text-sm text-amber-700 mt-1">Some information may be incomplete or unclear. Please review and correct as needed.</p>
+        </div>
+      </div>
+    ) : null;
 
   // ─────────────────────────────────────────────────────────────────────────────
   return (
@@ -671,8 +702,6 @@ export default function AddEmployeePage() {
 
         {/* ── Sticky Tabs Navigation ── */}
         <div className="sticky top-14 z-20 bg-white border-b border-slate-200">
-
-          {/* Top-level tabs */}
           <div className="flex">
             {(['ocr', 'manual'] as const).map((tab) => (
               <button
@@ -690,7 +719,6 @@ export default function AddEmployeePage() {
             ))}
           </div>
 
-          {/* Sub-tabs — only when on Manual tab */}
           {activeTab === 'manual' && (
             <div className="flex gap-0 overflow-x-auto border-t border-slate-200 bg-slate-50">
               {MANUAL_SECTIONS.map(({ key }) => (
@@ -720,116 +748,52 @@ export default function AddEmployeePage() {
             <div className="divide-y divide-slate-100">
 
               {/* ── Employment ── */}
-              <div
-                id="employment"
-                ref={setSectionRef('employment')}
-                className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]"
-              >
+              <div id="employment" ref={setSectionRef('employment')} className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]">
                 <div className="pr-4">
                   <h2 className="text-lg font-semibold text-slate-900 mb-2">Employment</h2>
                   <p className="text-sm text-slate-600">Company and employment details for this employee.</p>
                 </div>
                 <div className="col-span-2 space-y-6">
-                  {ocrSectionIssues.has('employment') && (
-                    <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                      <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="text-sm font-medium text-amber-900">OCR Issue Detected</p>
-                        <p className="text-sm text-amber-700 mt-1">Some employment information may be incomplete or unclear. Please review and correct as needed.</p>
-                      </div>
-                    </div>
-                  )}
+                  <OcrIssueBanner section="employment" />
                   <div className="space-y-2">
                     <Label className="font-medium">Company <span className="text-red-500">*</span></Label>
-                    <ComboBox
-                      items={companies}
-                      value={currentEmployee.company || ''}
-                      onValueChange={(v) => updateCurrentEmployee({ company: v })}
-                      placeholder={companiesLoading ? 'Loading companies...' : 'Select company'}
-                      displayKey="name" valueKey="name" popoverKey="company"
-                      disabled={companiesLoading}
-                    />
+                    <ComboBox items={companies} value={currentEmployee.company || ''} onValueChange={(v) => updateCurrentEmployee({ company: v })} placeholder={companiesLoading ? 'Loading companies...' : 'Select company'} displayKey="name" valueKey="name" popoverKey="company" disabled={companiesLoading} />
                   </div>
                   <div className="space-y-4">
                     <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wide border-b pb-2">Employment Details</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label>Region</Label>
-                        <ComboBox items={getFilteredRegions()} value={currentEmployee.region || ''} onValueChange={(v) => updateCurrentEmployee({ region: v })} placeholder={!currentEmployee.company ? 'Select company first' : regionsLoading ? 'Loading regions...' : 'Select region'} displayKey="name" valueKey="name" popoverKey="region" disabled={!currentEmployee.company || regionsLoading} />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Branch</Label>
-                        <ComboBox items={getFilteredBranches()} value={currentEmployee.branch || ''} onValueChange={(v) => updateCurrentEmployee({ branch: v })} placeholder={!currentEmployee.region ? 'Select region first' : branchesLoading ? 'Loading branches...' : 'Select branch'} displayKey="name" valueKey="name" popoverKey="branch" disabled={!currentEmployee.region || branchesLoading} />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Division</Label>
-                        <ComboBox items={divisions} value={currentEmployee.division || ''} onValueChange={(v) => updateCurrentEmployee({ division: v })} placeholder={!currentEmployee.branch ? 'Select branch first' : divisionsLoading ? 'Loading divisions...' : 'Select division'} displayKey="name" valueKey="name" popoverKey="division" disabled={!currentEmployee.branch || divisionsLoading} />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Department</Label>
-                        <ComboBox items={departments} value={currentEmployee.department || ''} onValueChange={(v) => updateCurrentEmployee({ department: v })} placeholder={!currentEmployee.branch ? 'Select branch first' : departmentsLoading ? 'Loading departments...' : 'Select department'} displayKey="name" valueKey="name" popoverKey="department" disabled={!currentEmployee.branch || departmentsLoading} />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Job Title</Label>
-                        <ComboBox items={jobTitles} value={currentEmployee.jobTitle || ''} onValueChange={(v) => updateCurrentEmployee({ jobTitle: v })} placeholder="Select job title" displayKey="description" valueKey="description" popoverKey="jobTitle" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Employment Type</Label>
-                        <ComboBox items={employmentTypes} value={currentEmployee.employmentType || ''} onValueChange={(v) => updateCurrentEmployee({ employmentType: v })} placeholder="Select employment type" displayKey="description" valueKey="code" popoverKey="employmentType" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="joinedDate">Join Date <span className="text-red-500">*</span></Label>
-                        <Input id="joinedDate" type="date" className="w-full h-8 text-sm px-3" value={currentEmployee.joined_date || ''} onChange={(e) => updateCurrentEmployee({ joined_date: e.target.value })} />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Reporting To</Label>
-                        <ComboBox items={managers} value={currentEmployee.current_reporting_to || ''} onValueChange={(v) => updateCurrentEmployee({ current_reporting_to: v })} placeholder={!currentEmployee.company ? 'Select company first' : managersLoading ? 'Loading managers...' : 'Select manager'} displayKey="full_name" valueKey="id" popoverKey="reportingTo" disabled={!currentEmployee.company || managersLoading} />
-                      </div>
+                      <div className="space-y-2"><Label>Region</Label><ComboBox items={getFilteredRegions()} value={currentEmployee.region || ''} onValueChange={(v) => updateCurrentEmployee({ region: v })} placeholder={!currentEmployee.company ? 'Select company first' : regionsLoading ? 'Loading...' : 'Select region'} displayKey="name" valueKey="name" popoverKey="region" disabled={!currentEmployee.company || regionsLoading} /></div>
+                      <div className="space-y-2"><Label>Branch</Label><ComboBox items={getFilteredBranches()} value={currentEmployee.branch || ''} onValueChange={(v) => updateCurrentEmployee({ branch: v })} placeholder={!currentEmployee.region ? 'Select region first' : branchesLoading ? 'Loading...' : 'Select branch'} displayKey="name" valueKey="name" popoverKey="branch" disabled={!currentEmployee.region || branchesLoading} /></div>
+                      <div className="space-y-2"><Label>Division</Label><ComboBox items={divisions} value={currentEmployee.division || ''} onValueChange={(v) => updateCurrentEmployee({ division: v })} placeholder={!currentEmployee.branch ? 'Select branch first' : divisionsLoading ? 'Loading...' : 'Select division'} displayKey="name" valueKey="name" popoverKey="division" disabled={!currentEmployee.branch || divisionsLoading} /></div>
+                      <div className="space-y-2"><Label>Department</Label><ComboBox items={departments} value={currentEmployee.department || ''} onValueChange={(v) => updateCurrentEmployee({ department: v })} placeholder={!currentEmployee.branch ? 'Select branch first' : departmentsLoading ? 'Loading...' : 'Select department'} displayKey="name" valueKey="name" popoverKey="department" disabled={!currentEmployee.branch || departmentsLoading} /></div>
+                      <div className="space-y-2"><Label>Job Title</Label><ComboBox items={jobTitles} value={currentEmployee.jobTitle || ''} onValueChange={(v) => updateCurrentEmployee({ jobTitle: v })} placeholder="Select job title" displayKey="description" valueKey="description" popoverKey="jobTitle" /></div>
+                      <div className="space-y-2"><Label>Employment Type</Label><ComboBox items={employmentTypes} value={currentEmployee.employmentType || ''} onValueChange={(v) => updateCurrentEmployee({ employmentType: v })} placeholder="Select employment type" displayKey="description" valueKey="code" popoverKey="employmentType" /></div>
+                      <div className="space-y-2"><Label htmlFor="joinedDate">Join Date <span className="text-red-500">*</span></Label><Input id="joinedDate" type="date" className="w-full h-8 text-sm px-3" value={currentEmployee.joined_date || ''} onChange={(e) => updateCurrentEmployee({ joined_date: e.target.value })} /></div>
+                      <div className="space-y-2"><Label>Reporting To</Label><ComboBox items={managers} value={currentEmployee.current_reporting_to || ''} onValueChange={(v) => updateCurrentEmployee({ current_reporting_to: v })} placeholder={!currentEmployee.company ? 'Select company first' : managersLoading ? 'Loading...' : 'Select manager'} displayKey="full_name" valueKey="id" popoverKey="reportingTo" disabled={!currentEmployee.company || managersLoading} /></div>
                     </div>
                   </div>
                 </div>
               </div>
 
               {/* ── Personal Info ── */}
-              <div
-                id="personal"
-                ref={setSectionRef('personal')}
-                className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]"
-              >
+              <div id="personal" ref={setSectionRef('personal')} className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]">
                 <div className="pr-4">
                   <h2 className="text-lg font-semibold text-slate-900 mb-2">Personal Info</h2>
                   <p className="text-sm text-slate-600">Name, ID, contact details and demographic information.</p>
                 </div>
                 <div className="col-span-2 space-y-6">
-                  {ocrSectionIssues.has('personal') && (
-                    <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                      <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="text-sm font-medium text-amber-900">OCR Issue Detected</p>
-                        <p className="text-sm text-amber-700 mt-1">Some personal information may be incomplete or unclear. Please review and correct as needed.</p>
-                      </div>
-                    </div>
-                  )}
+                  <OcrIssueBanner section="personal" />
                   <div className="space-y-4">
                     <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wide border-b pb-2">Personal Information</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="firstName">First Name <span className="text-red-500">*</span></Label>
-                        <Input id="firstName" className="w-full h-8 text-sm px-3" value={currentEmployee.first_name || ''} onChange={(e) => updateCurrentEmployee({ first_name: e.target.value })} placeholder="Enter first name" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="lastName">Last Name <span className="text-red-500">*</span></Label>
-                        <Input id="lastName" className="w-full h-8 text-sm px-3" value={currentEmployee.last_name || ''} onChange={(e) => updateCurrentEmployee({ last_name: e.target.value })} placeholder="Enter last name" />
-                      </div>
+                      <div className="space-y-2"><Label htmlFor="firstName">First Name <span className="text-red-500">*</span></Label><Input id="firstName" className="w-full h-8 text-sm px-3" value={currentEmployee.first_name || ''} onChange={(e) => updateCurrentEmployee({ first_name: e.target.value })} placeholder="Enter first name" /></div>
+                      <div className="space-y-2"><Label htmlFor="lastName">Last Name <span className="text-red-500">*</span></Label><Input id="lastName" className="w-full h-8 text-sm px-3" value={currentEmployee.last_name || ''} onChange={(e) => updateCurrentEmployee({ last_name: e.target.value })} placeholder="Enter last name" /></div>
                       <div className="space-y-2">
                         <Label htmlFor="employeeId">Employee ID <span className="text-red-500">*</span></Label>
                         <Input id="employeeId" className="w-full h-8 text-sm px-3" value={currentEmployee.employeeId || ''} onChange={(e) => updateCurrentEmployee({ employeeId: e.target.value.replace(/[^a-zA-Z0-9]/g, '') })} placeholder="Alphanumeric only" maxLength={20} />
                         <p className="text-xs text-muted-foreground">Only letters and numbers allowed</p>
                       </div>
-                      <div className="space-y-2">
-                        <Label>Gender <span className="text-red-500">*</span></Label>
-                        <ComboBox items={genders} value={currentEmployee.gender || ''} onValueChange={(v) => updateCurrentEmployee({ gender: v })} placeholder="Select gender" displayKey="description" valueKey="code" popoverKey="gender" />
-                      </div>
+                      <div className="space-y-2"><Label>Gender <span className="text-red-500">*</span></Label><ComboBox items={genders} value={currentEmployee.gender || ''} onValueChange={(v) => updateCurrentEmployee({ gender: v })} placeholder="Select gender" displayKey="description" valueKey="code" popoverKey="gender" /></div>
                       <div className="space-y-2">
                         <Label htmlFor="nric">Identification Number <span className="text-red-500">*</span></Label>
                         <Input
@@ -848,154 +812,70 @@ export default function AddEmployeePage() {
                         />
                         <p className="text-xs text-muted-foreground">Malaysia IC format: YYMMDD-PB-XXXX (max 14 digits)</p>
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="email">Email</Label>
-                        <Input id="email" type="email" className="w-full h-8 text-sm px-3" value={currentEmployee.email || ''} onChange={(e) => updateCurrentEmployee({ email: e.target.value })} placeholder="Enter email address" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="phone">Phone Number <span className="text-red-500">*</span></Label>
-                        <PhoneInput international defaultCountry="MY" placeholder="Enter a phone number" className="w-full h-8 text-sm" value={currentEmployee.phone || ''} onChange={(val) => updateCurrentEmployee({ phone: val || '' })} />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="placeOfBirth">Place of Birth</Label>
-                        <Input id="placeOfBirth" className="w-full h-8 text-sm px-3" value={currentEmployee.placeOfBirth || ''} onChange={(e) => updateCurrentEmployee({ placeOfBirth: e.target.value })} placeholder="Enter place of birth" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="birthDate">Birth Date <span className="text-red-500">*</span></Label>
-                        <Input id="birthDate" type="date" className="w-full h-8 text-sm px-3" value={currentEmployee.birthDate || ''} onChange={(e) => updateCurrentEmployee({ birthDate: e.target.value })} />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Marital Status <span className="text-red-500">*</span></Label>
-                        <ComboBox items={maritalStatuses} value={currentEmployee.maritalStatus || ''} onValueChange={(v) => updateCurrentEmployee({ maritalStatus: v })} placeholder="Select marital status" displayKey="description" valueKey="code" popoverKey="maritalStatus" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Religion <span className="text-red-500">*</span></Label>
-                        <ComboBox items={religions} value={currentEmployee.religion || ''} onValueChange={(v) => updateCurrentEmployee({ religion: v })} placeholder="Select religion" displayKey="description" valueKey="code" popoverKey="religion" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Race <span className="text-red-500">*</span></Label>
-                        <ComboBox items={races} value={currentEmployee.race || ''} onValueChange={(v) => updateCurrentEmployee({ race: v })} placeholder="Select race" displayKey="description" valueKey="code" popoverKey="race" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Qualification <span className="text-red-500">*</span></Label>
-                        <ComboBox items={qualifications} value={currentEmployee.qualification || ''} onValueChange={(v) => updateCurrentEmployee({ qualification: v })} placeholder="Select qualification" displayKey="description" valueKey="code" popoverKey="qualification" />
-                      </div>
+                      <div className="space-y-2"><Label htmlFor="email">Email</Label><Input id="email" type="email" className="w-full h-8 text-sm px-3" value={currentEmployee.email || ''} onChange={(e) => updateCurrentEmployee({ email: e.target.value })} placeholder="Enter email address" /></div>
+                      <div className="space-y-2"><Label htmlFor="phone">Phone Number <span className="text-red-500">*</span></Label><PhoneInput international defaultCountry="MY" placeholder="Enter a phone number" className="w-full h-8 text-sm" value={currentEmployee.phone || ''} onChange={(val) => updateCurrentEmployee({ phone: val || '' })} /></div>
+                      <div className="space-y-2"><Label htmlFor="placeOfBirth">Place of Birth</Label><Input id="placeOfBirth" className="w-full h-8 text-sm px-3" value={currentEmployee.placeOfBirth || ''} onChange={(e) => updateCurrentEmployee({ placeOfBirth: e.target.value })} placeholder="Enter place of birth" /></div>
+                      <div className="space-y-2"><Label htmlFor="birthDate">Birth Date <span className="text-red-500">*</span></Label><Input id="birthDate" type="date" className="w-full h-8 text-sm px-3" value={currentEmployee.birthDate || ''} onChange={(e) => updateCurrentEmployee({ birthDate: e.target.value })} /></div>
+                      <div className="space-y-2"><Label>Marital Status <span className="text-red-500">*</span></Label><ComboBox items={maritalStatuses} value={currentEmployee.maritalStatus || ''} onValueChange={(v) => updateCurrentEmployee({ maritalStatus: v })} placeholder="Select marital status" displayKey="description" valueKey="code" popoverKey="maritalStatus" /></div>
+                      <div className="space-y-2"><Label>Religion <span className="text-red-500">*</span></Label><ComboBox items={religions} value={currentEmployee.religion || ''} onValueChange={(v) => updateCurrentEmployee({ religion: v })} placeholder="Select religion" displayKey="description" valueKey="code" popoverKey="religion" /></div>
+                      <div className="space-y-2"><Label>Race <span className="text-red-500">*</span></Label><ComboBox items={races} value={currentEmployee.race || ''} onValueChange={(v) => updateCurrentEmployee({ race: v })} placeholder="Select race" displayKey="description" valueKey="code" popoverKey="race" /></div>
+                      <div className="space-y-2"><Label>Qualification <span className="text-red-500">*</span></Label><ComboBox items={qualifications} value={currentEmployee.qualification || ''} onValueChange={(v) => updateCurrentEmployee({ qualification: v })} placeholder="Select qualification" displayKey="description" valueKey="code" popoverKey="qualification" /></div>
                     </div>
                   </div>
                 </div>
               </div>
 
               {/* ── Address ── */}
-              <div
-                id="address"
-                ref={setSectionRef('address')}
-                className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]"
-              >
+              <div id="address" ref={setSectionRef('address')} className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]">
                 <div className="pr-4">
                   <h2 className="text-lg font-semibold text-slate-900 mb-2">Address</h2>
                   <p className="text-sm text-slate-600">Residential address and location details.</p>
                 </div>
                 <div className="col-span-2 space-y-4">
-                  {ocrSectionIssues.has('address') && (
-                    <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                      <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="text-sm font-medium text-amber-900">OCR Issue Detected</p>
-                        <p className="text-sm text-amber-700 mt-1">Address information may be incomplete or unclear. Please review and correct as needed.</p>
-                      </div>
-                    </div>
-                  )}
-                  <div className="space-y-2">
-                    <Label htmlFor="address">Address</Label>
-                    <Textarea id="address" className="text-sm" value={currentEmployee.address || ''} onChange={(e) => updateCurrentEmployee({ address: e.target.value })} placeholder="Enter full address" rows={3} />
-                  </div>
+                  <OcrIssueBanner section="address" />
+                  <div className="space-y-2"><Label htmlFor="address">Address</Label><Textarea id="address" className="text-sm" value={currentEmployee.address || ''} onChange={(e) => updateCurrentEmployee({ address: e.target.value })} placeholder="Enter full address" rows={3} /></div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>Country</Label>
-                      <ComboBox items={countries} value={currentEmployee.country || ''} onValueChange={(v) => updateCurrentEmployee({ country: v })} placeholder="Select country" displayKey="name" valueKey="name" popoverKey="country" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>State</Label>
-                      <ComboBox items={getFilteredStates()} value={currentEmployee.state || ''} onValueChange={(v) => updateCurrentEmployee({ state: v })} placeholder={!currentEmployee.country ? 'Select country first' : 'Select state'} displayKey="name" valueKey="name" popoverKey="state" disabled={!currentEmployee.country} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>City</Label>
-                      <ComboBox items={getFilteredCities()} value={currentEmployee.city || ''} onValueChange={(v) => updateCurrentEmployee({ city: v })} placeholder={!currentEmployee.state ? 'Select state first' : 'Select city'} displayKey="name" valueKey="name" popoverKey="city" disabled={!currentEmployee.state} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="postcode">Postcode</Label>
-                      <Input id="postcode" className="w-full h-8 text-sm px-3" value={currentEmployee.postcode || ''} onChange={(e) => updateCurrentEmployee({ postcode: e.target.value })} placeholder="Enter postcode" />
-                    </div>
+                    <div className="space-y-2"><Label>Country</Label><ComboBox items={countries} value={currentEmployee.country || ''} onValueChange={(v) => updateCurrentEmployee({ country: v })} placeholder="Select country" displayKey="name" valueKey="name" popoverKey="country" /></div>
+                    <div className="space-y-2"><Label>State</Label><ComboBox items={getFilteredStates()} value={currentEmployee.state || ''} onValueChange={(v) => updateCurrentEmployee({ state: v })} placeholder={!currentEmployee.country ? 'Select country first' : 'Select state'} displayKey="name" valueKey="name" popoverKey="state" disabled={!currentEmployee.country} /></div>
+                    <div className="space-y-2"><Label>City</Label><ComboBox items={getFilteredCities()} value={currentEmployee.city || ''} onValueChange={(v) => updateCurrentEmployee({ city: v })} placeholder={!currentEmployee.state ? 'Select state first' : 'Select city'} displayKey="name" valueKey="name" popoverKey="city" disabled={!currentEmployee.state} /></div>
+                    <div className="space-y-2"><Label htmlFor="postcode">Postcode</Label><Input id="postcode" className="w-full h-8 text-sm px-3" value={currentEmployee.postcode || ''} onChange={(e) => updateCurrentEmployee({ postcode: e.target.value })} placeholder="Enter postcode" /></div>
                   </div>
                 </div>
               </div>
 
               {/* ── Emergency Contact ── */}
-              <div
-                id="emergency"
-                ref={setSectionRef('emergency')}
-                className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]"
-              >
+              <div id="emergency" ref={setSectionRef('emergency')} className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]">
                 <div className="pr-4">
                   <h2 className="text-lg font-semibold text-slate-900 mb-2">Emergency Contact</h2>
                   <p className="text-sm text-slate-600">Person to contact in case of an emergency.</p>
                 </div>
                 <div className="col-span-2">
-                  {ocrSectionIssues.has('emergency') && (
-                    <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg mb-4">
-                      <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="text-sm font-medium text-amber-900">OCR Issue Detected</p>
-                        <p className="text-sm text-amber-700 mt-1">Emergency contact information may be incomplete or unclear. Please review and correct as needed.</p>
-                      </div>
-                    </div>
-                  )}
+                  <OcrIssueBanner section="emergency" />
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="emergencyContactName">Name</Label>
-                      <Input id="emergencyContactName" className="w-full h-8 text-sm px-3" value={currentEmployee.emergencyContactName || ''} onChange={(e) => updateCurrentEmployee({ emergencyContactName: e.target.value })} placeholder="Enter contact name" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="emergencyContactRelationship">Relationship</Label>
-                      <Input id="emergencyContactRelationship" className="w-full h-8 text-sm px-3" value={currentEmployee.emergencyContactRelationship || ''} onChange={(e) => updateCurrentEmployee({ emergencyContactRelationship: e.target.value })} placeholder="e.g. Spouse, Parent" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="emergencyContactPhone">Phone Number</Label>
-                      <PhoneInput international defaultCountry="MY" placeholder="Enter phone number" className="w-full h-8 text-sm" value={currentEmployee.emergencyContactPhone || ''} onChange={(val) => updateCurrentEmployee({ emergencyContactPhone: val || '' })} />
-                    </div>
+                    <div className="space-y-2"><Label htmlFor="emergencyContactName">Name</Label><Input id="emergencyContactName" className="w-full h-8 text-sm px-3" value={currentEmployee.emergencyContactName || ''} onChange={(e) => updateCurrentEmployee({ emergencyContactName: e.target.value })} placeholder="Enter contact name" /></div>
+                    <div className="space-y-2"><Label htmlFor="emergencyContactRelationship">Relationship</Label><Input id="emergencyContactRelationship" className="w-full h-8 text-sm px-3" value={currentEmployee.emergencyContactRelationship || ''} onChange={(e) => updateCurrentEmployee({ emergencyContactRelationship: e.target.value })} placeholder="e.g. Spouse, Parent" /></div>
+                    <div className="space-y-2"><Label htmlFor="emergencyContactPhone">Phone Number</Label><PhoneInput international defaultCountry="MY" placeholder="Enter phone number" className="w-full h-8 text-sm" value={currentEmployee.emergencyContactPhone || ''} onChange={(val) => updateCurrentEmployee({ emergencyContactPhone: val || '' })} /></div>
                   </div>
                 </div>
               </div>
 
               {/* ── Career History ── */}
-              <div
-                id="career"
-                ref={setSectionRef('career')}
-                className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]"
-              >
+              <div id="career" ref={setSectionRef('career')} className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]">
                 <div className="pr-4">
                   <h2 className="text-lg font-semibold text-slate-900 mb-2">Career History</h2>
                   <p className="text-sm text-slate-600">Previous employment and work experience.</p>
                 </div>
                 <div className="col-span-2">
-                  {ocrSectionIssues.has('career') && (
-                    <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg mb-4">
-                      <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="text-sm font-medium text-amber-900">OCR Issue Detected</p>
-                        <p className="text-sm text-amber-700 mt-1">Career or objective information may be incomplete or unclear. Please review and add details as needed.</p>
-                      </div>
-                    </div>
-                  )}
+                  <OcrIssueBanner section="career" />
                   <div className="flex justify-end mb-4">
                     <Button type="button" variant="outline" size="sm" onClick={() => { setShowAddCareer(true); setCareerForm(emptyCareer); }}>
                       <Plus className="h-4 w-4 mr-1" /> Add Career
                     </Button>
                   </div>
+
                   {currentEmployee.careerHistory?.length > 0 && (
                     <div className="space-y-4 mb-4">
                       {currentEmployee.careerHistory.map((career) => {
-                        // Fall back to store data if the entry hasn't been touched yet
                         const editData = careerEditMap[career.id] ?? {
                           employer: career.employer || '', position: career.position || '',
                           employment_type: career.employment_type || '', start_date: career.start_date || '',
@@ -1010,38 +890,27 @@ export default function AddEmployeePage() {
 
                         return (
                           <div key={career.id} className="border border-blue-200 rounded-lg overflow-hidden">
-                            {/* Card header — live-updates as user types */}
                             <div className="flex items-center justify-between px-4 py-3 bg-blue-50 border-b border-blue-100">
                               <div>
-                                <p className="text-sm font-semibold text-blue-900">
-                                  {editData.position || '—'}{editData.employer ? ` @ ${editData.employer}` : ''}
-                                </p>
-                                <p className="text-xs text-blue-600">
-                                  {editData.start_date || '—'} → {editData.is_current ? 'Present' : (editData.end_date || '—')}
-                                </p>
+                                <p className="text-sm font-semibold text-blue-900">{editData.position || '—'}{editData.employer ? ` @ ${editData.employer}` : ''}</p>
+                                <p className="text-xs text-blue-600">{editData.start_date || '—'} → {editData.is_current ? 'Present' : (editData.end_date || '—')}</p>
                               </div>
                               <div className="flex gap-2 shrink-0 ml-4">
                                 {isDirty && (
                                   <Button type="button" size="sm" onClick={() => {
                                     if (!editData.employer.trim() || !editData.position.trim()) { toast.error('Please fill in Company and Position.'); return; }
                                     const sanitized = { ...editData, end_date: sanitizeEndDate(editData.end_date, editData.is_current) };
-                                    removeCareer(career.id);
-                                    addCareer(sanitized);
+                                    removeCareer(career.id); addCareer(sanitized);
                                     setCareerEditMap(prev => { const n = { ...prev }; delete n[career.id]; return n; });
                                     toast.success('Career entry updated.');
-                                  }}>
-                                    Save Changes
-                                  </Button>
+                                  }}>Save Changes</Button>
                                 )}
                                 <Button type="button" variant="ghost" size="sm"
                                   onClick={() => { removeCareer(career.id); setCareerEditMap(prev => { const n = { ...prev }; delete n[career.id]; return n; }); }}
                                   className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
+                                ><Trash2 className="h-4 w-4" /></Button>
                               </div>
                             </div>
-                            {/* Always-visible editable fields */}
                             <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                               <div className="space-y-1"><Label className="text-xs">Company / Employer <span className="text-red-500">*</span></Label><Input className="h-8 text-sm" value={editData.employer} onChange={(e) => set('employer', e.target.value)} placeholder="Company name" /></div>
                               <div className="space-y-1"><Label className="text-xs">Position / Job Title <span className="text-red-500">*</span></Label><Input className="h-8 text-sm" value={editData.position} onChange={(e) => set('position', e.target.value)} placeholder="Job title" /></div>
@@ -1070,6 +939,7 @@ export default function AddEmployeePage() {
                       })}
                     </div>
                   )}
+
                   {showAddCareer && (
                     <div className="border border-blue-200 rounded-lg p-4 bg-blue-50 space-y-4">
                       <h4 className="text-sm font-semibold text-blue-900">New Career Entry</h4>
@@ -1084,26 +954,23 @@ export default function AddEmployeePage() {
                           </Select>
                         </div>
                         <div className="space-y-1"><Label className="text-xs">Start Date</Label><Input type="date" className="h-8 text-sm" value={careerForm.start_date} onChange={(e) => setCareerForm({ ...careerForm, start_date: e.target.value })} /></div>
-                        <div className="space-y-1"><Label className="text-xs">End Date</Label><Input type="date" className="h-8 text-sm" value={careerForm.end_date} onChange={(e) => setCareerForm({ ...careerForm, end_date: e.target.value })} disabled={careerForm.is_current} /></div>
+                        <div className="space-y-1"><Label className="text-xs">End Date</Label><Input type="date" className="h-8 text-sm" value={careerForm.end_date} onChange={(e) => setCareerForm({ ...careerForm, end_date: e.target.value })} /></div>
                         <div className="space-y-1"><Label className="text-xs">Start Salary</Label><Input className="h-8 text-sm" value={careerForm.start_salary} onChange={(e) => setCareerForm({ ...careerForm, start_salary: e.target.value })} placeholder="e.g. 3000" /></div>
                         <div className="space-y-1"><Label className="text-xs">End Salary</Label><Input className="h-8 text-sm" value={careerForm.end_salary} onChange={(e) => setCareerForm({ ...careerForm, end_salary: e.target.value })} placeholder="e.g. 5000" /></div>
                         <div className="space-y-1"><Label className="text-xs">Reason for Leaving</Label><Input className="h-8 text-sm" value={careerForm.reason_for_leaving} onChange={(e) => setCareerForm({ ...careerForm, reason_for_leaving: e.target.value })} placeholder="Optional" /></div>
                       </div>
                       <div className="space-y-1"><Label className="text-xs">Responsibilities</Label><Textarea className="text-sm" rows={2} value={careerForm.responsibilities} onChange={(e) => setCareerForm({ ...careerForm, responsibilities: e.target.value })} placeholder="Describe responsibilities" /></div>
-                      <div className="flex items-center gap-2">
-                        <Checkbox id="is_current_career" checked={careerForm.is_current} onCheckedChange={(c) => setCareerForm({ ...careerForm, is_current: c as boolean, end_date: c ? '' : careerForm.end_date })} />
-                        <Label htmlFor="is_current_career" className="text-xs font-normal cursor-pointer">Current position</Label>
-                      </div>
                       <div className="flex gap-2 justify-end">
                         <Button type="button" variant="outline" size="sm" onClick={() => setShowAddCareer(false)}>Cancel</Button>
                         <Button type="button" size="sm" onClick={() => {
                           if (!careerForm.employer.trim() || !careerForm.position.trim()) { toast.error('Please fill in Company and Position.'); return; }
-                          addCareer({ ...careerForm, end_date: sanitizeEndDate(careerForm.end_date, careerForm.is_current) });
+                          addCareer({ ...careerForm, is_current: false, end_date: sanitizeEndDate(careerForm.end_date, false) });
                           setShowAddCareer(false); setCareerForm(emptyCareer);
                         }}>Add Entry</Button>
                       </div>
                     </div>
                   )}
+
                   {(!currentEmployee.careerHistory?.length && !showAddCareer) && (
                     <p className="text-sm text-slate-400 text-center py-4">No career history added yet.</p>
                   )}
@@ -1111,30 +978,19 @@ export default function AddEmployeePage() {
               </div>
 
               {/* ── Education ── */}
-              <div
-                id="education"
-                ref={setSectionRef('education')}
-                className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]"
-              >
+              <div id="education" ref={setSectionRef('education')} className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]">
                 <div className="pr-4">
                   <h2 className="text-lg font-semibold text-slate-900 mb-2">Education</h2>
                   <p className="text-sm text-slate-600">Academic qualifications and certifications.</p>
                 </div>
                 <div className="col-span-2">
-                  {ocrSectionIssues.has('education') && (
-                    <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg mb-4">
-                      <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="text-sm font-medium text-amber-900">OCR Issue Detected</p>
-                        <p className="text-sm text-amber-700 mt-1">Education information may be incomplete or unclear. Please review and correct as needed.</p>
-                      </div>
-                    </div>
-                  )}
+                  <OcrIssueBanner section="education" />
                   <div className="flex justify-end mb-4">
                     <Button type="button" variant="outline" size="sm" onClick={() => { setShowAddEducation(true); setEducationForm(emptyEducation); }}>
                       <Plus className="h-4 w-4 mr-1" /> Add Education
                     </Button>
                   </div>
+
                   {currentEmployee.education?.length > 0 && (
                     <div className="space-y-4 mb-4">
                       {currentEmployee.education.map((edu) => {
@@ -1153,74 +1009,38 @@ export default function AddEmployeePage() {
                           <div key={edu.id} className="border border-blue-200 rounded-lg overflow-hidden">
                             <div className="flex items-center justify-between px-4 py-3 bg-blue-50 border-b border-blue-100">
                               <div>
-                                <p className="text-sm font-semibold text-blue-900">
-                                  {editData.qualification || '—'} — {editData.institution_name || '—'}
-                                </p>
-                                <p className="text-xs text-blue-600">
-                                  {editData.field_of_study || ''}{editData.field_of_study ? ' · ' : ''}{editData.start_date || '—'} → {editData.end_date || '—'}
-                                </p>
+                                <p className="text-sm font-semibold text-blue-900">{editData.qualification || '—'} — {editData.institution_name || '—'}</p>
+                                <p className="text-xs text-blue-600">{editData.field_of_study || ''}{editData.field_of_study ? ' · ' : ''}{editData.start_date || '—'} → {editData.end_date || '—'}</p>
                               </div>
                               <div className="flex gap-2 shrink-0 ml-4">
                                 {isDirty && (
                                   <Button type="button" size="sm" onClick={() => {
-                                    const eduErrors: string[] = [];
-                                    if (!editData.institution_name.trim()) eduErrors.push('Institution Name');
-                                    if (!editData.qualification.trim())    eduErrors.push('Qualification');
-                                    if (!editData.field_of_study.trim())   eduErrors.push('Field of Study');
-                                    if (!editData.start_date.trim())       eduErrors.push('Start Date');
-                                    if (eduErrors.length > 0) { toast.error(`Please fill in: ${eduErrors.join(', ')}`); return; }
-                                    removeEducation(edu.id);
-                                    addEducation(editData);
+                                    const errs: string[] = [];
+                                    if (!editData.institution_name.trim()) errs.push('Institution Name');
+                                    if (!editData.qualification.trim())    errs.push('Qualification');
+                                    if (!editData.field_of_study.trim())   errs.push('Field of Study');
+                                    if (!editData.start_date.trim())       errs.push('Start Date');
+                                    if (errs.length > 0) { toast.error(`Please fill in: ${errs.join(', ')}`); return; }
+                                    removeEducation(edu.id); addEducation(editData);
                                     setEducationEditMap(prev => { const n = { ...prev }; delete n[edu.id]; return n; });
                                     toast.success('Education entry updated.');
-                                  }}>
-                                    Save Changes
-                                  </Button>
+                                  }}>Save Changes</Button>
                                 )}
                                 <Button type="button" variant="ghost" size="sm"
                                   onClick={() => { removeEducation(edu.id); setEducationEditMap(prev => { const n = { ...prev }; delete n[edu.id]; return n; }); }}
                                   className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
+                                ><Trash2 className="h-4 w-4" /></Button>
                               </div>
                             </div>
                             <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                               <div className="space-y-1"><Label className="text-xs">Institution Name <span className="text-red-500">*</span></Label><Input className="h-8 text-sm" value={editData.institution_name} onChange={(e) => set('institution_name', e.target.value)} placeholder="Institution name" /></div>
-                              <div className="space-y-1">
-                                <Label className="text-xs">Qualification <span className="text-red-500">*</span></Label>
-                                <Select value={editData.qualification} onValueChange={(v) => set('qualification', v)}>
-                                  <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select qualification" /></SelectTrigger>
-                                  <SelectContent>{qualifications.map((q) => <SelectItem key={q.id} value={q.description}>{q.description}</SelectItem>)}</SelectContent>
-                                </Select>
-                              </div>
+                              <div className="space-y-1"><Label className="text-xs">Qualification <span className="text-red-500">*</span></Label><Select value={editData.qualification} onValueChange={(v) => set('qualification', v)}><SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select qualification" /></SelectTrigger><SelectContent>{qualifications.map((q) => <SelectItem key={q.id} value={q.description}>{q.description}</SelectItem>)}</SelectContent></Select></div>
                               <div className="space-y-1"><Label className="text-xs">Field of Study <span className="text-red-500">*</span></Label><Input className="h-8 text-sm" value={editData.field_of_study} onChange={(e) => set('field_of_study', e.target.value)} placeholder="e.g. Computer Science" /></div>
                               <div className="space-y-1"><Label className="text-xs">Country</Label><ComboBox items={countries} value={editData.country} onValueChange={(v) => set('country', v)} placeholder="Select country" displayKey="name" valueKey="name" popoverKey={`eduCountry_${edu.id}`} /></div>
                               <div className="space-y-1"><Label className="text-xs">Start Date <span className="text-red-500">*</span></Label><Input type="date" className="h-8 text-sm" value={editData.start_date} onChange={(e) => set('start_date', e.target.value)} /></div>
                               <div className="space-y-1"><Label className="text-xs">End Date</Label><Input type="date" className="h-8 text-sm" value={editData.end_date} onChange={(e) => set('end_date', e.target.value)} /></div>
-                              <div className="space-y-1">
-                                <Label className="text-xs">Status</Label>
-                                <Select value={editData.status} onValueChange={(v) => set('status', v)}>
-                                  <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select status" /></SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="COMPLETED">Completed</SelectItem>
-                                    <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-                                    <SelectItem value="INCOMPLETE">Incomplete</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                              <div className="space-y-1">
-                                <Label className="text-xs">Grade Type</Label>
-                                <Select value={editData.grade_type} onValueChange={(v) => set('grade_type', v)}>
-                                  <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select grade type" /></SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="GPA">GPA</SelectItem>
-                                    <SelectItem value="CGPA">CGPA</SelectItem>
-                                    <SelectItem value="Percentage">Percentage</SelectItem>
-                                    <SelectItem value="Grade">Grade</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                              </div>
+                              <div className="space-y-1"><Label className="text-xs">Status</Label><Select value={editData.status} onValueChange={(v) => set('status', v)}><SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select status" /></SelectTrigger><SelectContent><SelectItem value="COMPLETED">Completed</SelectItem><SelectItem value="IN_PROGRESS">In Progress</SelectItem><SelectItem value="INCOMPLETE">Incomplete</SelectItem></SelectContent></Select></div>
+                              <div className="space-y-1"><Label className="text-xs">Grade Type</Label><Select value={editData.grade_type} onValueChange={(v) => set('grade_type', v)}><SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select grade type" /></SelectTrigger><SelectContent><SelectItem value="GPA">GPA</SelectItem><SelectItem value="CGPA">CGPA</SelectItem><SelectItem value="Percentage">Percentage</SelectItem><SelectItem value="Grade">Grade</SelectItem></SelectContent></Select></div>
                               <div className="space-y-1"><Label className="text-xs">Grade Value</Label><Input className="h-8 text-sm" value={editData.grade_value} onChange={(e) => set('grade_value', e.target.value)} placeholder="e.g. 3.75" /></div>
                             </div>
                           </div>
@@ -1228,61 +1048,36 @@ export default function AddEmployeePage() {
                       })}
                     </div>
                   )}
+
                   {showAddEducation && (
                     <div className="border border-blue-200 rounded-lg p-4 bg-blue-50 space-y-4">
                       <h4 className="text-sm font-semibold text-blue-900">New Education Entry</h4>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-1"><Label className="text-xs">Institution Name <span className="text-red-500">*</span></Label><Input className="h-8 text-sm" value={educationForm.institution_name} onChange={(e) => setEducationForm({ ...educationForm, institution_name: e.target.value })} placeholder="Institution name" /></div>
-                        <div className="space-y-1">
-                          <Label className="text-xs">Qualification <span className="text-red-500">*</span></Label>
-                          <Select value={educationForm.qualification} onValueChange={(v) => setEducationForm({ ...educationForm, qualification: v })}>
-                            <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select qualification" /></SelectTrigger>
-                            <SelectContent>{qualifications.map((q) => <SelectItem key={q.id} value={q.description}>{q.description}</SelectItem>)}</SelectContent>
-                          </Select>
-                        </div>
+                        <div className="space-y-1"><Label className="text-xs">Qualification <span className="text-red-500">*</span></Label><Select value={educationForm.qualification} onValueChange={(v) => setEducationForm({ ...educationForm, qualification: v })}><SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select qualification" /></SelectTrigger><SelectContent>{qualifications.map((q) => <SelectItem key={q.id} value={q.description}>{q.description}</SelectItem>)}</SelectContent></Select></div>
                         <div className="space-y-1"><Label className="text-xs">Field of Study <span className="text-red-500">*</span></Label><Input className="h-8 text-sm" value={educationForm.field_of_study} onChange={(e) => setEducationForm({ ...educationForm, field_of_study: e.target.value })} placeholder="e.g. Computer Science" /></div>
                         <div className="space-y-1"><Label className="text-xs">Country</Label><ComboBox items={countries} value={educationForm.country} onValueChange={(v) => setEducationForm({ ...educationForm, country: v })} placeholder="Select country" displayKey="name" valueKey="name" popoverKey="eduCountry" /></div>
                         <div className="space-y-1"><Label className="text-xs">Start Date <span className="text-red-500">*</span></Label><Input type="date" className="h-8 text-sm" value={educationForm.start_date} onChange={(e) => setEducationForm({ ...educationForm, start_date: e.target.value })} /></div>
                         <div className="space-y-1"><Label className="text-xs">End Date</Label><Input type="date" className="h-8 text-sm" value={educationForm.end_date} onChange={(e) => setEducationForm({ ...educationForm, end_date: e.target.value })} /></div>
-                        <div className="space-y-1">
-                          <Label className="text-xs">Status</Label>
-                          <Select value={educationForm.status} onValueChange={(v) => setEducationForm({ ...educationForm, status: v })}>
-                            <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select status" /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="COMPLETED">Completed</SelectItem>
-                              <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-                              <SelectItem value="INCOMPLETE">Incomplete</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="space-y-1">
-                          <Label className="text-xs">Grade Type</Label>
-                          <Select value={educationForm.grade_type} onValueChange={(v) => setEducationForm({ ...educationForm, grade_type: v })}>
-                            <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select grade type" /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="GPA">GPA</SelectItem>
-                              <SelectItem value="CGPA">CGPA</SelectItem>
-                              <SelectItem value="Percentage">Percentage</SelectItem>
-                              <SelectItem value="Grade">Grade</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
+                        <div className="space-y-1"><Label className="text-xs">Status</Label><Select value={educationForm.status} onValueChange={(v) => setEducationForm({ ...educationForm, status: v })}><SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select status" /></SelectTrigger><SelectContent><SelectItem value="COMPLETED">Completed</SelectItem><SelectItem value="IN_PROGRESS">In Progress</SelectItem><SelectItem value="INCOMPLETE">Incomplete</SelectItem></SelectContent></Select></div>
+                        <div className="space-y-1"><Label className="text-xs">Grade Type</Label><Select value={educationForm.grade_type} onValueChange={(v) => setEducationForm({ ...educationForm, grade_type: v })}><SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select grade type" /></SelectTrigger><SelectContent><SelectItem value="GPA">GPA</SelectItem><SelectItem value="CGPA">CGPA</SelectItem><SelectItem value="Percentage">Percentage</SelectItem><SelectItem value="Grade">Grade</SelectItem></SelectContent></Select></div>
                         <div className="space-y-1"><Label className="text-xs">Grade Value</Label><Input className="h-8 text-sm" value={educationForm.grade_value} onChange={(e) => setEducationForm({ ...educationForm, grade_value: e.target.value })} placeholder="e.g. 3.75" /></div>
                       </div>
                       <div className="flex gap-2 justify-end">
                         <Button type="button" variant="outline" size="sm" onClick={() => setShowAddEducation(false)}>Cancel</Button>
                         <Button type="button" size="sm" onClick={() => {
-                          const eduErrors: string[] = [];
-                          if (!educationForm.institution_name.trim()) eduErrors.push('Institution Name');
-                          if (!educationForm.qualification.trim())    eduErrors.push('Qualification');
-                          if (!educationForm.field_of_study.trim())   eduErrors.push('Field of Study');
-                          if (!educationForm.start_date.trim())       eduErrors.push('Start Date');
-                          if (eduErrors.length > 0) { toast.error(`Please fill in: ${eduErrors.join(', ')}`); return; }
+                          const errs: string[] = [];
+                          if (!educationForm.institution_name.trim()) errs.push('Institution Name');
+                          if (!educationForm.qualification.trim())    errs.push('Qualification');
+                          if (!educationForm.field_of_study.trim())   errs.push('Field of Study');
+                          if (!educationForm.start_date.trim())       errs.push('Start Date');
+                          if (errs.length > 0) { toast.error(`Please fill in: ${errs.join(', ')}`); return; }
                           addEducation(educationForm); setShowAddEducation(false); setEducationForm(emptyEducation);
                         }}>Add Entry</Button>
                       </div>
                     </div>
                   )}
+
                   {(!currentEmployee.education?.length && !showAddEducation) && (
                     <p className="text-sm text-slate-400 text-center py-4">No education history added yet.</p>
                   )}
@@ -1290,30 +1085,19 @@ export default function AddEmployeePage() {
               </div>
 
               {/* ── Family Members ── */}
-              <div
-                id="family"
-                ref={setSectionRef('family')}
-                className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]"
-              >
+              <div id="family" ref={setSectionRef('family')} className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]">
                 <div className="pr-4">
                   <h2 className="text-lg font-semibold text-slate-900 mb-2">Family Members</h2>
                   <p className="text-sm text-slate-600">Dependants, next of kin and emergency contacts.</p>
                 </div>
                 <div className="col-span-2">
-                  {ocrSectionIssues.has('family') && (
-                    <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg mb-4">
-                      <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="text-sm font-medium text-amber-900">OCR Issue Detected</p>
-                        <p className="text-sm text-amber-700 mt-1">Family information may be incomplete or unclear. Please review and correct as needed.</p>
-                      </div>
-                    </div>
-                  )}
+                  <OcrIssueBanner section="family" />
                   <div className="flex justify-end mb-4">
                     <Button type="button" variant="outline" size="sm" onClick={() => { setShowAddFamily(true); setFamilyForm(emptyFamily); }}>
                       <Plus className="h-4 w-4 mr-1" /> Add Family Member
                     </Button>
                   </div>
+
                   {currentEmployee.family?.length > 0 && (
                     <div className="space-y-4 mb-4">
                       {currentEmployee.family.map((member) => {
@@ -1333,31 +1117,22 @@ export default function AddEmployeePage() {
                           <div key={member.id} className="border border-blue-200 rounded-lg overflow-hidden">
                             <div className="flex items-center justify-between px-4 py-3 bg-blue-50 border-b border-blue-100">
                               <div>
-                                <p className="text-sm font-semibold text-blue-900">
-                                  {editData.full_name || '—'} — {editData.relationship || '—'}
-                                </p>
-                                <p className="text-xs text-blue-600">
-                                  {editData.contact_number || ''}{editData.occupation ? ` · ${editData.occupation}` : ''}
-                                </p>
+                                <p className="text-sm font-semibold text-blue-900">{editData.full_name || '—'} — {editData.relationship || '—'}</p>
+                                <p className="text-xs text-blue-600">{editData.contact_number || ''}{editData.occupation ? ` · ${editData.occupation}` : ''}</p>
                               </div>
                               <div className="flex gap-2 shrink-0 ml-4">
                                 {isDirty && (
                                   <Button type="button" size="sm" onClick={() => {
                                     if (!editData.full_name.trim() || !editData.relationship.trim()) { toast.error('Please fill in Full Name and Relationship.'); return; }
-                                    removeFamilyMember(member.id);
-                                    addFamilyMember(editData);
+                                    removeFamilyMember(member.id); addFamilyMember(editData);
                                     setFamilyEditMap(prev => { const n = { ...prev }; delete n[member.id]; return n; });
                                     toast.success('Family member updated.');
-                                  }}>
-                                    Save Changes
-                                  </Button>
+                                  }}>Save Changes</Button>
                                 )}
                                 <Button type="button" variant="ghost" size="sm"
                                   onClick={() => { removeFamilyMember(member.id); setFamilyEditMap(prev => { const n = { ...prev }; delete n[member.id]; return n; }); }}
                                   className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
+                                ><Trash2 className="h-4 w-4" /></Button>
                               </div>
                             </div>
                             <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1372,14 +1147,8 @@ export default function AddEmployeePage() {
                             <div className="px-4 pb-4 space-y-3">
                               <div className="space-y-1"><Label className="text-xs">Address</Label><Textarea className="text-sm" rows={2} value={editData.address} onChange={(e) => set('address', e.target.value)} placeholder="Address" /></div>
                               <div className="flex gap-4">
-                                <div className="flex items-center gap-2">
-                                  <Checkbox id={`dep_${member.id}`} checked={editData.is_dependent} onCheckedChange={(c) => set('is_dependent', c as boolean)} />
-                                  <Label htmlFor={`dep_${member.id}`} className="text-xs font-normal cursor-pointer">Is Dependent</Label>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <Checkbox id={`emg_${member.id}`} checked={editData.is_emergency_contact} onCheckedChange={(c) => set('is_emergency_contact', c as boolean)} />
-                                  <Label htmlFor={`emg_${member.id}`} className="text-xs font-normal cursor-pointer">Is Emergency Contact</Label>
-                                </div>
+                                <div className="flex items-center gap-2"><Checkbox id={`dep_${member.id}`} checked={editData.is_dependent} onCheckedChange={(c) => set('is_dependent', c as boolean)} /><Label htmlFor={`dep_${member.id}`} className="text-xs font-normal cursor-pointer">Is Dependent</Label></div>
+                                <div className="flex items-center gap-2"><Checkbox id={`emg_${member.id}`} checked={editData.is_emergency_contact} onCheckedChange={(c) => set('is_emergency_contact', c as boolean)} /><Label htmlFor={`emg_${member.id}`} className="text-xs font-normal cursor-pointer">Is Emergency Contact</Label></div>
                               </div>
                             </div>
                           </div>
@@ -1387,6 +1156,7 @@ export default function AddEmployeePage() {
                       })}
                     </div>
                   )}
+
                   {showAddFamily && (
                     <div className="border border-blue-200 rounded-lg p-4 bg-blue-50 space-y-4">
                       <h4 className="text-sm font-semibold text-blue-900">New Family Member</h4>
@@ -1401,14 +1171,8 @@ export default function AddEmployeePage() {
                       </div>
                       <div className="space-y-1"><Label className="text-xs">Address</Label><Textarea className="text-sm" rows={2} value={familyForm.address} onChange={(e) => setFamilyForm({ ...familyForm, address: e.target.value })} placeholder="Address" /></div>
                       <div className="flex gap-4">
-                        <div className="flex items-center gap-2">
-                          <Checkbox id="fam_dependent" checked={familyForm.is_dependent} onCheckedChange={(c) => setFamilyForm({ ...familyForm, is_dependent: c as boolean })} />
-                          <Label htmlFor="fam_dependent" className="text-xs font-normal cursor-pointer">Is Dependent</Label>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Checkbox id="fam_emergency" checked={familyForm.is_emergency_contact} onCheckedChange={(c) => setFamilyForm({ ...familyForm, is_emergency_contact: c as boolean })} />
-                          <Label htmlFor="fam_emergency" className="text-xs font-normal cursor-pointer">Is Emergency Contact</Label>
-                        </div>
+                        <div className="flex items-center gap-2"><Checkbox id="fam_dependent" checked={familyForm.is_dependent} onCheckedChange={(c) => setFamilyForm({ ...familyForm, is_dependent: c as boolean })} /><Label htmlFor="fam_dependent" className="text-xs font-normal cursor-pointer">Is Dependent</Label></div>
+                        <div className="flex items-center gap-2"><Checkbox id="fam_emergency" checked={familyForm.is_emergency_contact} onCheckedChange={(c) => setFamilyForm({ ...familyForm, is_emergency_contact: c as boolean })} /><Label htmlFor="fam_emergency" className="text-xs font-normal cursor-pointer">Is Emergency Contact</Label></div>
                       </div>
                       <div className="flex gap-2 justify-end">
                         <Button type="button" variant="outline" size="sm" onClick={() => setShowAddFamily(false)}>Cancel</Button>
@@ -1419,6 +1183,7 @@ export default function AddEmployeePage() {
                       </div>
                     </div>
                   )}
+
                   {(!currentEmployee.family?.length && !showAddFamily) && (
                     <p className="text-sm text-slate-400 text-center py-4">No family members added yet.</p>
                   )}
@@ -1490,7 +1255,10 @@ export default function AddEmployeePage() {
                   )}
 
                   <Button onClick={handleProcessOcr} disabled={!ocrFile || ocrProcessing} className="w-full bg-green-600 hover:bg-green-700 text-white">
-                    {ocrProcessing ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Processing — this may take up to 30 seconds...</> : <><FileUp className="h-4 w-4 mr-2" />Process with OCR</>}
+                    {ocrProcessing
+                      ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Processing — this may take up to 30 seconds...</>
+                      : <><FileUp className="h-4 w-4 mr-2" />Process with OCR</>
+                    }
                   </Button>
 
                   {ocrMeta && (
@@ -1511,24 +1279,23 @@ export default function AddEmployeePage() {
                     </CardTitle>
                     <p className="text-sm text-gray-600 mt-1">
                       Review all extracted information carefully before applying to the form.
-                      {ocrExtractedData.extractionNotes && <span className="block mt-1 text-amber-700 font-medium">⚠ Note: {ocrExtractedData.extractionNotes}</span>}
+                      {ocrExtractedData.extractionNotes && (
+                        <span className="block mt-1 text-amber-700 font-medium">⚠ Note: {ocrExtractedData.extractionNotes}</span>
+                      )}
                     </p>
                   </CardHeader>
                   <CardContent className="space-y-6">
+
                     {/* Personal */}
                     <div className="space-y-3">
                       <h3 className="font-semibold text-gray-900 border-b pb-2">Personal Information</h3>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+
+                      {/* Parsed name row */}
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                         {[
-                          { label: 'Full Name', value: ocrExtractedData.full_name },
-                          { label: 'NRIC', value: ocrExtractedData.nric_no },
-                          { label: 'Date of Birth', value: ocrExtractedData.date_of_birth },
-                          { label: 'Gender', value: ocrExtractedData.gender },
-                          { label: 'Race', value: ocrExtractedData.race },
-                          { label: 'Contact Number', value: ocrExtractedData.contact_number },
-                          { label: 'Email', value: ocrExtractedData.email },
-                          { label: 'No. of Children', value: ocrExtractedData.no_of_children?.toString() },
-                          { label: 'Address', value: ocrExtractedData.address },
+                          { label: 'Full Name',  value: ocrExtractedData.full_name },
+                          { label: 'First Name', value: ocrExtractedData.first_name },
+                          { label: 'Last Name',  value: ocrExtractedData.last_name },
                         ].map(({ label, value }) => (
                           <div key={label} className="p-3 bg-gray-50 rounded-lg">
                             <p className="text-xs text-gray-500 font-medium">{label}</p>
@@ -1536,12 +1303,58 @@ export default function AddEmployeePage() {
                           </div>
                         ))}
                       </div>
+
+                      {/* Core personal fields */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {[
+                          { label: 'NRIC',            value: ocrExtractedData.nric_no },
+                          { label: 'Date of Birth',   value: ocrExtractedData.date_of_birth },
+                          { label: 'Gender',          value: ocrExtractedData.gender },
+                          { label: 'Race',            value: ocrExtractedData.race },
+                          { label: 'Religion',        value: ocrExtractedData.religion },
+                          { label: 'Marital Status',  value: ocrExtractedData.marital_status },
+                          { label: 'Contact Number',  value: ocrExtractedData.contact_number },
+                          { label: 'Home Telephone',  value: ocrExtractedData.home_telephone },
+                          { label: 'Email',           value: ocrExtractedData.email },
+                          { label: 'No. of Children', value: ocrExtractedData.no_of_children?.toString() },
+                          { label: 'Address',         value: ocrExtractedData.address },
+                          { label: 'Expected Salary', value: ocrExtractedData.expected_salary },
+                        ].map(({ label, value }) => (
+                          <div key={label} className="p-3 bg-gray-50 rounded-lg">
+                            <p className="text-xs text-gray-500 font-medium">{label}</p>
+                            <p className="text-sm font-semibold text-gray-900 mt-0.5">{value || <span className="text-gray-400 font-normal italic">Not found</span>}</p>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Financial IDs */}
+                      {(ocrExtractedData.epf_number || ocrExtractedData.socso_number || ocrExtractedData.tax_number || ocrExtractedData.tabung_haji_no || ocrExtractedData.asnb_number) && (
+                        <div>
+                          <p className="text-xs text-gray-500 font-medium mb-2">Financial IDs</p>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {[
+                              { label: 'EPF No.',        value: ocrExtractedData.epf_number },
+                              { label: 'SOCSO No.',      value: ocrExtractedData.socso_number },
+                              { label: 'Income Tax No.', value: ocrExtractedData.tax_number },
+                              { label: 'Tabung Haji',    value: ocrExtractedData.tabung_haji_no },
+                              { label: 'ASNB No.',       value: ocrExtractedData.asnb_number },
+                            ].map(({ label, value }) => (
+                              <div key={label} className="p-3 bg-gray-50 rounded-lg">
+                                <p className="text-xs text-gray-500 font-medium">{label}</p>
+                                <p className="text-sm font-semibold text-gray-900 mt-0.5">{value || <span className="text-gray-400 font-normal italic">Not found</span>}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     {/* Employment History */}
                     {ocrExtractedData.employment_history?.length > 0 && (
                       <div className="space-y-3">
-                        <h3 className="font-semibold text-gray-900 border-b pb-2">Employment History ({ocrExtractedData.employment_history.length} record{ocrExtractedData.employment_history.length > 1 ? 's' : ''})</h3>
+                        <h3 className="font-semibold text-gray-900 border-b pb-2">
+                          Employment History ({ocrExtractedData.employment_history.length} record{ocrExtractedData.employment_history.length > 1 ? 's' : ''})
+                        </h3>
                         {ocrExtractedData.employment_history.map((job, i) => (
                           <div key={i} className="p-3 bg-blue-50 border border-blue-100 rounded-lg space-y-2">
                             <p className="text-sm font-semibold text-blue-900">{job.position || 'Unknown Position'} — {job.employer || 'Unknown Employer'}</p>
@@ -1550,6 +1363,7 @@ export default function AddEmployeePage() {
                               <span>Period: {job.start_date || '—'} → {job.end_date || 'Present'}</span>
                               <span>Start Salary: {job.start_salary || '—'}</span>
                               <span>End Salary: {job.end_salary || '—'}</span>
+                              {job.reason_for_leaving && <span className="col-span-2">Reason for leaving: {job.reason_for_leaving}</span>}
                             </div>
                             {job.responsibilities && <p className="text-xs text-gray-600"><span className="font-medium">Responsibilities:</span> {job.responsibilities}</p>}
                           </div>
@@ -1563,11 +1377,12 @@ export default function AddEmployeePage() {
                         <h3 className="font-semibold text-gray-900 border-b pb-2">Education</h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           {[
-                            { label: 'Qualification', value: ocrExtractedData.highest_qualification },
-                            { label: 'Institution', value: ocrExtractedData.institution },
-                            { label: 'Period', value: `${ocrExtractedData.education_start_date || '—'} → ${ocrExtractedData.education_end_date || '—'}` },
-                            { label: 'Grade', value: ocrExtractedData.grade_value ? `${ocrExtractedData.grade_type || ''} ${ocrExtractedData.grade_value}`.trim() : null },
-                            { label: 'Status', value: ocrExtractedData.education_status },
+                            { label: 'Qualification',  value: ocrExtractedData.highest_qualification },
+                            { label: 'Institution',    value: ocrExtractedData.institution },
+                            { label: 'Field of Study', value: ocrExtractedData.field_of_study },
+                            { label: 'Period',         value: `${ocrExtractedData.education_start_date || '—'} → ${ocrExtractedData.education_end_date || '—'}` },
+                            { label: 'Grade',          value: ocrExtractedData.grade_value ? `${ocrExtractedData.grade_type || ''} ${ocrExtractedData.grade_value}`.trim() : null },
+                            { label: 'Status',         value: ocrExtractedData.education_status },
                           ].map(({ label, value }) => (
                             <div key={label} className="p-3 bg-gray-50 rounded-lg">
                               <p className="text-xs text-gray-500 font-medium">{label}</p>
@@ -1579,12 +1394,20 @@ export default function AddEmployeePage() {
                     )}
 
                     {/* Skills & Availability */}
-                    {(ocrExtractedData.skills?.length > 0 || ocrExtractedData.availability) && (
+                    {(ocrExtractedData.skills?.length > 0 || ocrExtractedData.availability || ocrExtractedData.expected_salary) && (
                       <div className="space-y-3">
                         <h3 className="font-semibold text-gray-900 border-b pb-2">Skills & Availability</h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {ocrExtractedData.availability && <div className="p-3 bg-gray-50 rounded-lg"><p className="text-xs text-gray-500 font-medium">Availability</p><p className="text-sm font-semibold text-gray-900 mt-0.5">{ocrExtractedData.availability}</p></div>}
-                          {ocrExtractedData.skills?.length > 0 && <div className="p-3 bg-gray-50 rounded-lg"><p className="text-xs text-gray-500 font-medium">Skills</p><div className="flex flex-wrap gap-1 mt-1">{ocrExtractedData.skills.map((skill) => <span key={skill} className="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">{skill}</span>)}</div></div>}
+                          {ocrExtractedData.availability    && <div className="p-3 bg-gray-50 rounded-lg"><p className="text-xs text-gray-500 font-medium">Availability</p><p className="text-sm font-semibold text-gray-900 mt-0.5">{ocrExtractedData.availability}</p></div>}
+                          {ocrExtractedData.expected_salary && <div className="p-3 bg-gray-50 rounded-lg"><p className="text-xs text-gray-500 font-medium">Expected Salary</p><p className="text-sm font-semibold text-gray-900 mt-0.5">{ocrExtractedData.expected_salary}</p></div>}
+                          {ocrExtractedData.skills?.length > 0 && (
+                            <div className="p-3 bg-gray-50 rounded-lg md:col-span-2">
+                              <p className="text-xs text-gray-500 font-medium">Skills</p>
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {ocrExtractedData.skills.map((skill) => <span key={skill} className="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">{skill}</span>)}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
                     )}
@@ -1601,6 +1424,7 @@ export default function AddEmployeePage() {
                               <span>DOB: {member.date_of_birth || '—'}</span>
                               <span>Contact: {member.contact_number || '—'}</span>
                               <span>Occupation: {member.occupation || '—'}</span>
+                              {member.type && <span className="col-span-2">Type: {member.type}</span>}
                             </div>
                           </div>
                         ))}
