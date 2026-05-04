@@ -587,24 +587,7 @@ export default function AddEmployeePage() {
     if (missing.length > 0) { toast.error('Missing Required Information', { description: `Please fill in: ${missing.join(', ')}` }); return; }
     if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) { toast.error('Invalid Email'); return; }
 
-    // ── Education entry validation ─────────────────────────────────────────────
-    if (f.education?.length > 0) {
-      for (let i = 0; i < f.education.length; i++) {
-        const edu = f.education[i];
-        const eduMissing: string[] = [];
-        if (!edu.institution_name?.trim()) eduMissing.push('Institution Name');
-        if (!edu.qualification?.trim())    eduMissing.push('Qualification');
-        if (!edu.field_of_study?.trim())   eduMissing.push('Field of Study');
-        if (!edu.start_date?.trim())       eduMissing.push('Start Date');
-        if (eduMissing.length > 0) {
-          toast.error(`Education entry ${i + 1} is incomplete`, {
-            description: `Please fill in: ${eduMissing.join(', ')}`,
-          });
-          scrollToSection('education');
-          return;
-        }
-      }
-    }
+    // ── Note: Education, Address, Career History, Emergency Contact, and Family are optional ──
 
     // ── Sanitize career end dates before saving ────────────────────────────────
     // Prevents "Present" / empty strings from reaching the DB date column.
@@ -1652,9 +1635,9 @@ export default function AddEmployeePage() {
           )}
         </div>
 
-        {/* ── Footer ── */}
+        {/* ── Footer (Sticky) ── */}
         {activeTab === 'manual' && (
-          <div className="border-t border-slate-200 bg-slate-50 px-6 py-4 flex items-center justify-between">
+          <div className="sticky bottom-0 z-30 border-t border-slate-200 bg-slate-50 px-6 py-4 flex items-center justify-between shadow-lg">
             <div className="flex flex-col">
               <p className="text-sm font-medium text-slate-900">Ready to save?</p>
               <p className="text-xs text-slate-600">Please review all details carefully before submitting</p>
