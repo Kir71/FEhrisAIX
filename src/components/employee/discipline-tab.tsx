@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import {
   Table,
   TableBody,
@@ -56,6 +57,8 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
   );
   const [loading, setLoading] = useState(false);
   const [warningLetterSearchQuery, setWarningLetterSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   // Document store
   const { employeeDocuments, getEmployeeDocuments, deleteEmployeeDocument } = useDocumentStore();
@@ -148,6 +151,17 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
 
     return filtered;
   }, [warningLetterDocuments, warningLetterSearchQuery]);
+
+  // Reset to page 1 when search query changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [warningLetterSearchQuery]);
+
+  // Pagination calculations
+  const totalPages = Math.ceil(filteredWarningLetters.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedWarningLetters = filteredWarningLetters.slice(startIndex, endIndex);
 
   // Handle document download
   const handleDownloadDocument = async (doc: EmployeeDocument) => {
@@ -422,6 +436,89 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
           </div>
         </CardHeader>
 
+        {/* Pagination Header */}
+        {filteredWarningLetters.length > 0 && (
+          <div className="sticky top-14 z-10 bg-white flex items-center justify-between px-6 py-3 border-b border-slate-200">
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-600 font-medium">
+                {filteredWarningLetters.length === 0
+                  ? '0 items'
+                  : `${startIndex + 1}–${Math.min(
+                      endIndex,
+                      filteredWarningLetters.length
+                    )} of ${filteredWarningLetters.length}`}
+              </span>
+              <select
+                value={itemsPerPage}
+                onChange={(e) => {
+                  setItemsPerPage(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 bg-white hover:bg-slate-50 transition-colors"
+              >
+                <option value={5}>5 per page</option>
+                <option value={10}>10 per page</option>
+                <option value={15}>15 per page</option>
+                <option value={20}>20 per page</option>
+                <option value={50}>50 per page</option>
+              </select>
+            </div>
+
+            {/* Pagination Controls */}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() =>
+                  setCurrentPage(Math.max(1, currentPage - 1))
+                }
+                disabled={currentPage === 1}
+                className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                <ChevronDown className="h-3 w-3 rotate-90" />
+              </button>
+              <div className="flex items-center gap-1">
+                {Array.from(
+                  { length: Math.min(totalPages, 5) },
+                  (_, i) => {
+                    let pageNum;
+                    if (totalPages <= 5) {
+                      pageNum = i + 1;
+                    } else if (currentPage <= 3) {
+                      pageNum = i + 1;
+                    } else if (currentPage >= totalPages - 2) {
+                      pageNum = totalPages - 4 + i;
+                    } else {
+                      pageNum = currentPage - 2 + i;
+                    }
+                    return (
+                      <button
+                        key={pageNum}
+                        onClick={() => setCurrentPage(pageNum)}
+                        className={cn(
+                          'px-2 py-1 h-8 text-xs font-medium rounded transition-colors',
+                          currentPage === pageNum
+                            ? 'bg-slate-600 text-white'
+                            : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
+                        )}
+                      >
+                        {pageNum}
+                      </button>
+                    );
+                  }
+                )}
+              </div>
+              <button
+                onClick={() =>
+                  setCurrentPage(Math.min(totalPages, currentPage + 1))
+                }
+                disabled={currentPage === totalPages}
+                className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                <ChevronDown className="h-3 w-3 -rotate-90" />
+              </button>
+            </div>
+          </div>
+        )}
+
         <CardContent>
           {filteredWarningLetters.length > 0 ? (
             <div className="space-y-4">
@@ -454,7 +551,7 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredWarningLetters.map((doc) => (
+                      {paginatedWarningLetters.map((doc) => (
                         <TableRow
                           key={doc.id}
                           className="hover:bg-muted/30 transition-colors"
