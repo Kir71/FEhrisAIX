@@ -1,15 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import type { DateRange } from 'react-day-picker';
 import {
-  ArrowLeft,
   CalendarIcon,
   ChevronRight,
   Download,
   Search,
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -138,6 +137,26 @@ interface AttendanceReportState {
   >['pagination'];
 }
 
+type AttendanceReportRequest =
+  | {
+      year: number;
+      month: number;
+      page?: number;
+      employee_id?: number;
+      department_id?: number;
+      branch_id?: number;
+      division_id?: number;
+    }
+  | {
+      start_date: string;
+      end_date: string;
+      page?: number;
+      employee_id?: number;
+      department_id?: number;
+      branch_id?: number;
+      division_id?: number;
+    };
+
 const MALAYSIA_TIMEZONE = 'Asia/Kuala_Lumpur';
 const REQUIRED_WORK_MINUTES = 8 * 60;
 const WORK_START_MINUTES = 8 * 60 + 30;
@@ -156,6 +175,31 @@ const SLOT_DEFINITIONS = [
   { key: '1701', label: '17:01-18:00', start: 17 * 60 + 1, end: 18 * 60 },
   { key: 'after1800', label: '> 18:00', start: 18 * 60 + 1, end: 24 * 60 },
 ] as const;
+
+const attendanceReportRequestCache = new Map<
+  string,
+  Promise<AttendanceManagementReportData>
+>();
+
+const buildAttendanceRequestKey = (body: AttendanceReportRequest) =>
+  JSON.stringify(
+    Object.entries(body)
+      .filter(([, value]) => value !== undefined && value !== null && value !== '')
+      .sort(([left], [right]) => left.localeCompare(right))
+  );
+
+const buildWorksheetColumnWidths = (rows: Record<string, unknown>[]) => {
+  const headers = rows.flatMap((row) => Object.keys(row));
+
+  return Array.from(new Set(headers)).map((header) => {
+    const width = rows.reduce((maxWidth, row) => {
+      const cellLength = String(row[header] ?? '').length;
+      return Math.max(maxWidth, cellLength, header.length);
+    }, 10);
+
+    return { wch: Math.min(Math.max(width + 2, 12), 40) };
+  });
+};
 
 const formatDateKeyFromDate = (value: Date) =>
   `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(
@@ -578,7 +622,6 @@ const SummaryMetricCard = ({
 );
 
 export default function AttendanceManagementPage() {
-  const router = useRouter();
   const currentMonth = `${new Date().getFullYear()}-${String(
     new Date().getMonth() + 1
   ).padStart(2, '0')}`;
@@ -661,63 +704,47 @@ export default function AttendanceManagementPage() {
   );
 
   const fetchAttendanceReport = useCallback(async (
-    body:
-      | {
-          year: number;
-          month: number;
-          page?: number;
-          employee_id?: number;
-          department_id?: number;
-          branch_id?: number;
-          division_id?: number;
-        }
-      | {
-          start_date: string;
-          end_date: string;
-          page?: number;
-          employee_id?: number;
-          department_id?: number;
-          branch_id?: number;
-          division_id?: number;
-        }
+    body: AttendanceReportRequest
   ) => {
-    const response = await getAttendanceManagementReport(body);
-    if (!response.ok) {
-      throw new Error(
-        (response.data as { message?: string } | null)?.message ||
-          'Failed to fetch attendance report'
-      );
+    const requestKey = buildAttendanceRequestKey(body);
+    const cachedRequest = attendanceReportRequestCache.get(requestKey);
+
+    if (cachedRequest) {
+      return cachedRequest;
     }
 
-    const payload = response.data as
-      | { success: boolean; data?: AttendanceManagementReportData; message?: string }
-      | undefined;
+    const requestPromise = (async () => {
+      const response = await getAttendanceManagementReport(body);
+      if (!response.ok) {
+        throw new Error(
+          (response.data as { message?: string } | null)?.message ||
+            'Failed to fetch attendance report'
+        );
+      }
 
-    if (!payload?.success || !payload.data) {
-      throw new Error(payload?.message || 'Invalid attendance report response');
+      const payload = response.data as
+        | { success: boolean; data?: AttendanceManagementReportData; message?: string }
+        | undefined;
+
+      if (!payload?.success || !payload.data) {
+        throw new Error(payload?.message || 'Invalid attendance report response');
+      }
+
+      return payload.data;
+    })();
+
+    attendanceReportRequestCache.set(requestKey, requestPromise);
+
+    try {
+      return await requestPromise;
+    } catch (error) {
+      attendanceReportRequestCache.delete(requestKey);
+      throw error;
     }
-
-    return payload.data;
   }, []);
 
   const fetchAllSummaryPages = useCallback(async (
-    body:
-      | {
-          year: number;
-          month: number;
-          employee_id?: number;
-          department_id?: number;
-          branch_id?: number;
-          division_id?: number;
-        }
-      | {
-          start_date: string;
-          end_date: string;
-          employee_id?: number;
-          department_id?: number;
-          branch_id?: number;
-          division_id?: number;
-        }
+    body: AttendanceReportRequest
   ) => {
     const firstPage = await fetchAttendanceReport({ ...body, page: 1 });
     const totalPages = firstPage.attendance_details_table?.pagination?.total_pages || 1;
@@ -747,7 +774,12 @@ export default function AttendanceManagementPage() {
   }, [fetchAttendanceReport]);
 
   useEffect(() => {
+    if (activeTab !== 'summary') {
+      return;
+    }
+
     const [year, month] = appliedSummaryMonth.split('-').map(Number);
+    let ignore = false;
 
     const run = async () => {
       setSummaryLoading(true);
@@ -766,6 +798,10 @@ export default function AttendanceManagementPage() {
             : undefined,
         });
 
+        if (ignore) {
+          return;
+        }
+
         setSummaryReport({
           policies: data.policies,
           policyMapping: data.policy_mapping,
@@ -774,17 +810,28 @@ export default function AttendanceManagementPage() {
           pagination: data.attendance_details_table?.pagination,
         });
       } catch (error) {
+        if (ignore) {
+          return;
+        }
+
         setSummaryReport({ detailItems: [] });
         toast.error(
           error instanceof Error ? error.message : 'Failed to load summary report'
         );
       } finally {
-        setSummaryLoading(false);
+        if (!ignore) {
+          setSummaryLoading(false);
+        }
       }
     };
 
     run();
+
+    return () => {
+      ignore = true;
+    };
   }, [
+    activeTab,
     appliedSummaryBranchId,
     appliedSummaryDepartmentId,
     appliedSummaryDivisionId,
@@ -809,10 +856,15 @@ export default function AttendanceManagementPage() {
   );
 
   useEffect(() => {
+    if (activeTab !== 'listing') {
+      return;
+    }
+
     const exactEmployee = activeEmployees.find(
       (employee) =>
         employee.employee_no.toLowerCase() === appliedListingEmployeeNo.toLowerCase()
     );
+    let ignore = false;
 
     const run = async () => {
       setListingLoading(true);
@@ -856,6 +908,10 @@ export default function AttendanceManagementPage() {
               };
 
         const data = await fetchAttendanceReport(body);
+        if (ignore) {
+          return;
+        }
+
         setListingReport({
           policies: data.policies,
           policyMapping: data.policy_mapping,
@@ -864,12 +920,18 @@ export default function AttendanceManagementPage() {
           pagination: data.attendance_details_table?.pagination,
         });
       } catch (error) {
+        if (ignore) {
+          return;
+        }
+
         setListingReport({ detailItems: [] });
         toast.error(
           error instanceof Error ? error.message : 'Failed to load listing report'
         );
       } finally {
-        setListingLoading(false);
+        if (!ignore) {
+          setListingLoading(false);
+        }
       }
     };
 
@@ -882,7 +944,12 @@ export default function AttendanceManagementPage() {
     }
 
     run();
+
+    return () => {
+      ignore = true;
+    };
   }, [
+    activeTab,
     activeEmployees,
     appliedListingBranchId,
     appliedListingDateFilter,
@@ -1192,57 +1259,60 @@ export default function AttendanceManagementPage() {
   };
 
   const handleExportListing = () => {
-    if (listingRecords.length === 0) {
+    if (listingEmployees.length === 0) {
       toast.error('No attendance records available to export');
       return;
     }
 
-    const csvLines = [
-      [
-        'Date',
-        'Employee No',
-        'Employee Name',
-        'Branch',
-        'Division',
-        'Department',
-        'Status',
-        'First Punch',
-        'Last Punch',
-        'Hours',
-        'Hours Short',
-        'OT',
-        'Suggest Action',
-      ].join(','),
-      ...listingRecords.map((record) =>
-        [
-          record.workDate,
-          record.employeeNo,
-          record.employeeName,
-          record.branchName,
-          record.divisionName,
-          record.departmentName,
-          record.status,
-          record.firstPunch || '-',
-          record.lastPunch || '-',
-          formatDuration(record.workMinutes),
-          formatDuration(record.hoursShortMinutes),
-          formatDuration(record.otMinutes),
-          record.suggestAction,
-        ]
-          .map((value) => `"${String(value).replace(/"/g, '""')}"`)
-          .join(',')
-      ),
-    ];
+    const workbook = XLSX.utils.book_new();
+    const rows = listingEmployees.flatMap((employee) => {
+      const employeeRows = employee.records.map((record) => ({
+        'Employee No': employee.employeeNo,
+        Date: formatDisplayDate(record.workDate),
+        Day: formatDayName(record.workDate),
+        Status: record.status,
+        'First In': record.firstPunch || '-',
+        'Last Out': record.lastPunch || '-',
+        Hours:
+          record.status === 'Absent' || record.status === 'On Leave'
+            ? '-'
+            : formatDuration(record.workMinutes),
+        'Hours Short':
+          record.status === 'On Leave'
+            ? '-'
+            : formatDuration(record.hoursShortMinutes),
+        OT:
+          record.status === 'Absent' || record.status === 'On Leave'
+            ? '-'
+            : formatDuration(record.otMinutes),
+        'Suggest Action': record.suggestAction,
+      }));
 
-    const blob = new Blob([csvLines.join('\n')], {
-      type: 'text/csv;charset=utf-8;',
+      return [
+        ...employeeRows,
+        {
+          'Employee No': '',
+          Date: '',
+          Day: '',
+          Status: '',
+          'First In': '',
+          'Last Out': '',
+          Hours: '',
+          'Hours Short': '',
+          OT: '',
+          'Suggest Action': '',
+        },
+      ];
     });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `attendance-listing-${appliedListingSpecificMonth}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    worksheet['!cols'] = buildWorksheetColumnWidths(rows);
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Attendance Listing');
+    XLSX.writeFile(
+      workbook,
+      `attendance-listing-${appliedListingSpecificMonth}.xlsx`,
+      { compression: true }
+    );
     toast.success('Attendance listing exported successfully');
   };
 

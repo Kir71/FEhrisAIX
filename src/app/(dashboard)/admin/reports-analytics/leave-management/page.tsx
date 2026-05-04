@@ -3,7 +3,6 @@
 import type React from 'react';
 import { useState, useEffect, useMemo } from 'react';
 import {
-  ArrowLeft,
   Search,
   Filter,
   Download,
@@ -21,16 +20,15 @@ import {
   ChevronsRight,
 } from 'lucide-react';
 import {
-  Bar,
-  BarChart,
   CartesianGrid,
-  Cell,
+  Legend,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -77,6 +75,10 @@ import {
   type EmployeeManagementEmployeeItem,
   type EmployeeManagementLeaveCategoryItem,
 } from '@/services/api/employee-management-report';
+import {
+  getLeaveTypeTrendReport,
+  type LeaveTypeTrendMonthItem,
+} from '@/services/api/leave-report';
 
 // Leave Status Configuration
 const STATUS_CONFIG: Record<string, { color: string; bgColor: string; icon: React.ReactNode }> = {
@@ -141,6 +143,7 @@ const EMPLOYEE_LEAVE_SUMMARY_KEYS = [
 ] as const;
 
 const CHART_COLORS = ['#0f766e', '#2563eb', '#d97706', '#7c3aed', '#dc2626', '#059669'];
+const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 type EntitlementColumn = {
   key: string;
@@ -161,6 +164,20 @@ type EmployeeLeaveMetric = {
   balanceDays: number;
   entitledDays: number;
 };
+
+type LeaveTypeTrendPoint = {
+  month: string;
+  [leaveType: string]: string | number;
+};
+
+type LeaveReportTab =
+  | 'details'
+  | 'by-status'
+  | 'by-leave-type'
+  | 'by-department'
+  | 'by-division'
+  | 'by-employee'
+  | 'by-branch';
 
 const normalizeLeaveTypeKey = (value?: string | null) =>
   value
@@ -249,8 +266,6 @@ const updateBreakdownMap = (
 };
 
 export default function LeaveManagementReportPage() {
-  const router = useRouter();
-
   // Stores
   const {
     reportData,
@@ -278,10 +293,13 @@ export default function LeaveManagementReportPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [exportingWorkbook, setExportingWorkbook] = useState(false);
+  const [activeTab, setActiveTab] = useState<LeaveReportTab>('details');
   const [employeeLeaveMetrics, setEmployeeLeaveMetrics] = useState<
     Record<number, Record<string, EmployeeLeaveMetric>>
   >({});
   const [employeeLeaveMetricsLoading, setEmployeeLeaveMetricsLoading] = useState(false);
+  const [leaveTypeTrendMonths, setLeaveTypeTrendMonths] = useState<LeaveTypeTrendMonthItem[]>([]);
+  const [leaveTypeTrendLoading, setLeaveTypeTrendLoading] = useState(false);
 
   // Popover states
   const [branchPopoverOpen, setBranchPopoverOpen] = useState(false);
@@ -299,6 +317,68 @@ export default function LeaveManagementReportPage() {
   useEffect(() => {
     clearReport();
   }, [selectedBranchId, clearReport]);
+
+  useEffect(() => {
+    if (selectedBranchId !== '0' && activeTab === 'by-branch') {
+      setActiveTab('details');
+    }
+  }, [activeTab, selectedBranchId]);
+
+  useEffect(() => {
+    if (!reportData || !selectedBranchId) {
+      setLeaveTypeTrendMonths([]);
+      setLeaveTypeTrendLoading(false);
+      return;
+    }
+
+    let ignore = false;
+
+    const loadLeaveTypeTrend = async () => {
+      setLeaveTypeTrendLoading(true);
+
+      try {
+        const response = await getLeaveTypeTrendReport({
+          year: selectedYear,
+          branch_id: Number(selectedBranchId),
+          department_id: selectedDepartmentId ? Number(selectedDepartmentId) : undefined,
+          division_id: selectedDivisionId ? Number(selectedDivisionId) : undefined,
+          status_id: selectedStatusId ? Number(selectedStatusId) : undefined,
+        });
+
+        if (!ignore && response.ok && response.data?.success && response.data.data) {
+          setLeaveTypeTrendMonths(response.data.data.months || []);
+          return;
+        }
+
+        if (!ignore) {
+          setLeaveTypeTrendMonths([]);
+        }
+      } catch (trendError) {
+        if (!ignore) {
+          setLeaveTypeTrendMonths([]);
+        }
+
+        console.error('Failed to load leave type trend', trendError);
+      } finally {
+        if (!ignore) {
+          setLeaveTypeTrendLoading(false);
+        }
+      }
+    };
+
+    loadLeaveTypeTrend();
+
+    return () => {
+      ignore = true;
+    };
+  }, [
+    reportData,
+    selectedBranchId,
+    selectedDepartmentId,
+    selectedDivisionId,
+    selectedStatusId,
+    selectedYear,
+  ]);
 
   // Handle generate report
   // FIX: Changed parseInt(selectedDepartmentId) and parseInt(selectedDivisionId) 
@@ -337,21 +417,7 @@ export default function LeaveManagementReportPage() {
 
     try {
       const workbook = XLSX.utils.book_new();
-
-      const overviewRows = [
-        {
-          Period: `${reportData.report_period.month_name} ${reportData.report_period.year}`,
-          Branch: reportData.branch.name,
-          'Start Date': reportData.report_period.start_date,
-          'End Date': reportData.report_period.end_date,
-          'Total Applications': reportData.summary.total_applications,
-          'Total Days': reportData.summary.total_days,
-          Employees: reportData.summary.by_employee.length,
-          'Leave Types': reportData.summary.by_leave_type.length,
-        },
-      ];
-
-      const detailsRows = reportData.details.map((item) => ({
+      const detailsRows = filteredDetails.map((item) => ({
         'Employee No': item.employee_no,
         'Employee Name': item.employee_name,
         Department: item.department_name || '-',
@@ -386,13 +452,17 @@ export default function LeaveManagementReportPage() {
         'Total Days': item.total_days,
         Percentage: formatPercentage(item.percentage),
       }));
+      const leaveTypeTrendSheetRows = leaveTypeChartData.map((item) => {
+        const row: Record<string, unknown> = {
+          Month: item.month,
+        };
 
-      const leaveTypeChartRows = leaveTypeChartData.map((item) => ({
-        'Leave Type': item.leave_type,
-        Applications: item.applications,
-        'Available Leave Entitlement Balance': item.available_balance,
-        Percentage: formatPercentage(item.percentage),
-      }));
+        leaveTypeTrendLines.forEach((leaveTypeName) => {
+          row[leaveTypeName] = item[leaveTypeName] || 0;
+        });
+
+        return row;
+      });
 
       const departmentSheetRows = departmentRows.map((item) => {
         const row: Record<string, unknown> = {
@@ -441,31 +511,74 @@ export default function LeaveManagementReportPage() {
 
         return row;
       });
+      const branchSheetRows = branchRows.map((item) => ({
+        Branch: item.branch_name || 'Unassigned',
+        Applications: item.count,
+        'Total Days': item.total_days,
+      }));
 
-      appendWorksheet(workbook, 'Overview', overviewRows);
-      appendWorksheet(workbook, 'Leave Details', detailsRows);
-      appendWorksheet(workbook, 'By Status', statusSheetRows);
-      appendWorksheet(workbook, 'By Leave Type', leaveTypeSheetRows);
-      appendWorksheet(workbook, 'Leave Type Chart Data', leaveTypeChartRows);
-      appendWorksheet(workbook, 'By Department', departmentSheetRows);
-      appendWorksheet(workbook, 'By Division', divisionSheetRows);
-      appendWorksheet(workbook, 'By Employee', employeeSheetRows);
+      const exportConfig: Record<
+        LeaveReportTab,
+        {
+          fileSuffix: string;
+          sheets: Array<{
+            sheetName: string;
+            rows: Record<string, unknown>[];
+          }>;
+        }
+      > = {
+        details: {
+          fileSuffix: 'leave-details',
+          sheets: [{ sheetName: 'Leave Details', rows: detailsRows }],
+        },
+        'by-status': {
+          fileSuffix: 'by-status',
+          sheets: [{ sheetName: 'By Status', rows: statusSheetRows }],
+        },
+        'by-leave-type': {
+          fileSuffix: 'by-leave-type',
+          sheets: [
+            { sheetName: 'By Leave Type', rows: leaveTypeSheetRows },
+            {
+              sheetName: 'Leave Type Trend',
+              rows: leaveTypeTrendSheetRows,
+            },
+          ],
+        },
+        'by-department': {
+          fileSuffix: 'by-department',
+          sheets: [{ sheetName: 'By Department', rows: departmentSheetRows }],
+        },
+        'by-division': {
+          fileSuffix: 'by-division',
+          sheets: [{ sheetName: 'By Division', rows: divisionSheetRows }],
+        },
+        'by-employee': {
+          fileSuffix: 'by-employee',
+          sheets: [{ sheetName: 'By Employee', rows: employeeSheetRows }],
+        },
+        'by-branch': {
+          fileSuffix: 'by-branch',
+          sheets: [{ sheetName: 'By Branch', rows: branchSheetRows }],
+        },
+      };
 
-      if (selectedBranchId === '0' && branchRows.length > 0) {
-        appendWorksheet(
-          workbook,
-          'By Branch',
-          branchRows.map((item) => ({
-            Branch: item.branch_name || 'Unassigned',
-            Applications: item.count,
-            'Total Days': item.total_days,
-          }))
-        );
+      const activeExport = exportConfig[activeTab];
+
+      const availableSheets = activeExport.sheets.filter((sheet) => sheet.rows.length > 0);
+
+      if (availableSheets.length === 0) {
+        toast.error('No data available to export for the selected tab');
+        return;
       }
+
+      availableSheets.forEach((sheet) => {
+        appendWorksheet(workbook, sheet.sheetName, sheet.rows);
+      });
 
       XLSX.writeFile(
         workbook,
-        `Leave_Report_${selectedYear}_${String(selectedMonth).padStart(2, '0')}.xlsx`,
+        `Leave_Report_${activeExport.fileSuffix}_${selectedYear}_${String(selectedMonth).padStart(2, '0')}.xlsx`,
         { compression: true }
       );
 
@@ -738,13 +851,44 @@ export default function LeaveManagementReportPage() {
   }, [employeeLeaveMetrics, reportData?.summary.by_employee]);
 
   const leaveTypeChartData = useMemo(() => {
-    return leaveTypeRows.map((item) => ({
-      leave_type: item.leave_type,
-      applications: item.count,
-      available_balance: item.availableBalance,
-      percentage: Number(item.percentage.toFixed(2)),
-    }));
-  }, [leaveTypeRows]);
+    const leaveTypeNames = Array.from(
+      new Set([
+        ...leaveTypeRows.map((item) => item.leave_type),
+        ...leaveTypeTrendMonths.flatMap((month) =>
+          month.leave_types.map((leaveType) => leaveType.leave_type)
+        ),
+      ])
+    );
+
+    return MONTH_LABELS.map((defaultMonthLabel, index) => {
+      const monthNumber = index + 1;
+      const trendMonth = leaveTypeTrendMonths.find((item) => item.month === monthNumber);
+      const chartPoint: LeaveTypeTrendPoint = {
+        month: trendMonth?.month_label || defaultMonthLabel,
+      };
+
+      leaveTypeNames.forEach((leaveTypeName) => {
+        const matchingLeaveType = trendMonth?.leave_types.find(
+          (leaveType) => leaveType.leave_type === leaveTypeName
+        );
+
+        chartPoint[leaveTypeName] = matchingLeaveType?.total_days || 0;
+      });
+
+      return chartPoint;
+    });
+  }, [leaveTypeRows, leaveTypeTrendMonths]);
+
+  const leaveTypeTrendLines = useMemo(() => {
+    return Array.from(
+      new Set([
+        ...leaveTypeRows.map((item) => item.leave_type),
+        ...leaveTypeTrendMonths.flatMap((month) =>
+          month.leave_types.map((leaveType) => leaveType.leave_type)
+        ),
+      ])
+    );
+  }, [leaveTypeRows, leaveTypeTrendMonths]);
 
   // Format date
   const formatDate = (dateString: string) => {
@@ -777,10 +921,6 @@ export default function LeaveManagementReportPage() {
         {statusText}
       </Badge>
     );
-  };
-
-  const handleBack = () => {
-    router.push('/reports-analytics');
   };
 
   return (
@@ -1169,7 +1309,11 @@ export default function LeaveManagementReportPage() {
             </div>
 
             {/* Tabs for Summary and Details */}
-            <Tabs defaultValue="details" className="w-full">
+            <Tabs
+              value={activeTab}
+              onValueChange={(value) => setActiveTab(value as LeaveReportTab)}
+              className="w-full"
+            >
               <TabsList className="mb-4">
                 <TabsTrigger value="details">Leave Details</TabsTrigger>
                 <TabsTrigger value="by-status">By Status</TabsTrigger>
@@ -1403,7 +1547,7 @@ export default function LeaveManagementReportPage() {
 
               {/* By Leave Type Tab */}
               <TabsContent value="by-leave-type">
-                <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
+                <div className="space-y-6">
                   <Card>
                     <CardHeader>
                       <CardTitle className="text-base">Summary by Leave Type</CardTitle>
@@ -1439,61 +1583,52 @@ export default function LeaveManagementReportPage() {
                   <Card>
                     <CardHeader>
                       <CardTitle className="text-base">
-                        Leave Days Taken Trend By Leave Type
+                        Leave Days Taken Trend by Leave Type (Jan to Dec)
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
-                      {leaveTypeChartData.length === 0 ? (
-                        <div className="flex h-[320px] items-center justify-center text-sm text-muted-foreground">
-                          No leave type chart data available
+                      {leaveTypeTrendLoading ? (
+                        <div className="flex h-[360px] items-center justify-center text-sm text-muted-foreground">
+                          Loading leave type trend...
+                        </div>
+                      ) : leaveTypeTrendLines.length === 0 ? (
+                        <div className="flex h-[360px] items-center justify-center text-sm text-muted-foreground">
+                          No leave type trend data available
                         </div>
                       ) : (
-                        <div className="h-[320px]">
+                        <div className="h-[360px]">
                           <ResponsiveContainer width="100%" height="100%">
-                            <BarChart
+                            <LineChart
                               data={leaveTypeChartData}
                               margin={{ top: 12, right: 16, left: 0, bottom: 20 }}
                             >
                               <CartesianGrid strokeDasharray="3 3" vertical={false} />
                               <XAxis
-                                dataKey="leave_type"
-                                angle={-20}
-                                textAnchor="end"
-                                height={70}
-                                interval={0}
+                                dataKey="month"
                                 tickLine={false}
                                 axisLine={false}
                               />
                               <YAxis tickLine={false} axisLine={false} />
                               <Tooltip
                                 formatter={(value: number, name: string) => [
-                                  name === 'available_balance'
-                                    ? `${value} days`
-                                    : value,
-                                  name === 'available_balance'
-                                    ? 'Available Entitlement Balance'
-                                    : 'Applications',
+                                  `${value} days`,
+                                  name,
                                 ]}
                               />
-                              <Bar
-                                dataKey="applications"
-                                name="Applications"
-                                radius={[6, 6, 0, 0]}
-                              >
-                                {leaveTypeChartData.map((item, index) => (
-                                  <Cell
-                                    key={`${item.leave_type}-${index}`}
-                                    fill={CHART_COLORS[index % CHART_COLORS.length]}
-                                  />
-                                ))}
-                              </Bar>
-                              <Bar
-                                dataKey="available_balance"
-                                name="Available Entitlement Balance"
-                                fill="#cbd5e1"
-                                radius={[6, 6, 0, 0]}
-                              />
-                            </BarChart>
+                              <Legend />
+                              {leaveTypeTrendLines.map((leaveTypeName, index) => (
+                                <Line
+                                  key={leaveTypeName}
+                                  type="monotone"
+                                  dataKey={leaveTypeName}
+                                  name={leaveTypeName}
+                                  stroke={CHART_COLORS[index % CHART_COLORS.length]}
+                                  strokeWidth={2}
+                                  dot={{ r: 3 }}
+                                  activeDot={{ r: 5 }}
+                                />
+                              ))}
+                            </LineChart>
                           </ResponsiveContainer>
                         </div>
                       )}

@@ -507,7 +507,7 @@ export default function LeavePage() {
 
             {/* Description Field */}
             <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description">Description *</Label>
               <Textarea
                 id="description"
                 value={formData.description}
