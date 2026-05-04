@@ -16,6 +16,7 @@ import {
   Loader2,
   Download,
   FileText,
+  Trash2,
 } from 'lucide-react';
 import {
   Select,
@@ -57,7 +58,7 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
   const [warningLetterSearchQuery, setWarningLetterSearchQuery] = useState('');
 
   // Document store
-  const { employeeDocuments, getEmployeeDocuments } = useDocumentStore();
+  const { employeeDocuments, getEmployeeDocuments, deleteEmployeeDocument } = useDocumentStore();
 
   const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
 
@@ -159,6 +160,25 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
       document.body.removeChild(link);
     } catch (err) {
       console.error('Failed to download document', err);
+    }
+  };
+
+  // Handle document delete
+  const handleDeleteDocument = async (doc: EmployeeDocument) => {
+    if (!window.confirm(`Are you sure you want to delete ${doc.file_name}?`)) {
+      return;
+    }
+    try {
+      const response = await deleteEmployeeDocument(employeeId, doc.id);
+      if (response.ok) {
+        // Refresh the documents list
+        await getEmployeeDocuments(employeeId);
+      } else {
+        alert('Failed to delete document. Please try again.');
+      }
+    } catch (err) {
+      console.error('Failed to delete document', err);
+      alert('Error deleting document');
     }
   };
 
@@ -495,15 +515,25 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
                             {formatDate(doc.uploaded_at)}
                           </TableCell>
                           <TableCell className="text-right">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="hover:bg-primary/10 hover:text-primary"
-                              onClick={() => handleDownloadDocument(doc)}
-                            >
-                              <Download className="h-4 w-4 mr-1" />
-                              <span className="text-xs">Download</span>
-                            </Button>
+                            <div className="flex items-center justify-end gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="hover:bg-primary/10 hover:text-primary"
+                                onClick={() => handleDownloadDocument(doc)}
+                              >
+                                <Download className="h-4 w-4 mr-1" />
+                                <span className="text-xs">Download</span>
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="hover:bg-red-50 hover:text-red-600"
+                                onClick={() => handleDeleteDocument(doc)}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}
