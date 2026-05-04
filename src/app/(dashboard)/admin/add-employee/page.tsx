@@ -140,6 +140,7 @@ export default function AddEmployeePage() {
   const [ocrExtractedData, setOcrExtractedData] = useState<InterviewFormOcrResult | null>(null);
   const [ocrMeta,          setOcrMeta]          = useState<OcrApiResponse['ocr'] | null>(null);
   const [ocrError,         setOcrError]         = useState<string | null>(null);
+  const [ocrSectionIssues, setOcrSectionIssues] = useState<Set<SectionKey>>(new Set());
 
   // ── Inline form visibility ────────────────────────────────────────────────────
   const [showAddCareer,     setShowAddCareer]     = useState(false);
@@ -303,11 +304,25 @@ export default function AddEmployeePage() {
       }
       setOcrExtractedData(response.data.extractedFields);
       setOcrMeta(response.data.ocr);
-      toast.success('OCR processing completed. Please review the extracted data below.');
-      // Wait one frame for Step 3 card to mount, then scroll into view
+      
+      // Detect which sections have issues
+      const issues = detectOcrIssues(response.data.extractedFields);
+      setOcrSectionIssues(issues);
+      
+      // Populate form from OCR data
+      populateFormFromOcr(response.data.extractedFields);
+      
+      // Switch to Manual Entry tab
+      setActiveTab('manual');
+      
+      // Scroll to first section with issues, or to employment if no issues
+      const firstIssueSection = Array.from(issues)[0] || 'employment';
+      setActiveSection(firstIssueSection);
       setTimeout(() => {
-        step3Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        sectionRefs.current[firstIssueSection]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 100);
+      
+      toast.success('OCR completed. Please review the extracted data in the Manual Entry tab.');
     } catch {
       setOcrError('An unexpected error occurred during OCR processing.');
       toast.error('OCR processing failed');
@@ -316,7 +331,123 @@ export default function AddEmployeePage() {
     }
   };
 
-  // ── Phone normalizer — ensures +60 (Malaysia) prefix ────────────────────────
+  // ── Detect OCR issues per section ───────────────────────────────────────────
+  const detectOcrIssues = (data: InterviewFormOcrResult): Set<SectionKey> => {
+    const issues = new Set<SectionKey>();
+    
+    // Employment: check if employment history is missing or incomplete
+    if (!data.employment_history || data.employment_history.length === 0) {
+      issues.add('employment');
+    } else {
+      const incomplete = data.employment_history.some(
+        (job) => !job.employer || !job.position || !job.start_date
+      );
+      if (incomplete) issues.add('employment');
+    }
+    
+    // Personal: check required personal fields
+    if (!data.full_name || !data.nric_no || !data.gender) {
+      issues.add('personal');
+    }
+    
+    // Address: check if address is missing
+    if (!data.address) {
+      issues.add('address');
+    }
+    
+    // Emergency: check if emergency contact is missing
+    if (!data.emergency_contact?.name || !data.emergency_contact?.contact_number) {
+      issues.add('emergency');
+    }
+    
+    // Career: check if career info is missing
+    if (!data.career_objectives && !data.availability && (!data.skills || data.skills.length === 0)) {
+      issues.add('career');
+    }
+    
+    // Education: check if education info is missing
+    if (!data.highest_qualification || !data.institution) {
+      issues.add('education');
+    }
+    
+    // Family: check if family members are missing or incomplete
+    if (!data.family_members || data.family_members.length === 0) {
+      issues.add('family');
+    } else {
+      const incomplete = data.family_members.some((member) => !member.name || !member.relationship);
+      if (incomplete) issues.add('family');
+    }
+    
+    return issues;
+  };
+
+  // ── Populate form from OCR extracted data ────────────────────────────────────
+  const populateFormFromOcr = (data: InterviewFormOcrResult) => {
+    // Personal info
+    updateCurrentEmployee({
+      first_name: data.full_name || '',
+      last_name: '',
+      nric: data.nric_no || '',
+      birthDate: data.date_of_birth || '',
+      gender: data.gender || '',
+      race: data.race || '',
+      email: data.email || '',
+      phone: normalizeMyPhone(data.contact_number),
+      address: data.address || '',
+    });
+    
+    // Career history
+    if (data.employment_history && data.employment_history.length > 0) {
+      data.employment_history.forEach((job) => {
+        addCareer({
+          employer: job.employer || '',
+          position: job.position || '',
+          employment_type: job.employment_type || '',
+          start_date: job.start_date || '',
+          end_date: job.end_date || '',
+          is_current: false,
+          start_salary: job.start_salary || '',
+          end_salary: job.end_salary || '',
+          responsibilities: job.responsibilities || '',
+          achievements: '',
+          reason_for_leaving: '',
+        });
+      });
+    }
+    
+    // Education
+    if (data.highest_qualification || data.institution) {
+      addEducation({
+        institution_name: data.institution || '',
+        qualification: data.highest_qualification || '',
+        field_of_study: '',
+        start_date: data.education_start_date || '',
+        end_date: data.education_end_date || '',
+        status: data.education_status || '',
+        grade_type: data.grade_type || '',
+        grade_value: data.grade_value || '',
+        country: '',
+      });
+    }
+    
+    // Family members
+    if (data.family_members && data.family_members.length > 0) {
+      data.family_members.forEach((member) => {
+        addFamilyMember({
+          full_name: member.name || '',
+          nric_no: member.nric_no || '',
+          date_of_birth: member.date_of_birth || '',
+          relationship: member.relationship || '',
+          contact_number: normalizeMyPhone(member.contact_number),
+          occupation: member.occupation || '',
+          employer: member.employer || '',
+          address: member.address || '',
+          is_dependent: false,
+          is_emergency_contact: false,
+        });
+      });
+    }
+  };
   // Handles the common OCR output formats:
   //   "0123456789"  → "+60123456789"  (local with leading 0)
   //   "60123456789" → "+60123456789"  (already has country code, missing +)
@@ -616,6 +747,15 @@ export default function AddEmployeePage() {
                   <p className="text-sm text-slate-600">Company and employment details for this employee.</p>
                 </div>
                 <div className="col-span-2 space-y-6">
+                  {ocrSectionIssues.has('employment') && (
+                    <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                      <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-sm font-medium text-amber-900">OCR Issue Detected</p>
+                        <p className="text-sm text-amber-700 mt-1">Some employment information may be incomplete or unclear. Please review and correct as needed.</p>
+                      </div>
+                    </div>
+                  )}
                   <div className="space-y-2">
                     <Label className="font-medium">Company <span className="text-red-500">*</span></Label>
                     <ComboBox
@@ -678,6 +818,15 @@ export default function AddEmployeePage() {
                   <p className="text-sm text-slate-600">Name, ID, contact details and demographic information.</p>
                 </div>
                 <div className="col-span-2 space-y-6">
+                  {ocrSectionIssues.has('personal') && (
+                    <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                      <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-sm font-medium text-amber-900">OCR Issue Detected</p>
+                        <p className="text-sm text-amber-700 mt-1">Some personal information may be incomplete or unclear. Please review and correct as needed.</p>
+                      </div>
+                    </div>
+                  )}
                   <div className="space-y-4">
                     <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wide border-b pb-2">Personal Information</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -764,6 +913,15 @@ export default function AddEmployeePage() {
                   <p className="text-sm text-slate-600">Residential address and location details.</p>
                 </div>
                 <div className="col-span-2 space-y-4">
+                  {ocrSectionIssues.has('address') && (
+                    <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                      <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-sm font-medium text-amber-900">OCR Issue Detected</p>
+                        <p className="text-sm text-amber-700 mt-1">Address information may be incomplete or unclear. Please review and correct as needed.</p>
+                      </div>
+                    </div>
+                  )}
                   <div className="space-y-2">
                     <Label htmlFor="address">Address</Label>
                     <Textarea id="address" className="text-sm" value={currentEmployee.address || ''} onChange={(e) => updateCurrentEmployee({ address: e.target.value })} placeholder="Enter full address" rows={3} />
@@ -800,6 +958,15 @@ export default function AddEmployeePage() {
                   <p className="text-sm text-slate-600">Person to contact in case of an emergency.</p>
                 </div>
                 <div className="col-span-2">
+                  {ocrSectionIssues.has('emergency') && (
+                    <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg mb-4">
+                      <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-sm font-medium text-amber-900">OCR Issue Detected</p>
+                        <p className="text-sm text-amber-700 mt-1">Emergency contact information may be incomplete or unclear. Please review and correct as needed.</p>
+                      </div>
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="emergencyContactName">Name</Label>
@@ -828,6 +995,15 @@ export default function AddEmployeePage() {
                   <p className="text-sm text-slate-600">Previous employment and work experience.</p>
                 </div>
                 <div className="col-span-2">
+                  {ocrSectionIssues.has('career') && (
+                    <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg mb-4">
+                      <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-sm font-medium text-amber-900">OCR Issue Detected</p>
+                        <p className="text-sm text-amber-700 mt-1">Career or objective information may be incomplete or unclear. Please review and add details as needed.</p>
+                      </div>
+                    </div>
+                  )}
                   <div className="flex justify-end mb-4">
                     <Button type="button" variant="outline" size="sm" onClick={() => { setShowAddCareer(true); setCareerForm(emptyCareer); }}>
                       <Plus className="h-4 w-4 mr-1" /> Add Career
@@ -962,6 +1138,15 @@ export default function AddEmployeePage() {
                   <p className="text-sm text-slate-600">Academic qualifications and certifications.</p>
                 </div>
                 <div className="col-span-2">
+                  {ocrSectionIssues.has('education') && (
+                    <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg mb-4">
+                      <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-sm font-medium text-amber-900">OCR Issue Detected</p>
+                        <p className="text-sm text-amber-700 mt-1">Education information may be incomplete or unclear. Please review and correct as needed.</p>
+                      </div>
+                    </div>
+                  )}
                   <div className="flex justify-end mb-4">
                     <Button type="button" variant="outline" size="sm" onClick={() => { setShowAddEducation(true); setEducationForm(emptyEducation); }}>
                       <Plus className="h-4 w-4 mr-1" /> Add Education
@@ -1132,6 +1317,15 @@ export default function AddEmployeePage() {
                   <p className="text-sm text-slate-600">Dependants, next of kin and emergency contacts.</p>
                 </div>
                 <div className="col-span-2">
+                  {ocrSectionIssues.has('family') && (
+                    <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg mb-4">
+                      <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-sm font-medium text-amber-900">OCR Issue Detected</p>
+                        <p className="text-sm text-amber-700 mt-1">Family information may be incomplete or unclear. Please review and correct as needed.</p>
+                      </div>
+                    </div>
+                  )}
                   <div className="flex justify-end mb-4">
                     <Button type="button" variant="outline" size="sm" onClick={() => { setShowAddFamily(true); setFamilyForm(emptyFamily); }}>
                       <Plus className="h-4 w-4 mr-1" /> Add Family Member
