@@ -11,7 +11,15 @@ import storage from '@/components/utils/storageUtils';
 import { useSubordinateLeaveApplicationsStore } from '@/lib/stores/leave-approval/subordinate-leave-applications-store';
 import { useNotificationStore } from '@/lib/stores/employee/notifications-store';
 import { Button } from '@/components/ui/button';
-import { getAccessTokenByApp } from '@/services/api/applications';
+import { getAccessTokenByApp, getUserById } from '@/services/api/applications';
+import Image from 'next/image';
+
+interface AllowedModule {
+  module_id: number;
+  description: string;
+  module_code: string;
+  module_name: string;
+}
 
 interface HeaderProps {
   title?: string;
@@ -24,6 +32,8 @@ export function Header({ title }: HeaderProps) {
   const router = useRouter();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
+  const [allowedModules, setAllowedModules] = useState<AllowedModule[]>([]);
+  const [modulesLoading, setModulesLoading] = useState(true);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationRef = useRef<HTMLDivElement>(null);
 
@@ -64,6 +74,54 @@ export function Header({ title }: HeaderProps) {
       notificationStore.getUnreadCount(Number(userDetails.employee_id));
     }
   }, [userDetails?.employee_id, getSubordinateLeaveApplications]);
+
+  // Fetch allowed modules for the user
+  useEffect(() => {
+    const fetchAllowedModules = async () => {
+      try {
+        const SSOToken = storage.getItem('sso_token') as string;
+        if (!SSOToken) {
+          setModulesLoading(false);
+          return;
+        }
+
+        const decodeJWT = (token: string) => {
+          try {
+            const base64Url = token.split('.')[1];
+            const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+            return JSON.parse(window.atob(base64));
+          } catch {
+            return null;
+          }
+        };
+
+        const decodedToken = decodeJWT(SSOToken);
+        if (!decodedToken?.userId) {
+          setModulesLoading(false);
+          return;
+        }
+
+        const result = await getUserById(decodedToken.userId);
+
+        if (result.status === 'ok') {
+          const userData = result.data?.data?.[0];
+          const modules = userData?.allowed_modules;
+          
+          if (modules && Array.isArray(modules)) {
+            // Exclude HR_APP from the header (it's the current app)
+            const filteredModules = modules.filter((m) => m.module_code !== 'HR_APP');
+            setAllowedModules(filteredModules);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch allowed modules:', error);
+      } finally {
+        setModulesLoading(false);
+      }
+    };
+
+    fetchAllowedModules();
+  }, []);
 
   const handleLogout = async () => {
     try {
@@ -161,6 +219,71 @@ export function Header({ title }: HeaderProps) {
     }
   };
 
+  // Get icon filename for a module
+  const getModuleIcon = (moduleCode: string): string => {
+    const iconMap: { [key: string]: string } = {
+      'SSO_APP': 'sso_icon.png',
+      'TRAX_APP': 'trax_icon.png',
+      'VINEX_APP': 'vinex_icon.png',
+      'RC_APP': 'rc_icon.png',
+    };
+    return iconMap[moduleCode] || 'sso_icon.png';
+  };
+
+  // Handle module navigation
+  const handleModuleClick = async (module: AllowedModule) => {
+    const SSOToken = storage.getItem('sso_token') as string;
+    const decodedToken = decodeJWT(SSOToken);
+    const sso_user_id = decodedToken?.userId;
+    const sso_username = decodedToken?.username;
+
+    if (!sso_user_id || !sso_username) {
+      alert('Unable to authenticate. Please refresh and try again.');
+      return;
+    }
+
+    const result = await getAccessTokenByApp(
+      sso_username,
+      module.module_name,
+      module.module_id,
+      sso_user_id
+    );
+
+    if (result.status !== 'error') {
+      const token = result.data.token;
+      const decodedAccessToken = decodeJWT(token);
+      const sessionId = decodedAccessToken?.sessionId;
+      let url_link: string;
+
+      // Route based on module ID using environment variables
+      switch (module.module_id) {
+        case 1: // SSO
+          url_link = `${process.env.NEXT_PUBLIC_SSO_URL}${token}`;
+          break;
+        case 2: // HRIS
+          url_link = `${process.env.NEXT_PUBLIC_HRIS_URL}${sessionId}`;
+          break;
+        case 3: // TRAX
+          url_link = `${process.env.NEXT_PUBLIC_TRAX_URL}${sessionId}`;
+          break;
+        case 4: // VINEX
+          url_link = `${process.env.NEXT_PUBLIC_VINEX_URL}${sessionId}`;
+          break;
+        case 5: // RC
+          url_link = `${process.env.NEXT_PUBLIC_RC_URL}${sessionId}`;
+          break;
+        default:
+          url_link = result.data.modulePath + '?token=' + token;
+      }
+
+      window.location.href = new URL(url_link).toString();
+    } else {
+      alert(
+        `Failed to navigate to ${module.module_name}. Please contact System Administrator.`
+      );
+    }
+  };
+
   const userFullName = userDetails
     ? `${userDetails.first_name} ${userDetails.last_name}`
     : 'User';
@@ -185,6 +308,27 @@ export function Header({ title }: HeaderProps) {
       >
         <Menu className="h-5 w-5" />
       </button>
+
+      {/* Application Logos */}
+      <div className="hidden sm:flex items-center gap-2">
+        {!modulesLoading && allowedModules.map((module) => (
+          <button
+            key={module.module_id}
+            onClick={() => handleModuleClick(module)}
+            title={module.module_name}
+            className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900"
+          >
+            <Image
+              src={`/icon/applications/${getModuleIcon(module.module_code)}`}
+              alt={module.module_name}
+              width={16}
+              height={16}
+              className="h-4 w-4"
+            />
+            <span className="hidden md:inline">{module.module_name}</span>
+          </button>
+        ))}
+      </div>
 
       {/* Page title */}
       {title && (

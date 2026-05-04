@@ -133,7 +133,7 @@ const menuItems: MenuItem[] = [
     title: 'Admin',
     href: '/admin',
     icon: Briefcase,
-    defaultOpen: false,
+    defaultOpen: true,
     children: [
       {
         title: 'Employee',
