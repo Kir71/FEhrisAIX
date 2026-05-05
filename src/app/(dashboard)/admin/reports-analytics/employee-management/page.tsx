@@ -1,9 +1,8 @@
 'use client';
 
-import { Fragment, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
+  Columns3,
   Download,
   Loader2,
   Search,
@@ -61,7 +60,7 @@ type SubTab = 'details' | 'leave' | 'tax' | 'discipline';
 type EmployeeStatusFilter = 'all' | 'active' | 'inactive';
 type DisciplineMonthlyData = Record<string, number[]>;
 
-const PAGE_SIZE = 20;
+const DEFAULT_PAGE_SIZE = 20;
 const MONTH_KEYS = [
   'january',
   'february',
@@ -122,6 +121,125 @@ const getSubTabClass = (activeSubTab: SubTab, tab: SubTab) =>
       : 'border-[#FF7F50] bg-white text-[#FF7F50] hover:bg-orange-50'
   );
 
+const REPORT_TABS_SHELL_CLASS = 'rounded-lg border border-slate-200 bg-white';
+const REPORT_TABS_LIST_CLASS =
+  'h-auto w-full justify-start rounded-none border-b border-slate-200 bg-white p-0';
+const REPORT_TABS_TRIGGER_CLASS =
+  'rounded-none border-b-2 border-transparent px-6 py-4 text-sm font-medium text-slate-600 shadow-none data-[state=active]:border-blue-600 data-[state=active]:bg-white data-[state=active]:text-blue-600';
+const REPORT_INNER_CARD_CLASS = 'rounded-none border-0 bg-transparent shadow-none';
+const REPORT_LISTING_SHELL_CLASS = 'rounded-lg border border-slate-200 bg-white';
+
+const DETAIL_COLUMNS = [
+  { key: 'employee_no', label: 'Emp Id/Initial' },
+  { key: 'first_name', label: 'First Name' },
+  { key: 'last_name', label: 'Last Name' },
+  { key: 'nric_no', label: 'NRIC' },
+  { key: 'religion', label: 'Religion' },
+  { key: 'dob', label: 'DOB' },
+  { key: 'job_title', label: 'Job Title' },
+  { key: 'branch_name', label: 'Branch' },
+  { key: 'department_name', label: 'Department' },
+  { key: 'division_name', label: 'Division' },
+  { key: 'joined_date', label: 'Joined Date' },
+  { key: 'resigned_date', label: 'Resigned Date' },
+  { key: 'marital_status', label: 'Marital Status' },
+  { key: 'spouse_name', label: 'Spouse Name' },
+  { key: 'spouse_nric', label: 'Spouse NRIC / Passport No' },
+  { key: 'spouse_working_status', label: 'Spouse Working Status' },
+  { key: 'spouse_company', label: 'Spouse Company' },
+  { key: 'spouse_income_tax', label: 'Spouse Income Tax' },
+  { key: 'below18', label: 'No of Children below 18' },
+  { key: 'spm', label: 'No of Children above and 18 (SPM)' },
+  { key: 'cert', label: 'No of Children above and 18 (Cert)' },
+  { key: 'diploma_degree', label: 'No of Children above and 18 (Diploma/Degree)' },
+  { key: 'graduated', label: 'No of Graduated Children' },
+  { key: 'dependent', label: 'No of Children - Dependent' },
+  { key: 'dependent_spm', label: 'No of Children more or equal to 18 (SPM) - Dependent' },
+  { key: 'dependent_cert', label: 'No of Children more or equal 18 (Cert) - Dependant' },
+  { key: 'dependent_diploma_degree', label: 'No of Children more or equal 18 (Diploma/Degree) - Dependant' },
+  { key: 'dependent_graduated', label: 'No of Graduated Children - Dependant' },
+] as const;
+
+const LEAVE_COLUMNS = [
+  { key: 'employee_no', label: 'Emp Id/Initial' },
+  { key: 'first_name', label: 'First Name' },
+  { key: 'last_name', label: 'Last Name' },
+  { key: 'nric_no', label: 'NRIC' },
+  { key: 'religion', label: 'Religion' },
+  { key: 'dob', label: 'DOB' },
+  { key: 'job_title', label: 'Job Title' },
+  { key: 'branch_name', label: 'Branch' },
+  { key: 'department_name', label: 'Department' },
+  { key: 'division_name', label: 'Division' },
+  { key: 'joined_date', label: 'Joined Date' },
+  { key: 'confirmed_date', label: 'Confirmed Date' },
+  { key: 'resigned_date', label: 'Resigned Date' },
+  { key: 'marital_status', label: 'Marital Status' },
+  { key: 'tenure_years', label: 'Year of Service' },
+  { key: 'job_title_grade_level', label: 'Ranking' },
+  { key: 'annual', label: 'Annual (used / entitlement)' },
+  { key: 'medical', label: 'Medical (used / entitlement)' },
+  { key: 'hospitalization', label: 'Hospitalization (used / entitlement)' },
+  { key: 'compassionate', label: 'Compassionate (used / entitlement)' },
+  { key: 'marriage', label: 'Marriage (used / entitlement)' },
+  { key: 'hajj', label: 'Hajj (used / entitlement)' },
+  { key: 'paternity', label: 'Paternity (used / entitlement)' },
+  { key: 'maternity', label: 'Maternity (used / entitlement)' },
+  { key: 'meeting_seminar', label: 'Meeting/Seminar (used / entitlement)' },
+] as const;
+
+const TAX_COLUMNS = [
+  { key: 'row_no', label: 'No' },
+  { key: 'employee_name', label: 'Nama Pekerja' },
+  { key: 'marital_status', label: 'Status Perkahwinan' },
+  { key: 'no_of_children', label: 'Bilangan Anak' },
+  { key: 'below18', label: 'Bil. Anak Bawah 18' },
+  { key: 'spm', label: 'Bil. Anak 18+ SPM' },
+  { key: 'cert', label: 'Bil. Anak 18+ Cert' },
+  { key: 'diploma_degree', label: 'Bil. Anak 18+ Diploma / Degree' },
+  { key: 'graduated', label: 'Bil. Anak Graduated' },
+  { key: 'child_1_name', label: 'Anak 1 Nama' },
+  { key: 'child_1_nric', label: 'Anak 1 No. KP' },
+  { key: 'child_2_name', label: 'Anak 2 Nama' },
+  { key: 'child_2_nric', label: 'Anak 2 No. KP' },
+  { key: 'child_3_name', label: 'Anak 3 Nama' },
+  { key: 'child_3_nric', label: 'Anak 3 No. KP' },
+  { key: 'child_4_name', label: 'Anak 4 Nama' },
+  { key: 'child_4_nric', label: 'Anak 4 No. KP' },
+] as const;
+
+const DISCIPLINE_COLUMNS = [
+  { key: 'employee_no', label: 'Emp ID' },
+  { key: 'employee_name', label: 'Name' },
+  ...MONTH_KEYS.flatMap((month) => [
+    { key: `${month}_w1`, label: `${month.slice(0, 3).toUpperCase()} W1` },
+    { key: `${month}_w2`, label: `${month.slice(0, 3).toUpperCase()} W2` },
+    { key: `${month}_w3`, label: `${month.slice(0, 3).toUpperCase()} W3` },
+    { key: `${month}_w4`, label: `${month.slice(0, 3).toUpperCase()} W4` },
+  ]),
+  { key: 'total', label: 'Total' },
+  { key: 'summary', label: 'Summary' },
+] as const;
+
+const LISTING_COLUMN_LABELS = {
+  details: DETAIL_COLUMNS,
+  leave: LEAVE_COLUMNS,
+  tax: TAX_COLUMNS,
+  discipline: DISCIPLINE_COLUMNS,
+} as const;
+
+const buildVisibleMap = <
+  T extends readonly {
+    key: string;
+  }[]
+>(
+  columns: T
+) =>
+  Object.fromEntries(columns.map((column) => [column.key, true])) as Record<
+    T[number]['key'],
+    boolean
+  >;
+
 const buildListingMessage = (subTab: SubTab) => {
   if (subTab === 'details') {
     return 'No employee records found for the selected filters.';
@@ -146,6 +264,11 @@ const EMPTY_CHILD_COUNTS = {
 const getLeaveDisplay = (value?: { display?: string | null } | null) =>
   value?.display || '-';
 
+const getEmployeeDisplayName = (employee: EmployeeManagementEmployeeItem) =>
+  employee.employee_name ||
+  [employee.first_name, employee.last_name].filter(Boolean).join(' ') ||
+  '-';
+
 const getDisciplineSummary = (monthlyData?: DisciplineMonthlyData | null) =>
   MONTH_KEYS.map((month) => {
     const total = (monthlyData?.[month] || []).reduce(
@@ -156,12 +279,13 @@ const getDisciplineSummary = (monthlyData?: DisciplineMonthlyData | null) =>
   }).join(' | ');
 
 export default function EmployeeManagementReportPage() {
-  const router = useRouter();
   const [activeTab, setActiveTab] = useState<MainTab>('summary');
   const [subTab, setSubTab] = useState<SubTab>('details');
   const [report, setReport] = useState<EmployeeManagementReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [isTableDragging, setIsTableDragging] = useState(false);
+  const [showColumnPanel, setShowColumnPanel] = useState(false);
   const [draftSearch, setDraftSearch] = useState('');
   const [search, setSearch] = useState('');
   const [branchId, setBranchId] = useState<string>('all');
@@ -170,6 +294,20 @@ export default function EmployeeManagementReportPage() {
   const [employeeStatus, setEmployeeStatus] =
     useState<EmployeeStatusFilter>('all');
   const [page, setPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(DEFAULT_PAGE_SIZE);
+  const columnRef = useRef<HTMLDivElement>(null);
+  const tableScrollRef = useRef<HTMLDivElement>(null);
+  const tableDragStateRef = useRef({
+    isDragging: false,
+    startX: 0,
+    scrollLeft: 0,
+  });
+  const [visibleColumns, setVisibleColumns] = useState({
+    details: buildVisibleMap(DETAIL_COLUMNS),
+    leave: buildVisibleMap(LEAVE_COLUMNS),
+    tax: buildVisibleMap(TAX_COLUMNS),
+    discipline: buildVisibleMap(DISCIPLINE_COLUMNS),
+  });
 
   const { branches, getAllBranches } = useBranchStore();
   const { departments, getAllDepartments } = useDepartmentStore();
@@ -201,7 +339,7 @@ export default function EmployeeManagementReportPage() {
         employee_status: employeeStatus,
         search: search || undefined,
         page,
-        limit: PAGE_SIZE,
+        limit: itemsPerPage,
       });
 
       if (!isMounted) {
@@ -225,7 +363,132 @@ export default function EmployeeManagementReportPage() {
     return () => {
       isMounted = false;
     };
-  }, [branchId, departmentId, divisionId, employeeStatus, search, page]);
+  }, [branchId, departmentId, divisionId, employeeStatus, search, page, itemsPerPage]);
+
+  useEffect(() => {
+    setShowColumnPanel(false);
+  }, [subTab]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        columnRef.current &&
+        event.target instanceof Node &&
+        !columnRef.current.contains(event.target)
+      ) {
+        setShowColumnPanel(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleMouseMove = (event: MouseEvent) => {
+      const container = tableScrollRef.current;
+
+      if (!container || !tableDragStateRef.current.isDragging) {
+        return;
+      }
+
+      const deltaX = event.clientX - tableDragStateRef.current.startX;
+      container.scrollLeft = tableDragStateRef.current.scrollLeft - deltaX;
+    };
+
+    const handleTouchMove = (event: TouchEvent) => {
+      const container = tableScrollRef.current;
+
+      if (
+        !container ||
+        !tableDragStateRef.current.isDragging ||
+        event.touches.length !== 1
+      ) {
+        return;
+      }
+
+      const deltaX = event.touches[0].clientX - tableDragStateRef.current.startX;
+      container.scrollLeft = tableDragStateRef.current.scrollLeft - deltaX;
+      event.preventDefault();
+    };
+
+    const stopDrag = () => {
+      tableDragStateRef.current.isDragging = false;
+      setIsTableDragging(false);
+      document.body.style.removeProperty('cursor');
+      document.body.style.removeProperty('user-select');
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', stopDrag);
+    window.addEventListener('touchmove', handleTouchMove, { passive: false });
+    window.addEventListener('touchend', stopDrag);
+    window.addEventListener('touchcancel', stopDrag);
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', stopDrag);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', stopDrag);
+      window.removeEventListener('touchcancel', stopDrag);
+    };
+  }, []);
+
+  const isInteractiveDragTarget = (target: EventTarget | null) =>
+    target instanceof HTMLElement &&
+    !!target.closest('button, input, select, textarea, a, label');
+
+  const startTableDrag = (clientX: number) => {
+    const container = tableScrollRef.current;
+
+    if (!container) {
+      return;
+    }
+
+    tableDragStateRef.current = {
+      isDragging: true,
+      startX: clientX,
+      scrollLeft: container.scrollLeft,
+    };
+
+    setIsTableDragging(true);
+    document.body.style.cursor = 'grabbing';
+    document.body.style.userSelect = 'none';
+  };
+
+  const handleTableMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 0) {
+      return;
+    }
+
+    if (isInteractiveDragTarget(event.target)) {
+      return;
+    }
+
+    event.preventDefault();
+    startTableDrag(event.clientX);
+  };
+
+  const endTableDrag = () => {
+    tableDragStateRef.current.isDragging = false;
+    setIsTableDragging(false);
+    document.body.style.removeProperty('cursor');
+    document.body.style.removeProperty('user-select');
+  };
+
+  const handleTableTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (
+      isInteractiveDragTarget(event.target) ||
+      event.touches.length !== 1
+    ) {
+      return;
+    }
+
+    startTableDrag(event.touches[0].clientX);
+  };
 
   const handleSearch = () => {
     setPage(1);
@@ -270,20 +533,11 @@ export default function EmployeeManagementReportPage() {
     setPage(1);
   };
 
-  const getListingColumnCount = () => {
-    switch (subTab) {
-      case 'details':
-        return 28;
-      case 'leave':
-        return 25;
-      case 'tax':
-        return 16;
-      case 'discipline':
-        return 52;
-      default:
-        return 1;
-    }
-  };
+  const currentVisibleColumns = visibleColumns[subTab];
+
+  const getListingColumnCount = () =>
+    LISTING_COLUMN_LABELS[subTab].filter((column) => currentVisibleColumns[column.key])
+      .length;
 
   const getListingTableWidth = () => {
     switch (subTab) {
@@ -303,131 +557,55 @@ export default function EmployeeManagementReportPage() {
   const renderListingHeader = () => {
     if (subTab === 'details') {
       return (
-        <TableRow>
-          <TableHead className="font-bold text-black">Emp Id/Initial</TableHead>
-          <TableHead className="font-bold text-black">First Name</TableHead>
-          <TableHead className="font-bold text-black">Last Name</TableHead>
-          <TableHead className="font-bold text-black">NRIC</TableHead>
-          <TableHead className="font-bold text-black">Religion</TableHead>
-          <TableHead className="font-bold text-black">DOB</TableHead>
-          <TableHead className="font-bold text-black">Job Title</TableHead>
-          <TableHead className="font-bold text-black">Branch</TableHead>
-          <TableHead className="font-bold text-black">Department</TableHead>
-          <TableHead className="font-bold text-black">Division</TableHead>
-          <TableHead className="font-bold text-black">Joined Date</TableHead>
-          <TableHead className="font-bold text-black">Resigned Date</TableHead>
-          <TableHead className="font-bold text-black">Marital Status</TableHead>
-          <TableHead className="font-bold text-black">Spouse Name</TableHead>
-          <TableHead className="font-bold text-black">Spouse NRIC / Passport No</TableHead>
-          <TableHead className="font-bold text-black">Spouse Working Status</TableHead>
-          <TableHead className="font-bold text-black">Spouse Company</TableHead>
-          <TableHead className="font-bold text-black">Spouse Income Tax</TableHead>
-          <TableHead className="font-bold text-black">No of Children below 18</TableHead>
-          <TableHead className="font-bold text-black">No of Children above and 18 (SPM)</TableHead>
-          <TableHead className="font-bold text-black">No of Children above and 18 (Cert)</TableHead>
-          <TableHead className="font-bold text-black">No of Children above and 18 (Diploma/Degree)</TableHead>
-          <TableHead className="font-bold text-black">No of Graduated Children</TableHead>
-          <TableHead className="font-bold text-black">No of Children - Dependent</TableHead>
-          <TableHead className="font-bold text-black">No of Children more or equal to 18 (SPM) - Dependent</TableHead>
-          <TableHead className="font-bold text-black">No of Children more or equal 18 (Cert) - Dependant</TableHead>
-          <TableHead className="font-bold text-black">No of Children more or equal 18 (Diploma/Degree) - Dependant</TableHead>
-          <TableHead className="font-bold text-black">No of Graduated Children - Dependant</TableHead>
+        <TableRow className="bg-slate-50 hover:bg-slate-50">
+          {DETAIL_COLUMNS.map((column) =>
+            currentVisibleColumns[column.key] ? (
+              <TableHead key={column.key}>{column.label}</TableHead>
+            ) : null
+          )}
         </TableRow>
       );
     }
 
     if (subTab === 'leave') {
       return (
-        <TableRow>
-          <TableHead className="font-bold text-black">Emp Id/Initial</TableHead>
-          <TableHead className="font-bold text-black">First Name</TableHead>
-          <TableHead className="font-bold text-black">Last Name</TableHead>
-          <TableHead className="font-bold text-black">NRIC</TableHead>
-          <TableHead className="font-bold text-black">Religion</TableHead>
-          <TableHead className="font-bold text-black">DOB</TableHead>
-          <TableHead className="font-bold text-black">Job Title</TableHead>
-          <TableHead className="font-bold text-black">Branch</TableHead>
-          <TableHead className="font-bold text-black">Department</TableHead>
-          <TableHead className="font-bold text-black">Division</TableHead>
-          <TableHead className="font-bold text-black">Joined Date</TableHead>
-          <TableHead className="font-bold text-black">Confirmed Date</TableHead>
-          <TableHead className="font-bold text-black">Resigned Date</TableHead>
-          <TableHead className="font-bold text-black">Marital Status</TableHead>
-          <TableHead className="font-bold text-black">Year of Service</TableHead>
-          <TableHead className="font-bold text-black">Ranking</TableHead>
-          <TableHead className="font-bold text-black">Annual (used / entitlement)</TableHead>
-          <TableHead className="font-bold text-black">Medical (used / entitlement)</TableHead>
-          <TableHead className="font-bold text-black">Hospitalization (used / entitlement)</TableHead>
-          <TableHead className="font-bold text-black">Compassionate (used / entitlement)</TableHead>
-          <TableHead className="font-bold text-black">Marriage (used / entitlement)</TableHead>
-          <TableHead className="font-bold text-black">Hajj (used / entitlement)</TableHead>
-          <TableHead className="font-bold text-black">Paternity (used / entitlement)</TableHead>
-          <TableHead className="font-bold text-black">Maternity (used / entitlement)</TableHead>
-          <TableHead className="font-bold text-black">Meeting/Seminar (used / entitlement)</TableHead>
+        <TableRow className="bg-slate-50 hover:bg-slate-50">
+          {LEAVE_COLUMNS.map((column) =>
+            currentVisibleColumns[column.key] ? (
+              <TableHead key={column.key}>{column.label}</TableHead>
+            ) : null
+          )}
         </TableRow>
       );
     }
 
     if (subTab === 'tax') {
       return (
-        <>
-          <TableRow>
-            <TableHead rowSpan={2} className="font-bold text-black">No</TableHead>
-            <TableHead rowSpan={2} className="font-bold text-black">Nama Pekerja</TableHead>
-            <TableHead rowSpan={2} className="font-bold text-black">Status Perkahwinan</TableHead>
-            <TableHead rowSpan={2} className="font-bold text-black">Bilangan Anak</TableHead>
-            <TableHead rowSpan={2} className="font-bold text-black">Bil. Anak Bawah 18</TableHead>
-            <TableHead rowSpan={2} className="font-bold text-black">Bil. Anak 18+ SPM</TableHead>
-            <TableHead rowSpan={2} className="font-bold text-black">Bil. Anak 18+ Cert</TableHead>
-            <TableHead rowSpan={2} className="font-bold text-black">Bil. Anak 18+ Diploma / Degree</TableHead>
-            <TableHead rowSpan={2} className="font-bold text-black">Bil. Anak Graduated</TableHead>
-            <TableHead colSpan={2} className="text-center font-bold text-black">Anak 1</TableHead>
-            <TableHead colSpan={2} className="text-center font-bold text-black">Anak 2</TableHead>
-            <TableHead colSpan={2} className="text-center font-bold text-black">Anak 3</TableHead>
-            <TableHead colSpan={2} className="text-center font-bold text-black">Anak 4</TableHead>
-          </TableRow>
-          <TableRow>
-            <TableHead className="font-bold text-black">Nama</TableHead>
-            <TableHead className="font-bold text-black">No. KP</TableHead>
-            <TableHead className="font-bold text-black">Nama</TableHead>
-            <TableHead className="font-bold text-black">No. KP</TableHead>
-            <TableHead className="font-bold text-black">Nama</TableHead>
-            <TableHead className="font-bold text-black">No. KP</TableHead>
-            <TableHead className="font-bold text-black">Nama</TableHead>
-            <TableHead className="font-bold text-black">No. KP</TableHead>
-          </TableRow>
-        </>
+        <TableRow className="bg-slate-50 hover:bg-slate-50">
+          {TAX_COLUMNS.map((column) =>
+            currentVisibleColumns[column.key] ? (
+              <TableHead key={column.key}>{column.label}</TableHead>
+            ) : null
+          )}
+        </TableRow>
       );
     }
 
     return (
-      <>
-        <TableRow>
-          <TableHead rowSpan={2} className="font-bold text-black">Emp ID</TableHead>
-          <TableHead rowSpan={2} className="font-bold text-black">Name</TableHead>
-          {['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map((month) => (
+      <TableRow className="bg-slate-50 hover:bg-slate-50">
+        {DISCIPLINE_COLUMNS.map((column) =>
+          currentVisibleColumns[column.key] ? (
             <TableHead
-              key={month}
-              colSpan={4}
-              className="text-center font-bold text-black"
+              key={column.key}
+              className={cn(
+                column.key === 'total' ? 'text-center' : undefined
+              )}
             >
-              {month}
+              {column.label}
             </TableHead>
-          ))}
-          <TableHead rowSpan={2} className="font-bold text-black">Total</TableHead>
-          <TableHead rowSpan={2} className="font-bold text-black">Summary</TableHead>
-        </TableRow>
-        <TableRow>
-          {MONTH_KEYS.map((month) => (
-            <Fragment key={month}>
-              <TableHead className="font-bold text-black">W1</TableHead>
-              <TableHead className="font-bold text-black">W2</TableHead>
-              <TableHead className="font-bold text-black">W3</TableHead>
-              <TableHead className="font-bold text-black">W4</TableHead>
-            </Fragment>
-          ))}
-        </TableRow>
-      </>
+          ) : null
+        )}
+      </TableRow>
     );
   };
 
@@ -440,116 +618,148 @@ export default function EmployeeManagementReportPage() {
     const discipline = employee.discipline_summary?.monthly_data || {};
 
     if (subTab === 'details') {
+      const cells = [
+        { key: 'employee_no', content: employee.employee_no, className: 'font-medium' },
+        { key: 'first_name', content: employee.first_name || '-' },
+        { key: 'last_name', content: employee.last_name || '-' },
+        { key: 'nric_no', content: employee.nric_no || '-' },
+        { key: 'religion', content: employee.religion || '-' },
+        { key: 'dob', content: formatDate(employee.dob) },
+        { key: 'job_title', content: employee.job_title || '-' },
+        { key: 'branch_name', content: employee.branch_name || '-' },
+        { key: 'department_name', content: employee.department_name || '-' },
+        { key: 'division_name', content: employee.division_name || '-' },
+        { key: 'joined_date', content: formatDate(employee.joined_date) },
+        { key: 'resigned_date', content: formatDate(employee.resigned_date) },
+        { key: 'marital_status', content: employee.marital_status || '-' },
+        { key: 'spouse_name', content: employee.spouse_name || '-' },
+        { key: 'spouse_nric', content: employee.spouse_nric || '-' },
+        { key: 'spouse_working_status', content: employee.spouse_working_status || '-' },
+        { key: 'spouse_company', content: employee.spouse_company || '-' },
+        { key: 'spouse_income_tax', content: employee.spouse_income_tax || employee.tax_no || '-' },
+        { key: 'below18', content: childBreakdown.below18 },
+        { key: 'spm', content: childBreakdown.spm },
+        { key: 'cert', content: childBreakdown.cert },
+        { key: 'diploma_degree', content: childBreakdown.diploma_degree },
+        { key: 'graduated', content: childBreakdown.graduated },
+        { key: 'dependent', content: childBreakdown.dependent },
+        { key: 'dependent_spm', content: childBreakdown.dependent_spm },
+        { key: 'dependent_cert', content: childBreakdown.dependent_cert },
+        { key: 'dependent_diploma_degree', content: childBreakdown.dependent_diploma_degree },
+        { key: 'dependent_graduated', content: childBreakdown.dependent_graduated },
+      ] as const;
+
       return (
         <TableRow key={employee.id}>
-          <TableCell className="font-medium">{employee.employee_no}</TableCell>
-          <TableCell>{employee.first_name || '-'}</TableCell>
-          <TableCell>{employee.last_name || '-'}</TableCell>
-          <TableCell>{employee.nric_no || '-'}</TableCell>
-          <TableCell>{employee.religion || '-'}</TableCell>
-          <TableCell>{formatDate(employee.dob)}</TableCell>
-          <TableCell>{employee.job_title || '-'}</TableCell>
-          <TableCell>{employee.branch_name || '-'}</TableCell>
-          <TableCell>{employee.department_name || '-'}</TableCell>
-          <TableCell>{employee.division_name || '-'}</TableCell>
-          <TableCell>{formatDate(employee.joined_date)}</TableCell>
-          <TableCell>{formatDate(employee.resigned_date)}</TableCell>
-          <TableCell>{employee.marital_status || '-'}</TableCell>
-          <TableCell>{employee.spouse_name || '-'}</TableCell>
-          <TableCell>{employee.spouse_nric || '-'}</TableCell>
-          <TableCell>{employee.spouse_working_status || '-'}</TableCell>
-          <TableCell>{employee.spouse_company || '-'}</TableCell>
-          <TableCell>{employee.spouse_income_tax || employee.tax_no || '-'}</TableCell>
-          <TableCell>{childBreakdown.below18}</TableCell>
-          <TableCell>{childBreakdown.spm}</TableCell>
-          <TableCell>{childBreakdown.cert}</TableCell>
-          <TableCell>{childBreakdown.diploma_degree}</TableCell>
-          <TableCell>{childBreakdown.graduated}</TableCell>
-          <TableCell>{childBreakdown.dependent}</TableCell>
-          <TableCell>{childBreakdown.dependent_spm}</TableCell>
-          <TableCell>{childBreakdown.dependent_cert}</TableCell>
-          <TableCell>{childBreakdown.dependent_diploma_degree}</TableCell>
-          <TableCell>{childBreakdown.dependent_graduated}</TableCell>
+          {cells.map((cell) =>
+            currentVisibleColumns[cell.key] ? (
+              <TableCell key={cell.key} className={cell.className}>
+                {cell.content}
+              </TableCell>
+            ) : null
+          )}
         </TableRow>
       );
     }
 
     if (subTab === 'leave') {
+      const cells = [
+        { key: 'employee_no', content: employee.employee_no, className: 'font-medium' },
+        { key: 'first_name', content: employee.first_name || '-' },
+        { key: 'last_name', content: employee.last_name || '-' },
+        { key: 'nric_no', content: employee.nric_no || '-' },
+        { key: 'religion', content: employee.religion || '-' },
+        { key: 'dob', content: formatDate(employee.dob) },
+        { key: 'job_title', content: employee.job_title || '-' },
+        { key: 'branch_name', content: employee.branch_name || '-' },
+        { key: 'department_name', content: employee.department_name || '-' },
+        { key: 'division_name', content: employee.division_name || '-' },
+        { key: 'joined_date', content: formatDate(employee.joined_date) },
+        { key: 'confirmed_date', content: formatDate(employee.confirmed_date) },
+        { key: 'resigned_date', content: formatDate(employee.resigned_date) },
+        { key: 'marital_status', content: employee.marital_status || '-' },
+        { key: 'tenure_years', content: formatTenure(employee.tenure_years) },
+        { key: 'job_title_grade_level', content: employee.job_title_grade_level || '-' },
+        { key: 'annual', content: getLeaveDisplay(employee.leave_summary?.annual) },
+        { key: 'medical', content: getLeaveDisplay(employee.leave_summary?.medical) },
+        { key: 'hospitalization', content: getLeaveDisplay(employee.leave_summary?.hospitalization) },
+        { key: 'compassionate', content: getLeaveDisplay(employee.leave_summary?.compassionate) },
+        { key: 'marriage', content: getLeaveDisplay(employee.leave_summary?.marriage) },
+        { key: 'hajj', content: getLeaveDisplay(employee.leave_summary?.hajj) },
+        { key: 'paternity', content: getLeaveDisplay(employee.leave_summary?.paternity) },
+        { key: 'maternity', content: getLeaveDisplay(employee.leave_summary?.maternity) },
+        { key: 'meeting_seminar', content: getLeaveDisplay(employee.leave_summary?.meeting_seminar) },
+      ] as const;
+
       return (
         <TableRow key={employee.id}>
-          <TableCell className="font-medium">{employee.employee_no}</TableCell>
-          <TableCell>{employee.first_name || '-'}</TableCell>
-          <TableCell>{employee.last_name || '-'}</TableCell>
-          <TableCell>{employee.nric_no || '-'}</TableCell>
-          <TableCell>{employee.religion || '-'}</TableCell>
-          <TableCell>{formatDate(employee.dob)}</TableCell>
-          <TableCell>{employee.job_title || '-'}</TableCell>
-          <TableCell>{employee.branch_name || '-'}</TableCell>
-          <TableCell>{employee.department_name || '-'}</TableCell>
-          <TableCell>{employee.division_name || '-'}</TableCell>
-          <TableCell>{formatDate(employee.joined_date)}</TableCell>
-          <TableCell>{formatDate(employee.confirmed_date)}</TableCell>
-          <TableCell>{formatDate(employee.resigned_date)}</TableCell>
-          <TableCell>{employee.marital_status || '-'}</TableCell>
-          <TableCell>{formatTenure(employee.tenure_years)}</TableCell>
-          <TableCell>{employee.job_title_grade_level || '-'}</TableCell>
-          <TableCell>{getLeaveDisplay(employee.leave_summary?.annual)}</TableCell>
-          <TableCell>{getLeaveDisplay(employee.leave_summary?.medical)}</TableCell>
-          <TableCell>{getLeaveDisplay(employee.leave_summary?.hospitalization)}</TableCell>
-          <TableCell>{getLeaveDisplay(employee.leave_summary?.compassionate)}</TableCell>
-          <TableCell>{getLeaveDisplay(employee.leave_summary?.marriage)}</TableCell>
-          <TableCell>{getLeaveDisplay(employee.leave_summary?.hajj)}</TableCell>
-          <TableCell>{getLeaveDisplay(employee.leave_summary?.paternity)}</TableCell>
-          <TableCell>{getLeaveDisplay(employee.leave_summary?.maternity)}</TableCell>
-          <TableCell>{getLeaveDisplay(employee.leave_summary?.meeting_seminar)}</TableCell>
+          {cells.map((cell) =>
+            currentVisibleColumns[cell.key] ? (
+              <TableCell key={cell.key} className={cell.className}>
+                {cell.content}
+              </TableCell>
+            ) : null
+          )}
         </TableRow>
       );
     }
 
     if (subTab === 'tax') {
+      const cells = [
+        { key: 'row_no', content: index + 1, className: 'font-medium' },
+        { key: 'employee_name', content: getEmployeeDisplayName(employee) },
+        { key: 'marital_status', content: employee.marital_status || '-' },
+        { key: 'no_of_children', content: employee.no_of_children ?? 0 },
+        { key: 'below18', content: childBreakdown.below18 },
+        { key: 'spm', content: childBreakdown.spm },
+        { key: 'cert', content: childBreakdown.cert },
+        { key: 'diploma_degree', content: childBreakdown.diploma_degree },
+        { key: 'graduated', content: childBreakdown.graduated },
+        { key: 'child_1_name', content: children[0]?.full_name || '-' },
+        { key: 'child_1_nric', content: children[0]?.nric || '-' },
+        { key: 'child_2_name', content: children[1]?.full_name || '-' },
+        { key: 'child_2_nric', content: children[1]?.nric || '-' },
+        { key: 'child_3_name', content: children[2]?.full_name || '-' },
+        { key: 'child_3_nric', content: children[2]?.nric || '-' },
+        { key: 'child_4_name', content: children[3]?.full_name || '-' },
+        { key: 'child_4_nric', content: children[3]?.nric || '-' },
+      ] as const;
+
       return (
         <TableRow key={employee.id}>
-          <TableCell className="font-medium">{index + 1}</TableCell>
-          <TableCell>{employee.employee_name}</TableCell>
-          <TableCell>{employee.marital_status || '-'}</TableCell>
-          <TableCell>{employee.no_of_children ?? 0}</TableCell>
-          <TableCell>{childBreakdown.below18}</TableCell>
-          <TableCell>{childBreakdown.spm}</TableCell>
-          <TableCell>{childBreakdown.cert}</TableCell>
-          <TableCell>{childBreakdown.diploma_degree}</TableCell>
-          <TableCell>{childBreakdown.graduated}</TableCell>
-          <TableCell>{children[0]?.full_name || '-'}</TableCell>
-          <TableCell>{children[0]?.nric || '-'}</TableCell>
-          <TableCell>{children[1]?.full_name || '-'}</TableCell>
-          <TableCell>{children[1]?.nric || '-'}</TableCell>
-          <TableCell>{children[2]?.full_name || '-'}</TableCell>
-          <TableCell>{children[2]?.nric || '-'}</TableCell>
-          <TableCell>{children[3]?.full_name || '-'}</TableCell>
-          <TableCell>{children[3]?.nric || '-'}</TableCell>
+          {cells.map((cell) =>
+            currentVisibleColumns[cell.key] ? (
+              <TableCell key={cell.key} className={cell.className}>
+                {cell.content}
+              </TableCell>
+            ) : null
+          )}
         </TableRow>
       );
     }
 
+    const disciplineCells = [
+      { key: 'employee_no', content: employee.employee_no, className: 'font-medium' },
+      { key: 'employee_name', content: getEmployeeDisplayName(employee) },
+      ...MONTH_KEYS.flatMap((month) => [
+        { key: `${month}_w1`, content: discipline[month]?.[0] ?? 0, className: 'text-center' },
+        { key: `${month}_w2`, content: discipline[month]?.[1] ?? 0, className: 'text-center' },
+        { key: `${month}_w3`, content: discipline[month]?.[2] ?? 0, className: 'text-center' },
+        { key: `${month}_w4`, content: discipline[month]?.[3] ?? 0, className: 'text-center' },
+      ]),
+      { key: 'total', content: employee.discipline_summary?.total ?? 0, className: 'text-center font-medium' },
+      { key: 'summary', content: getDisciplineSummary(employee.discipline_summary?.monthly_data), className: 'text-xs' },
+    ] as const;
+
     return (
       <TableRow key={employee.id}>
-        <TableCell className="font-medium">{employee.employee_no}</TableCell>
-        <TableCell>{employee.employee_name}</TableCell>
-        {MONTH_KEYS.flatMap((month) =>
-          [0, 1, 2, 3].map((weekIndex) => (
-            <TableCell
-              key={`${employee.id}-${month}-${weekIndex}`}
-              className="text-center"
-            >
-              {discipline[month]?.[weekIndex] ?? 0}
+        {disciplineCells.map((cell) =>
+          currentVisibleColumns[cell.key] ? (
+            <TableCell key={cell.key} className={cell.className}>
+              {cell.content}
             </TableCell>
-          ))
+          ) : null
         )}
-        <TableCell className="text-center font-medium">
-          {employee.discipline_summary?.total ?? 0}
-        </TableCell>
-        <TableCell className="text-center text-xs">
-          {getDisciplineSummary(employee.discipline_summary?.monthly_data)}
-        </TableCell>
       </TableRow>
     );
   };
@@ -636,27 +846,30 @@ export default function EmployeeManagementReportPage() {
           </Card>
         </div>
 
-        <Tabs
-          value={activeTab}
-          onValueChange={(value) => setActiveTab(value as MainTab)}
-          className="w-full"
-        >
-          <TabsList className="border bg-slate-100 p-1">
-            <TabsTrigger
-              value="summary"
-              className="px-8 data-[state=active]:bg-[#006684] data-[state=active]:text-white"
-            >
-              Summary
-            </TabsTrigger>
-            <TabsTrigger
-              value="listing"
-              className="border-l px-8 data-[state=active]:bg-[#006684] data-[state=active]:text-white"
-            >
-              Listing
-            </TabsTrigger>
-          </TabsList>
+        <div className={REPORT_TABS_SHELL_CLASS}>
+          <Tabs
+            value={activeTab}
+            onValueChange={(value) => setActiveTab(value as MainTab)}
+            className="w-full"
+          >
+            <div className="sticky top-14 z-30 bg-white shadow-sm">
+              <TabsList className={REPORT_TABS_LIST_CLASS}>
+                <TabsTrigger
+                  value="summary"
+                  className={REPORT_TABS_TRIGGER_CLASS}
+                >
+                  Summary
+                </TabsTrigger>
+                <TabsTrigger
+                  value="listing"
+                  className={REPORT_TABS_TRIGGER_CLASS}
+                >
+                  Listing
+                </TabsTrigger>
+              </TabsList>
+            </div>
 
-          <TabsContent value="summary" className="mt-4 space-y-6">
+          <TabsContent value="summary" className="m-0 space-y-6 p-6">
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
               <Card className="border-slate-200 shadow-sm xl:col-span-5">
                 <CardHeader>
@@ -868,222 +1081,356 @@ export default function EmployeeManagementReportPage() {
             </div>
           </TabsContent>
 
-          <TabsContent value="listing" className="mt-4 min-w-0">
-            <Card className="min-w-0 border-slate-200 shadow-sm">
-              <CardHeader>
+          <TabsContent value="listing" className="m-0 min-w-0">
+            <Card className={cn('min-w-0', REPORT_INNER_CARD_CLASS)}>
+              <CardHeader className="border-b border-slate-200">
                 <CardTitle className="text-lg font-bold text-slate-700">
                   Employee Listing
                 </CardTitle>
               </CardHeader>
-              <CardContent className="min-w-0 space-y-6">
-                <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-2 xl:grid-cols-5">
-                  <div className="xl:col-span-2">
-                    <Label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">
-                      Search Employee
-                    </Label>
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                      <Input
-                        value={draftSearch}
-                        onChange={(event) => setDraftSearch(event.target.value)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter') {
-                            handleSearch();
-                          }
-                        }}
-                        placeholder="Name, employee no, email, branch, department..."
-                        className="pl-9"
-                      />
-                    </div>
-                  </div>
 
-                  <div>
-                    <Label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">
-                      Status
-                    </Label>
-                    <Select
-                      value={employeeStatus}
-                      onValueChange={(value) => {
-                        setEmployeeStatus(value as EmployeeStatusFilter);
+              <div className="sticky top-14 z-40 bg-white shadow-sm">
+                <div className="border-b border-slate-200 p-6">
+                  <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-2 xl:grid-cols-8">
+                    <div className="xl:col-span-2">
+                      <Label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">
+                        Search Employee
+                      </Label>
+                      <div className="relative">
+                        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <Input
+                          value={draftSearch}
+                          onChange={(event) => setDraftSearch(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                              handleSearch();
+                            }
+                          }}
+                          placeholder="Name, employee no, email, branch, department..."
+                          className="pl-9"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <Label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">
+                        Status
+                      </Label>
+                      <Select
+                        value={employeeStatus}
+                        onValueChange={(value) => {
+                          setEmployeeStatus(value as EmployeeStatusFilter);
+                          setPage(1);
+                        }}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="All Status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Status</SelectItem>
+                          <SelectItem value="active">Active</SelectItem>
+                          <SelectItem value="inactive">Inactive</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div>
+                      <Label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">
+                        Branch
+                      </Label>
+                      <Select
+                        value={branchId}
+                        onValueChange={(value) =>
+                          handleFilterChange(setBranchId, value)
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="All Branch" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Branch</SelectItem>
+                          {branches.map((branch) => (
+                            <SelectItem key={branch.id} value={String(branch.id)}>
+                              {branch.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div>
+                      <Label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">
+                        Department
+                      </Label>
+                      <Select
+                        value={departmentId}
+                        onValueChange={(value) =>
+                          handleFilterChange(setDepartmentId, value)
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="All Department" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Department</SelectItem>
+                          {departments.map((department) => (
+                            <SelectItem
+                              key={department.id}
+                              value={String(department.id)}
+                            >
+                              {department.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div>
+                      <Label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">
+                        Division
+                      </Label>
+                      <Select
+                        value={divisionId}
+                        onValueChange={(value) =>
+                          handleFilterChange(setDivisionId, value)
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="All Division" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Division</SelectItem>
+                          {divisions.map((division) => (
+                            <SelectItem
+                              key={division.id}
+                              value={String(division.id)}
+                            >
+                              {division.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <Button
+                      onClick={handleSearch}
+                      className="bg-black text-white hover:bg-slate-800 xl:self-end"
+                    >
+                      Search
+                    </Button>
+                    <Button
+                      onClick={handleExport}
+                      disabled={exporting}
+                      className="bg-[#006684] px-3 text-white hover:bg-[#00506a] xl:self-end"
+                      title="Download to Excel"
+                      aria-label="Download to Excel"
+                    >
+                      {exporting ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <Download className="mr-2 h-4 w-4" />
+                      )}
+                      Excel
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="border-b border-slate-200 px-6 py-4">
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      onClick={() => setSubTab('details')}
+                      className={getSubTabClass(subTab, 'details')}
+                    >
+                      Employee Details
+                    </button>
+                    <button
+                      onClick={() => setSubTab('leave')}
+                      className={getSubTabClass(subTab, 'leave')}
+                    >
+                      Leave Entitlement
+                    </button>
+                    <button
+                      onClick={() => setSubTab('tax')}
+                      className={getSubTabClass(subTab, 'tax')}
+                    >
+                      Income Tax
+                    </button>
+                    <button
+                      onClick={() => setSubTab('discipline')}
+                      className={getSubTabClass(subTab, 'discipline')}
+                    >
+                      Discipline
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-medium text-slate-600">
+                      {pagination
+                        ? `${((pagination.page - 1) * (pagination.limit || itemsPerPage)) + 1}–${Math.min(
+                            pagination.page * (pagination.limit || itemsPerPage),
+                            pagination.total_records
+                          )} of ${pagination.total_records}`
+                        : '0 items'}
+                    </span>
+                    <select
+                      value={itemsPerPage}
+                      onChange={(e) => {
+                        setItemsPerPage(Number(e.target.value));
                         setPage(1);
                       }}
+                      className="h-8 rounded border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
                     >
-                      <SelectTrigger>
-                        <SelectValue placeholder="All Status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Status</SelectItem>
-                        <SelectItem value="active">Active</SelectItem>
-                        <SelectItem value="inactive">Inactive</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      <option value={10}>10 per page</option>
+                      <option value={20}>20 per page</option>
+                      <option value={50}>50 per page</option>
+                      <option value={100}>100 per page</option>
+                    </select>
                   </div>
 
-                  <div>
-                    <Label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">
-                      Branch
-                    </Label>
-                    <Select
-                      value={branchId}
-                      onValueChange={(value) =>
-                        handleFilterChange(setBranchId, value)
-                      }
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setPage((current) => Math.max(1, current - 1))}
+                      disabled={loading || page <= 1}
+                      className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <SelectTrigger>
-                        <SelectValue placeholder="All Branch" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Branch</SelectItem>
-                        {branches.map((branch) => (
-                          <SelectItem key={branch.id} value={String(branch.id)}>
-                            {branch.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                      Previous
+                    </button>
+                    <div className="flex items-center gap-1">
+                      {Array.from(
+                        { length: Math.min(pagination?.total_pages || 1, 5) },
+                        (_, i) => {
+                          const totalPages = pagination?.total_pages || 1;
+                          let pageNum;
 
-                  <div>
-                    <Label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">
-                      Department
-                    </Label>
-                    <Select
-                      value={departmentId}
-                      onValueChange={(value) =>
-                        handleFilterChange(setDepartmentId, value)
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="All Department" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Department</SelectItem>
-                        {departments.map((department) => (
-                          <SelectItem
-                            key={department.id}
-                            value={String(department.id)}
-                          >
-                            {department.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                          if (totalPages <= 5) {
+                            pageNum = i + 1;
+                          } else if (page <= 3) {
+                            pageNum = i + 1;
+                          } else if (page >= totalPages - 2) {
+                            pageNum = totalPages - 4 + i;
+                          } else {
+                            pageNum = page - 2 + i;
+                          }
 
-                  <div>
-                    <Label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">
-                      Division
-                    </Label>
-                    <Select
-                      value={divisionId}
-                      onValueChange={(value) =>
-                        handleFilterChange(setDivisionId, value)
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="All Division" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Division</SelectItem>
-                        {divisions.map((division) => (
-                          <SelectItem key={division.id} value={String(division.id)}>
-                            {division.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    onClick={handleSearch}
-                    className="bg-black text-white hover:bg-slate-800"
-                  >
-                    Search
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      setDraftSearch('');
-                      setSearch('');
-                      setBranchId('all');
-                      setDepartmentId('all');
-                      setDivisionId('all');
-                      setEmployeeStatus('all');
-                      setPage(1);
-                    }}
-                    variant="outline"
-                  >
-                    Reset
-                  </Button>
-                  <Button
-                    onClick={handleExport}
-                    disabled={exporting}
-                    className="bg-[#006684] text-white hover:bg-[#00506a]"
-                  >
-                    {exporting ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <Download className="mr-2 h-4 w-4" />
-                    )}
-                    Download to Excel
-                  </Button>
-                </div>
-
-                <div className="flex flex-wrap gap-3 border-t pt-4">
-                  <button
-                    onClick={() => setSubTab('details')}
-                    className={getSubTabClass(subTab, 'details')}
-                  >
-                    Employee Details
-                  </button>
-                  <button
-                    onClick={() => setSubTab('leave')}
-                    className={getSubTabClass(subTab, 'leave')}
-                  >
-                    Leave Entitlement
-                  </button>
-                  <button
-                    onClick={() => setSubTab('tax')}
-                    className={getSubTabClass(subTab, 'tax')}
-                  >
-                    Income Tax
-                  </button>
-                  <button
-                    onClick={() => setSubTab('discipline')}
-                    className={getSubTabClass(subTab, 'discipline')}
-                  >
-                    Discipline
-                  </button>
-                </div>
-
-                <div className="rounded-md border border-orange-200 bg-[#FFF5F0]/30 p-1">
-                  <div className="bg-white">
-                    <div className="flex items-center justify-between border-b p-3">
-                      <h3 className="font-bold text-slate-800">
-                        List of Employees
-                      </h3>
-                      <p className="text-sm text-slate-500">
-                        {pagination
-                          ? `Showing ${pagination.returned_records} of ${pagination.total_records} employees`
-                          : 'Loading records...'}
-                      </p>
+                          return (
+                            <button
+                              key={pageNum}
+                              onClick={() => setPage(pageNum)}
+                              className={cn(
+                                'h-8 rounded border px-2 py-1 text-xs font-medium transition-colors',
+                                page === pageNum
+                                  ? 'border-blue-600 bg-blue-600 text-white'
+                                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                              )}
+                            >
+                              {pageNum}
+                            </button>
+                          );
+                        }
+                      )}
                     </div>
+                    <button
+                      onClick={() =>
+                        setPage((current) =>
+                          pagination?.total_pages
+                            ? Math.min(pagination.total_pages, current + 1)
+                            : current + 1
+                        )
+                      }
+                      disabled={
+                        loading ||
+                        (!!pagination?.total_pages && page >= pagination.total_pages)
+                      }
+                      className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Next
+                    </button>
+                    <div className="relative" ref={columnRef}>
+                      <button
+                        onClick={() => setShowColumnPanel((open) => !open)}
+                        className="h-8 w-8 rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                        title="Column settings"
+                      >
+                        <Columns3 className="h-4 w-4" />
+                      </button>
 
+                      {showColumnPanel && (
+                        <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-lg border border-slate-200 bg-white shadow-lg">
+                          <div className="border-b border-slate-200 px-4 py-3">
+                            <p className="text-xs font-semibold text-slate-700">Visible Columns</p>
+                          </div>
+                          <div className="max-h-80 space-y-2 overflow-y-auto px-4 py-3">
+                            {LISTING_COLUMN_LABELS[subTab].map((column) => (
+                              <label
+                                key={column.key}
+                                className="flex cursor-pointer items-center gap-2"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={currentVisibleColumns[column.key]}
+                                  onChange={() => {
+                                    setVisibleColumns((prev) => ({
+                                      ...prev,
+                                      [subTab]: {
+                                        ...prev[subTab],
+                                        [column.key]: !prev[subTab][column.key],
+                                      },
+                                    }));
+                                  }}
+                                  className="h-4 w-4 rounded border-slate-300"
+                                />
+                                <span className="text-xs text-slate-700">{column.label}</span>
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <CardContent className="min-w-0 p-0">
+                <div className={REPORT_LISTING_SHELL_CLASS}>
+                  <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+                    <h3 className="font-bold text-slate-800">
+                      List of Employees
+                    </h3>
+                    <p className="text-sm text-slate-500">
+                      {pagination
+                        ? `Showing ${pagination.returned_records} of ${pagination.total_records} employees`
+                        : 'Loading records...'}
+                    </p>
+                  </div>
+
+                  <div
+                    ref={tableScrollRef}
+                    className={cn(
+                      'w-full max-w-full overflow-x-auto overflow-y-hidden touch-pan-y',
+                      isTableDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
+                    )}
+                    onDragStart={(event) => event.preventDefault()}
+                    onMouseDown={handleTableMouseDown}
+                    onTouchStart={handleTableTouchStart}
+                    onTouchEnd={endTableDrag}
+                    onTouchCancel={endTableDrag}
+                  >
                     <table
                       className={cn(
-                        'caption-bottom text-sm w-max whitespace-nowrap',
+                        'caption-bottom text-sm w-max whitespace-nowrap [&_td]:align-middle [&_th]:whitespace-nowrap',
                         getListingTableWidth()
                       )}
                     >
-                      <TableHeader className="bg-[#FDE2D4]">
+                      <TableHeader>
                         {renderListingHeader()}
                       </TableHeader>
                       <TableBody>
                         {loading ? (
                           <TableRow>
                             <TableCell
-                              colSpan={getListingColumnCount()}
+                              colSpan={Math.max(getListingColumnCount(), 1)}
                               className="py-10 text-center text-slate-400"
                             >
                               <Loader2 className="mx-auto h-5 w-5 animate-spin" />
@@ -1096,7 +1443,7 @@ export default function EmployeeManagementReportPage() {
                         ) : (
                           <TableRow>
                             <TableCell
-                              colSpan={getListingColumnCount()}
+                              colSpan={Math.max(getListingColumnCount(), 1)}
                               className="py-10 text-center text-slate-400"
                             >
                               {buildListingMessage(subTab)}
@@ -1107,42 +1454,11 @@ export default function EmployeeManagementReportPage() {
                     </table>
                   </div>
                 </div>
-
-                <div className="flex flex-col items-start justify-between gap-3 border-t pt-4 text-sm text-slate-500 md:flex-row md:items-center">
-                  <p>
-                    Page {pagination?.page || page} of{' '}
-                    {pagination?.total_pages || 1}
-                  </p>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      onClick={() => setPage((current) => Math.max(1, current - 1))}
-                      disabled={loading || page <= 1}
-                    >
-                      Previous
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        setPage((current) =>
-                          pagination?.total_pages
-                            ? Math.min(pagination.total_pages, current + 1)
-                            : current + 1
-                        )
-                      }
-                      disabled={
-                        loading ||
-                        !!pagination?.total_pages && page >= pagination.total_pages
-                      }
-                    >
-                      Next
-                    </Button>
-                  </div>
-                </div>
               </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
+        </div>
 
         <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
           <Card className="border-slate-200 shadow-sm">

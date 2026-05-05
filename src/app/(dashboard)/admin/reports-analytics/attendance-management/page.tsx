@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DateRange } from 'react-day-picker';
 import {
   CalendarIcon,
+  ChevronLeft,
   ChevronRight,
   Download,
   Search,
@@ -139,23 +140,23 @@ interface AttendanceReportState {
 
 type AttendanceReportRequest =
   | {
-      year: number;
-      month: number;
-      page?: number;
-      employee_id?: number;
-      department_id?: number;
-      branch_id?: number;
-      division_id?: number;
-    }
+    year: number;
+    month: number;
+    page?: number;
+    employee_id?: number;
+    department_id?: number;
+    branch_id?: number;
+    division_id?: number;
+  }
   | {
-      start_date: string;
-      end_date: string;
-      page?: number;
-      employee_id?: number;
-      department_id?: number;
-      branch_id?: number;
-      division_id?: number;
-    };
+    start_date: string;
+    end_date: string;
+    page?: number;
+    employee_id?: number;
+    department_id?: number;
+    branch_id?: number;
+    division_id?: number;
+  };
 
 const MALAYSIA_TIMEZONE = 'Asia/Kuala_Lumpur';
 const REQUIRED_WORK_MINUTES = 8 * 60;
@@ -175,11 +176,61 @@ const SLOT_DEFINITIONS = [
   { key: '1701', label: '17:01-18:00', start: 17 * 60 + 1, end: 18 * 60 },
   { key: 'after1800', label: '> 18:00', start: 18 * 60 + 1, end: 24 * 60 },
 ] as const;
+const REPORT_TABS_LIST_CLASS =
+  'h-auto w-full justify-start rounded-none border-b border-slate-200 bg-white p-0';
+const REPORT_TABS_TRIGGER_CLASS =
+  'rounded-none border-b-2 border-transparent px-6 py-4 text-sm font-medium text-slate-600 shadow-none data-[state=active]:border-blue-600 data-[state=active]:bg-white data-[state=active]:text-blue-600';
+const REPORT_TABS_SHELL_CLASS = 'rounded-lg border border-slate-200 bg-white';
+const REPORT_INNER_CARD_CLASS = 'rounded-none border-0 bg-transparent shadow-none';
+const REPORT_TABLE_WRAPPER_CLASS =
+  'overflow-x-auto rounded-lg border border-slate-200 bg-white';
+const REPORT_TABLE_ROW_CLASS = 'border-slate-200 bg-slate-50 hover:bg-slate-50';
 
 const attendanceReportRequestCache = new Map<
   string,
   Promise<AttendanceManagementReportData>
 >();
+
+
+// Place this right after buildNodeStats, at module level (outside the component)
+const synthesizeRecordsForDateRange = (
+  detailItems: AttendanceManagementDetailItem[],
+  startDate: string,
+  endDate: string,
+  policies: Record<string, AttendanceManagementPolicy> | undefined,
+  employeeIdLookup: Map<number, Employee>,
+  employeeNoLookup: Map<string, Employee>
+): AttendanceRecord[] => {
+  const dates = getDatesInRange(startDate, endDate);
+
+  return detailItems.flatMap((item) => {
+    const policyId = item.applied_policy_id || 'default';
+    const policy = policies?.[policyId];
+
+    const punchByDate = new Map<string, AttendanceManagementPunchItem>(
+      (item.punch_items || []).map((p) => [p.work_date, p])
+    );
+
+    return dates
+      .filter((date) => {
+        if (!policy) return true;
+        const weekdayKey = getPolicyWeekdayKey(date);
+        return policy.work_days.includes(weekdayKey);
+      })
+      .map((date) => {
+        const existingPunch = punchByDate.get(date);
+        const syntheticPunch: AttendanceManagementPunchItem = existingPunch ?? {
+          work_date: date,
+          first_punch: '-',
+          last_punch: '-',
+          working_minutes: 0,
+          late_minutes: 0,
+          status: 'Absent',
+        };
+        return normalizeAttendanceRecord(item, syntheticPunch, employeeIdLookup, employeeNoLookup);
+      });
+  });
+};
 
 const buildAttendanceRequestKey = (body: AttendanceReportRequest) =>
   JSON.stringify(
@@ -444,11 +495,11 @@ const normalizeAttendanceRecord = (
     initials: linkedEmployee
       ? getInitials(linkedEmployee)
       : safeEmployeeName
-          .split(' ')
-          .filter(Boolean)
-          .map((part) => part[0]?.toUpperCase() || '')
-          .join('')
-          .slice(0, 2),
+        .split(' ')
+        .filter(Boolean)
+        .map((part) => part[0]?.toUpperCase() || '')
+        .join('')
+        .slice(0, 2),
     branchName: item.branch_name || linkedEmployee?.branch_name || 'Unassigned',
     divisionName: item.division_name || linkedEmployee?.division_name || 'Unassigned',
     departmentName:
@@ -677,7 +728,82 @@ export default function AttendanceManagementPage() {
   const [expandedBranches, setExpandedBranches] = useState<string[]>([]);
   const [expandedDivisions, setExpandedDivisions] = useState<string[]>([]);
   const [expandedEmployees, setExpandedEmployees] = useState<string[]>([]);
+  // refs
+  const listingTableRef = useRef<HTMLDivElement>(null);
+  const isTableDragging = useRef(false); // no useState needed
+  const tableDragStateRef = useRef({ isDragging: false, startX: 0, scrollLeft: 0 });
+  const [isDraggingState, setIsDraggingState] = useState(false);
 
+  // useEffect for window listeners (add after your other useEffects)
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!tableDragStateRef.current.isDragging || !listingTableRef.current) return;
+      const delta = e.clientX - tableDragStateRef.current.startX;
+      listingTableRef.current.scrollLeft = tableDragStateRef.current.scrollLeft - delta;
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!tableDragStateRef.current.isDragging || !listingTableRef.current || e.touches.length !== 1) return;
+      const delta = e.touches[0].clientX - tableDragStateRef.current.startX;
+      listingTableRef.current.scrollLeft = tableDragStateRef.current.scrollLeft - delta;
+      e.preventDefault();
+    };
+
+    const stopDrag = () => {
+      tableDragStateRef.current.isDragging = false;
+      setIsDraggingState(false);
+      document.body.style.removeProperty('cursor');
+      document.body.style.removeProperty('user-select');
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', stopDrag);
+    window.addEventListener('touchmove', handleTouchMove, { passive: false });
+    window.addEventListener('touchend', stopDrag);
+    window.addEventListener('touchcancel', stopDrag);
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', stopDrag);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', stopDrag);
+      window.removeEventListener('touchcancel', stopDrag);
+    };
+  }, []);
+
+  const isInteractiveDragTarget = (target: EventTarget | null) =>
+    target instanceof HTMLElement &&
+    !!target.closest('button, input, select, textarea, a, label');
+
+  const handleTableMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || isInteractiveDragTarget(e.target)) return;
+    e.preventDefault();
+    tableDragStateRef.current = {
+      isDragging: true,
+      startX: e.clientX,
+      scrollLeft: listingTableRef.current?.scrollLeft ?? 0,
+    };
+    setIsDraggingState(true);
+    document.body.style.cursor = 'grabbing';
+    document.body.style.userSelect = 'none';
+  };
+
+  const handleTableTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (isInteractiveDragTarget(e.target) || e.touches.length !== 1) return;
+    tableDragStateRef.current = {
+      isDragging: true,
+      startX: e.touches[0].clientX,
+      scrollLeft: listingTableRef.current?.scrollLeft ?? 0,
+    };
+    setIsDraggingState(true);
+  };
+
+  const endTableDrag = () => {
+    tableDragStateRef.current.isDragging = false;
+    setIsDraggingState(false);
+    document.body.style.removeProperty('cursor');
+    document.body.style.removeProperty('user-select');
+  };
   useEffect(() => {
     getAllEmployees();
     getAllBranches();
@@ -718,7 +844,7 @@ export default function AttendanceManagementPage() {
       if (!response.ok) {
         throw new Error(
           (response.data as { message?: string } | null)?.message ||
-            'Failed to fetch attendance report'
+          'Failed to fetch attendance report'
         );
       }
 
@@ -865,39 +991,23 @@ export default function AttendanceManagementPage() {
         employee.employee_no.toLowerCase() === appliedListingEmployeeNo.toLowerCase()
     );
     let ignore = false;
-
+  
     const run = async () => {
       setListingLoading(true);
       try {
         const body =
           appliedListingDateFilter === 'specific_month'
             ? (() => {
-                const [year, month] = appliedListingSpecificMonth
-                  .split('-')
-                  .map(Number);
-                return {
-                  year,
-                  month,
-                  page: appliedListingPage,
-                  employee_id: exactEmployee?.id,
-                  branch_id: appliedListingBranchId
-                    ? Number(appliedListingBranchId)
-                    : undefined,
-                  division_id: appliedListingDivisionId
-                    ? Number(appliedListingDivisionId)
-                    : undefined,
-                  department_id: appliedListingDepartmentId
-                    ? Number(appliedListingDepartmentId)
-                    : undefined,
-              };
-            })()
-          : {
-              start_date: listingRange.start,
-              end_date: listingRange.end,
-              page: appliedListingPage,
-              employee_id: exactEmployee?.id,
-              branch_id: appliedListingBranchId
-                ? Number(appliedListingBranchId)
+              const [year, month] = appliedListingSpecificMonth
+                .split('-')
+                .map(Number);
+              return {
+                year,
+                month,
+                page: appliedListingPage,
+                employee_id: exactEmployee?.id,
+                branch_id: appliedListingBranchId
+                  ? Number(appliedListingBranchId)
                   : undefined,
                 division_id: appliedListingDivisionId
                   ? Number(appliedListingDivisionId)
@@ -906,6 +1016,22 @@ export default function AttendanceManagementPage() {
                   ? Number(appliedListingDepartmentId)
                   : undefined,
               };
+            })()
+            : {
+              start_date: listingRange.start,
+              end_date: listingRange.end,
+              page: appliedListingPage,
+              employee_id: exactEmployee?.id,
+              branch_id: appliedListingBranchId
+                ? Number(appliedListingBranchId)
+                : undefined,
+              division_id: appliedListingDivisionId
+                ? Number(appliedListingDivisionId)
+                : undefined,
+              department_id: appliedListingDepartmentId
+                ? Number(appliedListingDepartmentId)
+                : undefined,
+            };
 
         const data = await fetchAttendanceReport(body);
         if (ignore) {
@@ -973,39 +1099,84 @@ export default function AttendanceManagementPage() {
     [summaryRange.end, summaryRange.start]
   );
 
-  const listingRecords = useMemo(
-    () =>
-      listingReport.detailItems
-        .filter((item) =>
-          appliedListingEmployeeNo
-            ? (item.employee_no || '')
-                .toLowerCase()
-                .includes(appliedListingEmployeeNo.toLowerCase())
-            : true
-        )
-        .flatMap((item) =>
-          (item.punch_items || []).map((punchItem) =>
-            normalizeAttendanceRecord(
-              item,
-              punchItem,
-              employeeIdLookup,
-              employeeNoLookup
-            )
-          )
-        )
-        .sort((left, right) => {
-          if (right.workDate !== left.workDate) {
-            return right.workDate.localeCompare(left.workDate);
-          }
-          return (left.employeeNo || '').localeCompare(right.employeeNo || '');
-        }),
-    [
-      appliedListingEmployeeNo,
-      employeeIdLookup,
-      employeeNoLookup,
-      listingReport.detailItems,
-    ]
+  const synthesizeRecordsForDateRange = (
+  detailItems: AttendanceManagementDetailItem[],
+  startDate: string,
+  endDate: string,
+  policies: Record<string, AttendanceManagementPolicy> | undefined,
+  employeeIdLookup: Map<number, Employee>,
+  employeeNoLookup: Map<string, Employee>
+): AttendanceRecord[] => {
+  const dates = getDatesInRange(startDate, endDate);
+  
+  return detailItems.flatMap((item) => {
+    const policyId = item.applied_policy_id || 'default';
+    const policy = policies?.[policyId];
+    
+    // Build a map of existing punch items by work_date
+    const punchByDate = new Map<string, AttendanceManagementPunchItem>(
+      (item.punch_items || []).map((p) => [p.work_date, p])
+    );
+    
+    return dates
+      .filter((date) => {
+        // Skip non-working days per policy
+        if (!policy) return true;
+        const weekdayKey = getPolicyWeekdayKey(date);
+        return policy.work_days.includes(weekdayKey);
+      })
+      .map((date) => {
+        const existingPunch = punchByDate.get(date);
+        const syntheticPunch: AttendanceManagementPunchItem = existingPunch ?? {
+          work_date: date,
+          first_punch: '-',
+          last_punch: '-',
+          working_minutes: 0,
+          late_minutes: 0,
+          status: 'Absent',
+        };
+        return normalizeAttendanceRecord(item, syntheticPunch, employeeIdLookup, employeeNoLookup);
+      });
+  });
+};
+
+// Add this BEFORE the listingRecords useMemo
+const listingEffectiveRange = useMemo(() => {
+  if (appliedListingDateFilter === 'specific_month') {
+    return getMonthRange(appliedListingSpecificMonth);
+  }
+  return listingRange;
+}, [appliedListingDateFilter, appliedListingSpecificMonth, listingRange]);
+
+const listingRecords = useMemo(() => {
+  const filtered = listingReport.detailItems.filter((item) =>
+    appliedListingEmployeeNo
+      ? (item.employee_no || '').toLowerCase().includes(appliedListingEmployeeNo.toLowerCase())
+      : true
   );
+
+  const { start, end } = listingEffectiveRange;
+  if (!start || !end) return [];
+
+  return synthesizeRecordsForDateRange(
+    filtered,
+    start,
+    end,
+    listingReport.policies,
+    employeeIdLookup,
+    employeeNoLookup
+  ).sort((left, right) => {
+    if (right.workDate !== left.workDate) return right.workDate.localeCompare(left.workDate);
+    return (left.employeeNo || '').localeCompare(right.employeeNo || '');
+  });
+}, [
+  appliedListingEmployeeNo,
+  employeeIdLookup,
+  employeeNoLookup,
+  listingEffectiveRange,
+  listingReport.detailItems,
+  listingReport.policies,
+]);
 
   const summaryRecords = useMemo(
     () =>
@@ -1028,8 +1199,8 @@ export default function AttendanceManagementPage() {
         .filter((item) =>
           appliedListingEmployeeNo
             ? (item.employee_no || '')
-                .toLowerCase()
-                .includes(appliedListingEmployeeNo.toLowerCase())
+              .toLowerCase()
+              .includes(appliedListingEmployeeNo.toLowerCase())
             : true
         )
         .map((item) => {
@@ -1060,9 +1231,9 @@ export default function AttendanceManagementPage() {
             records.length === 0
               ? 0
               : Math.round(
-                  records.reduce((total, record) => total + record.workMinutes, 0) /
-                    records.length
-                );
+                records.reduce((total, record) => total + record.workMinutes, 0) /
+                records.length
+              );
 
           return {
             key: `${item.employee_id}-${item.employee_no}`,
@@ -1132,7 +1303,7 @@ export default function AttendanceManagementPage() {
       present: present || Math.max((cards?.total_records || 0) - (cards?.late_arrivals || 0), 0),
       absent: absent || Math.max(
         (cards?.total_records || 0) -
-          Math.round(((cards?.attendance_rate || 0) / 100) * (cards?.total_records || 0)),
+        Math.round(((cards?.attendance_rate || 0) / 100) * (cards?.total_records || 0)),
         0
       ),
       late: late || cards?.late_arrivals || 0,
@@ -1197,12 +1368,12 @@ export default function AttendanceManagementPage() {
     });
   }, [summaryDates, summaryRecords, summaryReport.policies]);
 
-  useEffect(() => {
-    setExpandedBranches(summaryTree.map((node) => node.key));
-    setExpandedDivisions(
-      summaryTree.flatMap((node) => node.children?.map((child) => child.key) || [])
-    );
-  }, [summaryTree]);
+  // useEffect(() => {
+  //   setExpandedBranches(summaryTree.map((node) => node.key));
+  //   setExpandedDivisions(
+  //     summaryTree.flatMap((node) => node.children?.map((child) => child.key) || [])
+  //   );
+  // }, [summaryTree]);
 
   useEffect(() => {
     setExpandedEmployees((current) => {
@@ -1352,6 +1523,43 @@ export default function AttendanceManagementPage() {
     listingRange.start,
   ]);
 
+  const listingPagination = listingReport.pagination;
+  const listingPageNumbers = useMemo(() => {
+    const totalPages = listingPagination?.total_pages || 1;
+    const currentPage = listingPagination?.page || 1;
+    const visibleCount = Math.min(totalPages, 5);
+
+    return Array.from({ length: visibleCount }, (_, index) => {
+      if (totalPages <= 5) {
+        return index + 1;
+      }
+
+      if (currentPage <= 3) {
+        return index + 1;
+      }
+
+      if (currentPage >= totalPages - 2) {
+        return totalPages - 4 + index;
+      }
+
+      return currentPage - 2 + index;
+    });
+  }, [listingPagination?.page, listingPagination?.total_pages]);
+
+  const listingPaginationLabel = useMemo(() => {
+    if (!listingPagination || listingPagination.total === 0) {
+      return '0 items';
+    }
+
+    const start = (listingPagination.page - 1) * listingPagination.per_page + 1;
+    const end = Math.min(
+      listingPagination.page * listingPagination.per_page,
+      listingPagination.total
+    );
+
+    return `${start}–${end} of ${listingPagination.total}`;
+  }, [listingPagination]);
+
   const toggleBranch = (key: string) => {
     setExpandedBranches((current) =>
       current.includes(key)
@@ -1375,482 +1583,62 @@ export default function AttendanceManagementPage() {
         : [...current, key]
     );
   };
-
+console.log('listingRange', listingRange);
+console.log('listingReport.detailItems', listingReport.detailItems);
+console.log('listingRecords', listingRecords);
   return (
-    <div className="min-h-screen bg-background">
-      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="px-6 py-4">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              {/* <Button
-                variant="outline"
-                size="sm"
-                onClick={() => router.push('/reports-analytics')}
-              >
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back
-              </Button> */}
-              <div>
-                <h1 className="text-xl font-semibold">Attendance Management</h1>
-                <p className="text-sm text-muted-foreground">
-                  Summary and listing based on the Malaysia office memo schedule
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
+    <div className="space-y-6 p-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Attendance Management</h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Summary and listing based on the Malaysia office memo schedule
+        </p>
       </div>
 
-      <div className="space-y-6 p-6">
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid h-auto w-fit grid-cols-2 rounded-xl bg-slate-100 p-1">
-            <TabsTrigger
-              value="summary"
-              className="min-w-[160px] rounded-lg border border-transparent px-8 py-2.5 text-sm font-semibold text-slate-700 data-[state=active]:border-slate-900 data-[state=active]:bg-slate-950 data-[state=active]:text-white"
-            >
-              Summary
-            </TabsTrigger>
-            <TabsTrigger
-              value="listing"
-              className="min-w-[160px] rounded-lg border border-transparent px-8 py-2.5 text-sm font-semibold text-slate-700 data-[state=active]:border-slate-900 data-[state=active]:bg-slate-950 data-[state=active]:text-white"
-            >
-              Listing
-            </TabsTrigger>
-          </TabsList>
+      <div className="space-y-6">
+        <div className={REPORT_TABS_SHELL_CLASS}>
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <div className="sticky top-14 z-20 bg-white">
+              <TabsList className={REPORT_TABS_LIST_CLASS}>
+                <TabsTrigger
+                  value="summary"
+                  className={cn('min-w-[140px]', REPORT_TABS_TRIGGER_CLASS)}
+                >
+                  Summary
+                </TabsTrigger>
+                <TabsTrigger
+                  value="listing"
+                  className={cn('min-w-[140px]', REPORT_TABS_TRIGGER_CLASS)}
+                >
+                  Listing
+                </TabsTrigger>
+              </TabsList>
+            </div>
 
-          <TabsContent value="summary" className="mt-4">
-            <Card className="border-slate-200 shadow-sm">
-              <CardHeader className="pb-4">
-                <CardTitle className="text-xl">Summary Section</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-8">
-                <div className="grid gap-4 xl:grid-cols-[1.1fr_1fr_1fr_1fr_auto]">
-                  <div className="space-y-2">
-                    <Label>Month Year</Label>
-                    <Input
-                      type="month"
-                      value={summaryMonth}
-                      onChange={(event) => setSummaryMonth(event.target.value)}
-                      className="h-11"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Branch</Label>
-                    <Select
-                      value={summaryBranchId || 'all'}
-                      onValueChange={(value) =>
-                        setSummaryBranchId(value === 'all' ? '' : value)
-                      }
-                    >
-                      <SelectTrigger className="h-11">
-                        <SelectValue placeholder="All Branch" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Branch</SelectItem>
-                        {branches.map((branch) => (
-                          <SelectItem key={branch.id} value={branch.id.toString()}>
-                            {branch.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Division</Label>
-                    <Select
-                      value={summaryDivisionId || 'all'}
-                      onValueChange={(value) =>
-                        setSummaryDivisionId(value === 'all' ? '' : value)
-                      }
-                    >
-                      <SelectTrigger className="h-11">
-                        <SelectValue placeholder="All Division" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Division</SelectItem>
-                        {divisions.map((division) => (
-                          <SelectItem key={division.id} value={division.id.toString()}>
-                            {division.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Department</Label>
-                    <Select
-                      value={summaryDepartmentId || 'all'}
-                      onValueChange={(value) =>
-                        setSummaryDepartmentId(value === 'all' ? '' : value)
-                      }
-                    >
-                      <SelectTrigger className="h-11">
-                        <SelectValue placeholder="All Department" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Department</SelectItem>
-                        {departments.map((department) => (
-                          <SelectItem
-                            key={department.id}
-                            value={department.id.toString()}
-                          >
-                            {department.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex items-end">
-                    <Button
-                      onClick={handleSummarySearch}
-                      disabled={summaryLoading}
-                      className="h-11 min-w-[120px] bg-slate-950 text-white hover:bg-slate-800"
-                    >
-                      {summaryLoading ? 'Loading...' : 'Search'}
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                  <SummaryMetricCard
-                    label="Present %"
-                    value={`${summaryMetrics.presentPct}%`}
-                    helper={`${summaryMetrics.present} on-time records`}
-                  />
-                  <SummaryMetricCard
-                    label="Absent %"
-                    value={`${summaryMetrics.absentPct}%`}
-                    helper={`${summaryMetrics.absent} absent records`}
-                  />
-                  <SummaryMetricCard
-                    label="Late %"
-                    value={`${summaryMetrics.latePct}%`}
-                    helper={`${summaryMetrics.late} late records`}
-                  />
-                  <SummaryMetricCard
-                    label="On Leave %"
-                    value={`${summaryMetrics.onLeavePct}%`}
-                    helper={`${summaryMetrics.onLeave} leave records`}
-                  />
-                </div>
-
-                <div className="space-y-4">
-                  <div>
-                    <h2 className="text-xl font-semibold tracking-tight text-slate-950">
-                      Monthly Attendance Breakdown
-                    </h2>
-                    <p className="mt-1 text-sm text-slate-500">
-                      Daily view: green = normal, red = high absence, yellow = high late,
-                      blue = non-working day by policy
-                    </p>
-                  </div>
-
-                  <div className="overflow-x-auto rounded-xl border">
-                    <div className="min-w-[1100px]">
-                      <div className="grid grid-cols-[320px_90px_90px_90px_90px_minmax(0,1fr)] border-b bg-slate-50 text-sm font-semibold text-slate-700">
-                        <div className="p-4">Branch / Division / Department</div>
-                        <div className="p-4 text-center">Present</div>
-                        <div className="p-4 text-center">Absent</div>
-                        <div className="p-4 text-center">Late</div>
-                        <div className="p-4 text-center">%</div>
-                        <div className="p-4">Daily View</div>
-                      </div>
-
-                      {summaryRows.length === 0 ? (
-                        <div className="p-10 text-center text-sm text-slate-500">
-                          No summary records available for the selected filters.
-                        </div>
-                      ) : (
-                        summaryRows.map((row) => {
-                          const isBranch = row.level === 0;
-                          const isDivision = row.level === 1;
-                          const canExpand = Boolean(row.children?.length);
-                          const expanded = isBranch
-                            ? expandedBranches.includes(row.key)
-                            : expandedDivisions.includes(row.key);
-                          const presentRate =
-                            row.total === 0 ? 0 : Math.round((row.present / row.total) * 100);
-
-                          return (
-                            <div
-                              key={row.key}
-                              className={cn(
-                                'grid grid-cols-[320px_90px_90px_90px_90px_minmax(0,1fr)] items-center border-b last:border-b-0',
-                                isBranch
-                                  ? 'bg-white'
-                                  : isDivision
-                                    ? 'bg-slate-50/60'
-                                    : 'bg-white'
-                              )}
-                            >
-                              <div className="p-4">
-                                <div
-                                  className="flex items-center gap-2"
-                                  style={{ paddingLeft: `${row.level * 24}px` }}
-                                >
-                                  {canExpand ? (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        isBranch
-                                          ? toggleBranch(row.key)
-                                          : toggleDivision(row.key)
-                                      }
-                                      className="rounded p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-                                    >
-                                      <ChevronRight
-                                        className={cn(
-                                          'h-4 w-4 transition-transform',
-                                          expanded && 'rotate-90'
-                                        )}
-                                      />
-                                    </button>
-                                  ) : (
-                                    <span className="w-6 text-center text-slate-300">-</span>
-                                  )}
-                                  <span
-                                    className={cn(
-                                      'truncate',
-                                      row.level === 0
-                                        ? 'font-semibold text-slate-950'
-                                        : row.level === 1
-                                          ? 'font-medium text-slate-800'
-                                          : 'text-slate-700'
-                                    )}
-                                  >
-                                    {row.label}
-                                  </span>
-                                </div>
-                              </div>
-                              <div className="p-4 text-center font-medium">{row.present}</div>
-                              <div className="p-4 text-center font-medium">{row.absent}</div>
-                              <div className="p-4 text-center font-medium">{row.late}</div>
-                              <div className="p-4 text-center font-medium">{presentRate}</div>
-                              <div className="p-4">
-                                <div className="flex gap-1">
-                                  {row.daily.map((day) => (
-                                    <HoverCard
-                                      key={`${row.key}-${day.date}`}
-                                      openDelay={120}
-                                      closeDelay={80}
-                                    >
-                                      <HoverCardTrigger asChild>
-                                        <button
-                                          type="button"
-                                          className={cn(
-                                            'h-7 w-2.5 rounded-full transition hover:scale-110 focus:outline-none focus:ring-2 focus:ring-slate-400',
-                                            getDailyTone(day)
-                                          )}
-                                          aria-label={`Attendance details for ${formatDayName(day.date)}, ${formatDisplayDate(day.date)}`}
-                                        />
-                                      </HoverCardTrigger>
-                                      <HoverCardContent
-                                        align="center"
-                                        side="top"
-                                        className="w-56 border-slate-200 p-3"
-                                      >
-                                        <div className="space-y-2">
-                                          <div>
-                                            <p className="text-sm font-semibold text-slate-950">
-                                              Attendance Details
-                                            </p>
-                                            <p className="text-xs text-slate-500">
-                                              {formatDayName(day.date)}
-                                            </p>
-                                            <p className="text-xs text-slate-500">
-                                              {formatDisplayDate(day.date)}
-                                            </p>
-                                          </div>
-                                          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                                            <span className="text-slate-500">Present</span>
-                                            <span className="text-right font-medium text-slate-900">
-                                              {day.present}
-                                            </span>
-                                            <span className="text-slate-500">Absent</span>
-                                            <span className="text-right font-medium text-slate-900">
-                                              {day.absent}
-                                            </span>
-                                            <span className="text-slate-500">Late</span>
-                                            <span className="text-right font-medium text-slate-900">
-                                              {day.late}
-                                            </span>
-                                            <span className="text-slate-500">Day Type</span>
-                                            <span className="text-right font-medium text-slate-900">
-                                              {day.isNonWorkingDay ? 'Non-working' : 'Working'}
-                                            </span>
-                                            <span className="text-slate-500">%</span>
-                                            <span className="text-right font-medium text-slate-900">
-                                              {getPresentPercentage(day)}%
-                                            </span>
-                                          </div>
-                                        </div>
-                                      </HoverCardContent>
-                                    </HoverCard>
-                                  ))}
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="listing" className="mt-4">
-            <Card className="border-slate-200 shadow-sm">
-              <CardHeader className="pb-4">
-                <CardTitle className="text-xl">Listing Section</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-8">
-                <div className="space-y-4">
-                  <div className="grid gap-4 xl:grid-cols-[1.1fr_1fr_1fr_auto]">
+            <TabsContent value="summary" className="m-0">
+              <Card className={REPORT_INNER_CARD_CLASS}>
+                <CardHeader className="pb-4">
+                  <CardTitle className="text-lg font-semibold text-slate-900">
+                    Summary Section
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-8">
+                  <div className="grid gap-4 xl:grid-cols-[1.1fr_1fr_1fr_1fr_auto]">
                     <div className="space-y-2">
-                      <Label>Employee No</Label>
+                      <Label>Month Year</Label>
                       <Input
-                        value={listingEmployeeNo}
-                        onChange={(event) => setListingEmployeeNo(event.target.value)}
-                        placeholder="Employee No"
+                        type="month"
+                        value={summaryMonth}
+                        onChange={(event) => setSummaryMonth(event.target.value)}
                         className="h-11"
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>Date Filter</Label>
-                      <Select
-                        value={listingDateFilter}
-                        onValueChange={(value) =>
-                          setListingDateFilter(value as DateFilterType)
-                        }
-                      >
-                        <SelectTrigger className="h-11">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="today">Today</SelectItem>
-                          <SelectItem value="seven_days">7 Days Ago</SelectItem>
-                          <SelectItem value="month_to_date">Month to Date</SelectItem>
-                          <SelectItem value="specific_month">Specific Month</SelectItem>
-                          <SelectItem value="custom_range">Custom Range</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    {listingDateFilter === 'specific_month' ? (
-                      <div className="space-y-2">
-                        <Label>Month</Label>
-                        <Input
-                          type="month"
-                          value={listingSpecificMonth}
-                          onChange={(event) =>
-                            setListingSpecificMonth(event.target.value)
-                          }
-                          className="h-11"
-                        />
-                      </div>
-                    ) : listingDateFilter === 'custom_range' ? (
-                      <div className="space-y-2">
-                        <Label>Select Date Range</Label>
-                        <Popover
-                          open={listingRangePopoverOpen}
-                          onOpenChange={handleListingPopoverChange}
-                        >
-                          <PopoverTrigger asChild>
-                            <Button
-                              variant="outline"
-                              className={cn(
-                                'h-11 w-full justify-start text-left font-normal',
-                                !listingCustomRange?.from && 'text-muted-foreground'
-                              )}
-                            >
-                              <CalendarIcon className="mr-2 h-4 w-4" />
-                              {listingCustomRange?.from
-                                ? listingCustomRange.to
-                                  ? `${formatPickerDate(listingCustomRange.from)} - ${formatPickerDate(
-                                      listingCustomRange.to
-                                    )}`
-                                  : `${formatPickerDate(listingCustomRange.from)} - Select end date`
-                                : 'Select Date Range'}
-                            </Button>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-auto p-0" align="start">
-                            <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
-                              <div>
-                                <p className="text-sm font-medium">
-                                  Select custom date range
-                                </p>
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                  {listingCustomRange?.from
-                                    ? listingCustomRange?.to
-                                      ? `${formatPickerDate(
-                                          listingCustomRange.from
-                                        )} - ${formatPickerDate(listingCustomRange.to)}`
-                                      : `${formatPickerDate(
-                                          listingCustomRange.from
-                                        )} - Select end date`
-                                    : 'Choose start and end dates'}
-                                </p>
-                              </div>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 px-2"
-                                onClick={() => setListingRangePopoverOpen(false)}
-                              >
-                                Close
-                              </Button>
-                            </div>
-                            <CalendarComponent
-                              mode="range"
-                              selected={listingCustomRange}
-                              onSelect={setListingCustomRange}
-                              numberOfMonths={2}
-                              initialFocus
-                              className="w-[640px] max-w-full"
-                            />
-                          </PopoverContent>
-                        </Popover>
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        <Label>Selected Range</Label>
-                        <div className="flex h-11 items-center rounded-md border bg-slate-50 px-3 text-sm text-slate-600">
-                          {listingRangeLabel}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="flex items-end gap-2">
-                      <Button
-                        onClick={handleListingSearch}
-                        disabled={listingLoading}
-                        className="h-11 min-w-[120px] bg-slate-950 text-white hover:bg-slate-800"
-                      >
-                        <Search className="mr-2 h-4 w-4" />
-                        {listingLoading ? 'Loading...' : 'Search'}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        onClick={handleExportListing}
-                        disabled={listingLoading || listingRecords.length === 0}
-                        className="h-11 min-w-[170px]"
-                      >
-                        <Download className="mr-2 h-4 w-4" />
-                        Download to Excel
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="grid gap-4 xl:grid-cols-3">
-                    <div className="space-y-2">
                       <Label>Branch</Label>
                       <Select
-                        value={listingBranchId || 'all'}
+                        value={summaryBranchId || 'all'}
                         onValueChange={(value) =>
-                          setListingBranchId(value === 'all' ? '' : value)
+                          setSummaryBranchId(value === 'all' ? '' : value)
                         }
                       >
                         <SelectTrigger className="h-11">
@@ -1869,9 +1657,9 @@ export default function AttendanceManagementPage() {
                     <div className="space-y-2">
                       <Label>Division</Label>
                       <Select
-                        value={listingDivisionId || 'all'}
+                        value={summaryDivisionId || 'all'}
                         onValueChange={(value) =>
-                          setListingDivisionId(value === 'all' ? '' : value)
+                          setSummaryDivisionId(value === 'all' ? '' : value)
                         }
                       >
                         <SelectTrigger className="h-11">
@@ -1890,9 +1678,9 @@ export default function AttendanceManagementPage() {
                     <div className="space-y-2">
                       <Label>Department</Label>
                       <Select
-                        value={listingDepartmentId || 'all'}
+                        value={summaryDepartmentId || 'all'}
                         onValueChange={(value) =>
-                          setListingDepartmentId(value === 'all' ? '' : value)
+                          setSummaryDepartmentId(value === 'all' ? '' : value)
                         }
                       >
                         <SelectTrigger className="h-11">
@@ -1911,301 +1699,747 @@ export default function AttendanceManagementPage() {
                         </SelectContent>
                       </Select>
                     </div>
+                    <div className="flex items-end">
+                      <Button
+                        onClick={handleSummarySearch}
+                        disabled={summaryLoading}
+                        className="h-11 min-w-[120px] bg-slate-950 text-white hover:bg-slate-800"
+                      >
+                        {summaryLoading ? 'Loading...' : 'Search'}
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                    <SummaryMetricCard
+                      label="Present %"
+                      value={`${summaryMetrics.presentPct}%`}
+                      helper={`${summaryMetrics.present} on-time records`}
+                    />
+                    <SummaryMetricCard
+                      label="Absent %"
+                      value={`${summaryMetrics.absentPct}%`}
+                      helper={`${summaryMetrics.absent} absent records`}
+                    />
+                    <SummaryMetricCard
+                      label="Late %"
+                      value={`${summaryMetrics.latePct}%`}
+                      helper={`${summaryMetrics.late} late records`}
+                    />
+                    <SummaryMetricCard
+                      label="On Leave %"
+                      value={`${summaryMetrics.onLeavePct}%`}
+                      helper={`${summaryMetrics.onLeave} leave records`}
+                    />
+                  </div>
+
+                  <div className="space-y-4">
+                    <div>
+                      <h2 className="text-xl font-semibold tracking-tight text-slate-950">
+                        Monthly Attendance Breakdown
+                      </h2>
+                      <p className="mt-1 text-sm text-slate-500">
+                        Daily view: green = normal, red = high absence, yellow = high late,
+                        blue = non-working day by policy
+                      </p>
+                    </div>
+
+                    <div className={REPORT_TABLE_WRAPPER_CLASS}>
+                      <div className="min-w-[1100px]">
+                        <div className="grid grid-cols-[320px_90px_90px_90px_90px_minmax(0,1fr)] border-b bg-slate-50 text-sm font-semibold text-slate-700">
+                          <div className="p-4">Branch / Division / Department</div>
+                          <div className="p-4 text-center">Present</div>
+                          <div className="p-4 text-center">Absent</div>
+                          <div className="p-4 text-center">Late</div>
+                          <div className="p-4 text-center">%</div>
+                          <div className="p-4">Daily View</div>
+                        </div>
+
+                        {summaryRows.length === 0 ? (
+                          <div className="p-10 text-center text-sm text-slate-500">
+                            No summary records available for the selected filters.
+                          </div>
+                        ) : (
+                          summaryRows.map((row) => {
+                            const isBranch = row.level === 0;
+                            const isDivision = row.level === 1;
+                            const canExpand = Boolean(row.children?.length);
+                            const expanded = isBranch
+                              ? expandedBranches.includes(row.key)
+                              : expandedDivisions.includes(row.key);
+                            const presentRate =
+                              row.total === 0 ? 0 : Math.round((row.present / row.total) * 100);
+
+                            return (
+                              <div
+                                key={row.key}
+                                className={cn(
+                                  'grid grid-cols-[320px_90px_90px_90px_90px_minmax(0,1fr)] items-center border-b last:border-b-0',
+                                  isBranch
+                                    ? 'bg-white'
+                                    : isDivision
+                                      ? 'bg-slate-50/60'
+                                      : 'bg-white'
+                                )}
+                              >
+                                <div className="p-4">
+                                  <div
+                                    className="flex items-center gap-2"
+                                    style={{ paddingLeft: `${row.level * 24}px` }}
+                                  >
+                                    {canExpand ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          isBranch
+                                            ? toggleBranch(row.key)
+                                            : toggleDivision(row.key)
+                                        }
+                                        className="rounded p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                                      >
+                                        <ChevronRight
+                                          className={cn(
+                                            'h-4 w-4 transition-transform',
+                                            expanded && 'rotate-90'
+                                          )}
+                                        />
+                                      </button>
+                                    ) : (
+                                      <span className="w-6 text-center text-slate-300">-</span>
+                                    )}
+                                    <span
+                                      className={cn(
+                                        'truncate',
+                                        row.level === 0
+                                          ? 'font-semibold text-slate-950'
+                                          : row.level === 1
+                                            ? 'font-medium text-slate-800'
+                                            : 'text-slate-700'
+                                      )}
+                                    >
+                                      {row.label}
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="p-4 text-center font-medium">{row.present}</div>
+                                <div className="p-4 text-center font-medium">{row.absent}</div>
+                                <div className="p-4 text-center font-medium">{row.late}</div>
+                                <div className="p-4 text-center font-medium">{presentRate}</div>
+                                <div className="p-4">
+                                  <div className="flex gap-1">
+                                    {row.daily.map((day) => (
+                                      <HoverCard
+                                        key={`${row.key}-${day.date}`}
+                                        openDelay={120}
+                                        closeDelay={80}
+                                      >
+                                        <HoverCardTrigger asChild>
+                                          <button
+                                            type="button"
+                                            className={cn(
+                                              'h-7 w-2.5 rounded-full transition hover:scale-110 focus:outline-none focus:ring-2 focus:ring-slate-400',
+                                              getDailyTone(day)
+                                            )}
+                                            aria-label={`Attendance details for ${formatDayName(day.date)}, ${formatDisplayDate(day.date)}`}
+                                          />
+                                        </HoverCardTrigger>
+                                        <HoverCardContent
+                                          align="center"
+                                          side="top"
+                                          className="w-56 border-slate-200 p-3"
+                                        >
+                                          <div className="space-y-2">
+                                            <div>
+                                              <p className="text-sm font-semibold text-slate-950">
+                                                Attendance Details
+                                              </p>
+                                              <p className="text-xs text-slate-500">
+                                                {formatDayName(day.date)}
+                                              </p>
+                                              <p className="text-xs text-slate-500">
+                                                {formatDisplayDate(day.date)}
+                                              </p>
+                                            </div>
+                                            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                                              <span className="text-slate-500">Present</span>
+                                              <span className="text-right font-medium text-slate-900">
+                                                {day.present}
+                                              </span>
+                                              <span className="text-slate-500">Absent</span>
+                                              <span className="text-right font-medium text-slate-900">
+                                                {day.absent}
+                                              </span>
+                                              <span className="text-slate-500">Late</span>
+                                              <span className="text-right font-medium text-slate-900">
+                                                {day.late}
+                                              </span>
+                                              <span className="text-slate-500">Day Type</span>
+                                              <span className="text-right font-medium text-slate-900">
+                                                {day.isNonWorkingDay ? 'Non-working' : 'Working'}
+                                              </span>
+                                              <span className="text-slate-500">%</span>
+                                              <span className="text-right font-medium text-slate-900">
+                                                {getPresentPercentage(day)}%
+                                              </span>
+                                            </div>
+                                          </div>
+                                        </HoverCardContent>
+                                      </HoverCard>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="listing" className="m-0">
+              <Card className={cn('min-w-0', REPORT_INNER_CARD_CLASS)}>
+                <CardHeader className="pb-4">
+                  <CardTitle className="text-lg font-semibold text-slate-900">
+                    Listing Section
+                  </CardTitle>
+                </CardHeader>
+
+                {/* ── Sticky filter bar ───────────────────────────────────────── */}
+                <div className="sticky top-14 z-30 bg-white shadow-sm">
+                  <div className="space-y-4 border-b border-slate-200 px-6 py-6">
+                    <div className="grid gap-4 xl:grid-cols-[1.1fr_1fr_1fr_auto]">
+                      <div className="space-y-2">
+                        <Label>Employee No</Label>
+                        <Input
+                          value={listingEmployeeNo}
+                          onChange={(event) => setListingEmployeeNo(event.target.value)}
+                          placeholder="Employee No"
+                          className="h-11"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Date Filter</Label>
+                        <Select
+                          value={listingDateFilter}
+                          onValueChange={(value) =>
+                            setListingDateFilter(value as DateFilterType)
+                          }
+                        >
+                          <SelectTrigger className="h-11">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="today">Today</SelectItem>
+                            <SelectItem value="seven_days">7 Days Ago</SelectItem>
+                            <SelectItem value="month_to_date">Month to Date</SelectItem>
+                            <SelectItem value="specific_month">Specific Month</SelectItem>
+                            <SelectItem value="custom_range">Custom Range</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {listingDateFilter === 'specific_month' ? (
+                        <div className="space-y-2">
+                          <Label>Month</Label>
+                          <Input
+                            type="month"
+                            value={listingSpecificMonth}
+                            onChange={(event) => setListingSpecificMonth(event.target.value)}
+                            className="h-11"
+                          />
+                        </div>
+                      ) : listingDateFilter === 'custom_range' ? (
+                        <div className="space-y-2">
+                          <Label>Select Date Range</Label>
+                          <Popover
+                            open={listingRangePopoverOpen}
+                            onOpenChange={handleListingPopoverChange}
+                          >
+                            <PopoverTrigger asChild>
+                              <Button
+                                variant="outline"
+                                className={cn(
+                                  'h-11 w-full justify-start text-left font-normal',
+                                  !listingCustomRange?.from && 'text-muted-foreground'
+                                )}
+                              >
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {listingCustomRange?.from
+                                  ? listingCustomRange.to
+                                    ? `${formatPickerDate(listingCustomRange.from)} - ${formatPickerDate(listingCustomRange.to)}`
+                                    : `${formatPickerDate(listingCustomRange.from)} - Select end date`
+                                  : 'Select Date Range'}
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start">
+                              <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
+                                <div>
+                                  <p className="text-sm font-medium">Select custom date range</p>
+                                  <p className="mt-1 text-xs text-muted-foreground">
+                                    {listingCustomRange?.from
+                                      ? listingCustomRange?.to
+                                        ? `${formatPickerDate(listingCustomRange.from)} - ${formatPickerDate(listingCustomRange.to)}`
+                                        : `${formatPickerDate(listingCustomRange.from)} - Select end date`
+                                      : 'Choose start and end dates'}
+                                  </p>
+                                </div>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 px-2"
+                                  onClick={() => setListingRangePopoverOpen(false)}
+                                >
+                                  Close
+                                </Button>
+                              </div>
+                              <CalendarComponent
+                                mode="range"
+                                selected={listingCustomRange}
+                                onSelect={setListingCustomRange}
+                                numberOfMonths={2}
+                                initialFocus
+                                className="w-[640px] max-w-full"
+                              />
+                            </PopoverContent>
+                          </Popover>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <Label>Selected Range</Label>
+                          <div className="flex h-11 items-center rounded-md border bg-slate-50 px-3 text-sm text-slate-600">
+                            {listingRangeLabel}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex items-end gap-2">
+                        <Button
+                          onClick={handleListingSearch}
+                          disabled={listingLoading}
+                          className="h-11 min-w-[120px] bg-slate-950 text-white hover:bg-slate-800"
+                        >
+                          <Search className="mr-2 h-4 w-4" />
+                          {listingLoading ? 'Loading...' : 'Search'}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          onClick={handleExportListing}
+                          disabled={listingLoading || listingRecords.length === 0}
+                          className="h-11 min-w-[170px]"
+                        >
+                          <Download className="mr-2 h-4 w-4" />
+                          Download to Excel
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-4 xl:grid-cols-3">
+                      <div className="space-y-2">
+                        <Label>Branch</Label>
+                        <Select
+                          value={listingBranchId || 'all'}
+                          onValueChange={(value) =>
+                            setListingBranchId(value === 'all' ? '' : value)
+                          }
+                        >
+                          <SelectTrigger className="h-11">
+                            <SelectValue placeholder="All Branch" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All Branch</SelectItem>
+                            {branches.map((branch) => (
+                              <SelectItem key={branch.id} value={branch.id.toString()}>
+                                {branch.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Division</Label>
+                        <Select
+                          value={listingDivisionId || 'all'}
+                          onValueChange={(value) =>
+                            setListingDivisionId(value === 'all' ? '' : value)
+                          }
+                        >
+                          <SelectTrigger className="h-11">
+                            <SelectValue placeholder="All Division" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All Division</SelectItem>
+                            {divisions.map((division) => (
+                              <SelectItem key={division.id} value={division.id.toString()}>
+                                {division.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Department</Label>
+                        <Select
+                          value={listingDepartmentId || 'all'}
+                          onValueChange={(value) =>
+                            setListingDepartmentId(value === 'all' ? '' : value)
+                          }
+                        >
+                          <SelectTrigger className="h-11">
+                            <SelectValue placeholder="All Department" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All Department</SelectItem>
+                            {departments.map((department) => (
+                              <SelectItem key={department.id} value={department.id.toString()}>
+                                {department.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Pagination bar */}
+                  <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3">
+                    <div className="text-xs font-medium text-slate-600">
+                      {listingPaginationLabel}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          listingPagination &&
+                          handleListingPageChange(listingPagination.page - 1)
+                        }
+                        disabled={listingLoading || !listingPagination || listingPagination.page <= 1}
+                        className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <ChevronLeft className="h-3 w-3" />
+                      </button>
+                      <div className="flex items-center gap-1">
+                        {listingPageNumbers.map((pageNumber) => (
+                          <button
+                            key={pageNumber}
+                            type="button"
+                            onClick={() => handleListingPageChange(pageNumber)}
+                            disabled={listingLoading}
+                            className={cn(
+                              'h-8 rounded border px-2 py-1 text-xs font-medium transition-colors',
+                              listingPagination?.page === pageNumber
+                                ? 'border-blue-600 bg-blue-600 text-white'
+                                : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                            )}
+                          >
+                            {pageNumber}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          listingPagination &&
+                          handleListingPageChange(listingPagination.page + 1)
+                        }
+                        disabled={
+                          listingLoading ||
+                          !listingPagination ||
+                          listingPagination.page >= listingPagination.total_pages
+                        }
+                        className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <ChevronRight className="h-3 w-3" />
+                      </button>
+                    </div>
                   </div>
                 </div>
 
-                <div className="space-y-4">
-                  <div className="flex flex-col gap-1">
+                {/* ── Main content ─────────────────────────────────────────────── */}
+                <CardContent className="space-y-6 pt-6">
+                  <div className="space-y-2">
                     <h2 className="text-xl font-semibold tracking-tight text-slate-950">
-                      Employee Attendance Details
+                      List of Records
                     </h2>
                     <p className="text-sm text-slate-500">Range: {listingRangeLabel}</p>
-                    <p className="text-xs text-slate-400">
-                      Each employee opens into a daily punch breakdown for faster review.
-                    </p>
                   </div>
 
-                  {listingEmployees.length === 0 ? (
-                    <div className="rounded-xl border border-dashed p-10 text-center text-sm text-slate-500">
-                      {listingLoading
-                        ? 'Loading attendance records...'
-                        : 'No attendance records found for the selected filters.'}
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
-                        <span>
-                          Showing {listingEmployees.length} employee
-                          {listingEmployees.length === 1 ? '' : 's'}
-                        </span>
-                        <span className="text-slate-300">|</span>
-                        <span>{listingRecords.length} daily record(s)</span>
-                        {listingReport.pagination?.total ? (
-                          <>
-                            <span className="text-slate-300">|</span>
-                            <span>
-                              Page {listingReport.pagination.page} of{' '}
-                              {listingReport.pagination.total_pages}
-                            </span>
-                          </>
-                        ) : null}
-                      </div>
-
-                      {listingEmployees.map((employee) => {
-                        const isExpanded = expandedEmployees.includes(employee.key);
-
-                        return (
-                          <div
-                            key={employee.key}
-                            className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => toggleEmployee(employee.key)}
-                              className="flex w-full flex-col gap-4 p-5 text-left transition hover:bg-slate-50"
+                  {/* ── Flat punch-slot table ──────────────────────────────────── */}
+                  <div
+                    ref={listingTableRef}
+                    className={cn(
+                      'overflow-x-auto rounded-lg border border-slate-200 bg-white touch-pan-y',
+                      isDraggingState ? 'cursor-grabbing select-none' : 'cursor-grab'
+                    )}
+                    onDragStart={(e) => e.preventDefault()}
+                    onMouseDown={handleTableMouseDown}
+                    onTouchStart={handleTableTouchStart}
+                    onTouchEnd={endTableDrag}
+                    onTouchCancel={endTableDrag}
+                  >
+                    <table className="w-full min-w-[1800px] border-collapse text-xs">
+                      {/* thead */}
+                      <thead>
+                        <tr className="bg-slate-100 text-left text-slate-700">
+                          <th className="sticky left-0 z-10 border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold">
+                            Date
+                          </th>
+                          <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold whitespace-nowrap">
+                            Emp Id / Initial
+                          </th>
+                          <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">
+                            Branch
+                          </th>
+                          <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">
+                            Division
+                          </th>
+                          <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">
+                            Department
+                          </th>
+                          {/* Time-slot columns */}
+                          {SLOT_DEFINITIONS.map((slot) => (
+                            <th
+                              key={slot.key}
+                              className="border-b border-r border-slate-200 bg-blue-50 px-3 py-3 text-center font-semibold text-blue-800 whitespace-nowrap"
                             >
-                              <div className="flex items-start justify-between gap-4">
-                                <div className="flex items-start gap-4">
-                                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-900 text-sm font-semibold text-white">
-                                    {employee.initials}
+                              {slot.label}
+                            </th>
+                          ))}
+                          <th className="border-b border-r border-slate-200 px-3 py-3 text-center font-semibold whitespace-nowrap">
+                            Hours
+                          </th>
+                          <th className="border-b border-r border-slate-200 px-3 py-3 text-center font-semibold whitespace-nowrap">
+                            Hours Short
+                          </th>
+                          <th className="border-b border-r border-slate-200 px-3 py-3 text-center font-semibold whitespace-nowrap">
+                            Total Punches
+                          </th>
+                          <th className="border-b border-slate-200 px-3 py-3 font-semibold whitespace-nowrap">
+                            Suggest Action
+                          </th>
+                        </tr>
+                      </thead>
+
+                      {/* tbody */}
+                      <tbody>
+                        {listingLoading ? (
+                          <tr>
+                            <td
+                              colSpan={5 + SLOT_DEFINITIONS.length + 4}
+                              className="p-10 text-center text-slate-500"
+                            >
+                              Loading attendance records…
+                            </td>
+                          </tr>
+                        ) : listingRecords.length === 0 ? (
+                          <tr>
+                            <td
+                              colSpan={5 + SLOT_DEFINITIONS.length + 4}
+                              className="p-10 text-center text-slate-500"
+                            >
+                              No attendance records found for the selected filters.
+                            </td>
+                          </tr>
+                        ) : (
+                          listingRecords.map((record, index) => {
+                            /*
+                             * Count total punches for this record:
+                             * each slot that has an "In …" or "Out …" value counts as one punch.
+                             */
+                            const totalPunches = SLOT_DEFINITIONS.reduce((count, slot) => {
+                              const text = getSlotPunchText(record, slot.key);
+                              if (text === '-') return count;
+                              // "In X / Out Y" counts as 2, "In X" or "Out Y" counts as 1
+                              return count + (text.includes('/') ? 2 : 1);
+                            }, 0);
+
+                            const isAbsentOrLeave =
+                              record.status === 'Absent' || record.status === 'On Leave';
+
+                            return (
+                              <tr
+                                key={`${record.employeeId}-${record.workDate}-${index}`}
+                                className={cn(
+                                  'border-b border-slate-100 transition-colors hover:bg-slate-50/60',
+                                  index % 2 === 0 ? 'bg-white' : 'bg-slate-50/30'
+                                )}
+                              >
+                                {/* Date */}
+                                <td className="sticky left-0 z-10 border-r border-slate-200 bg-inherit px-3 py-2.5 whitespace-nowrap">
+                                  <div className="font-medium text-slate-900">
+                                    {formatDisplayDate(record.workDate)}
                                   </div>
-                                  <div className="space-y-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <h3 className="text-base font-semibold text-slate-950">
-                                        {employee.employeeName}
-                                      </h3>
-                                      <Badge
-                                        variant="outline"
-                                        className="border-slate-200 bg-slate-50 text-slate-700"
-                                      >
-                                        {employee.employeeNo}
-                                      </Badge>
-                                      <Badge
-                                        variant="outline"
-                                        className="border-slate-200 bg-slate-50 text-slate-700"
-                                      >
-                                        Policy: {employee.appliedPolicyId}
-                                      </Badge>
+                                  <div className="text-slate-400">{formatDayName(record.workDate)}</div>
+                                </td>
+
+                                {/* Emp Id / Initial */}
+                                <td className="border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
+                                  <div className="flex items-center gap-2">
+                                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[10px] font-semibold text-white">
+                                      {record.initials}
                                     </div>
-                                    <p className="text-sm text-slate-500">
-                                      {employee.branchName} / {employee.divisionName} /{' '}
-                                      {employee.departmentName}
-                                    </p>
+                                    <div>
+                                      <div className="font-medium text-slate-900">
+                                        {record.employeeNo}
+                                      </div>
+                                      <div className="text-slate-400 truncate max-w-[100px]">
+                                        {record.employeeName}
+                                      </div>
+                                    </div>
                                   </div>
-                                </div>
-                                <ChevronRight
-                                  className={cn(
-                                    'mt-1 h-5 w-5 flex-none text-slate-400 transition-transform',
-                                    isExpanded && 'rotate-90'
+                                </td>
+
+                                {/* Branch */}
+                                <td className="border-r border-slate-200 px-3 py-2.5 whitespace-nowrap text-slate-700">
+                                  {record.branchName}
+                                </td>
+
+                                {/* Division */}
+                                <td className="border-r border-slate-200 px-3 py-2.5 whitespace-nowrap text-slate-700">
+                                  {record.divisionName}
+                                </td>
+
+                                {/* Department */}
+                                <td className="border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
+                                  <div className="flex items-center gap-1.5">
+                                    {/* <Badge
+                                      variant="outline"
+                                      className={cn('text-[10px] font-medium', getStatusClasses(record.status))}
+                                    >
+                                      {record.status}
+                                    </Badge> */}
+                                    <span className="text-slate-700">{record.departmentName}</span>
+                                  </div>
+                                </td>
+
+                                {/* Time-slot columns */}
+                                {SLOT_DEFINITIONS.map((slot) => {
+                                  const punchText = getSlotPunchText(record, slot.key);
+                                  const hasPunch = punchText !== '-';
+                                  return (
+                                    <td
+                                      key={slot.key}
+                                      className={cn(
+                                        'border-r border-slate-200 px-2 py-2.5 text-center align-middle whitespace-nowrap',
+                                        hasPunch
+                                          ? 'bg-blue-50 font-medium text-blue-800'
+                                          : 'text-slate-300'
+                                      )}
+                                    >
+                                      {hasPunch ? (
+                                        <div className="space-y-0.5">
+                                          {punchText.split(' / ').map((part, partIndex) => (
+                                            <div key={partIndex} className="text-[10px] leading-tight">
+                                              {part}
+                                            </div>
+                                          ))}
+                                        </div>
+                                      ) : (
+                                        <span className="text-[10px]">-</span>
+                                      )}
+                                    </td>
+                                  );
+                                })}
+
+                                {/* Hours */}
+                                <td className="border-r border-slate-200 px-3 py-2.5 text-center whitespace-nowrap">
+                                  {isAbsentOrLeave ? (
+                                    <span className="text-slate-300">-</span>
+                                  ) : (
+                                    <span className="font-medium text-slate-800">
+                                      {formatDuration(record.workMinutes)}
+                                    </span>
                                   )}
-                                />
-                              </div>
+                                </td>
 
-                              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
-                                <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-                                  <p className="text-xs uppercase tracking-wide text-slate-500">
-                                    Days
-                                  </p>
-                                  <p className="mt-1 text-lg font-semibold text-slate-950">
-                                    {employee.totalDays}
-                                  </p>
-                                </div>
-                                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-                                  <p className="text-xs uppercase tracking-wide text-emerald-700">
-                                    On Time
-                                  </p>
-                                  <p className="mt-1 text-lg font-semibold text-emerald-900">
-                                    {employee.presentCount}
-                                  </p>
-                                </div>
-                                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-                                  <p className="text-xs uppercase tracking-wide text-amber-700">
-                                    Late
-                                  </p>
-                                  <p className="mt-1 text-lg font-semibold text-amber-900">
-                                    {employee.lateCount}
-                                  </p>
-                                </div>
-                                <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
-                                  <p className="text-xs uppercase tracking-wide text-rose-700">
-                                    Absent
-                                  </p>
-                                  <p className="mt-1 text-lg font-semibold text-rose-900">
-                                    {employee.absentCount}
-                                  </p>
-                                </div>
-                                <div className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-3">
-                                  <p className="text-xs uppercase tracking-wide text-violet-700">
-                                    On Leave
-                                  </p>
-                                  <p className="mt-1 text-lg font-semibold text-violet-900">
-                                    {employee.onLeaveCount}
-                                  </p>
-                                </div>
-                                <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3">
-                                  <p className="text-xs uppercase tracking-wide text-sky-700">
-                                    Avg Hours
-                                  </p>
-                                  <p className="mt-1 text-lg font-semibold text-sky-900">
-                                    {formatDuration(employee.averageWorkMinutes)}
-                                  </p>
-                                </div>
-                              </div>
-                            </button>
+                                {/* Hours Short */}
+                                <td className="border-r border-slate-200 px-3 py-2.5 text-center whitespace-nowrap">
+                                  {record.status === 'On Leave' ? (
+                                    <span className="text-slate-300">-</span>
+                                  ) : record.hoursShortMinutes > 0 ? (
+                                    <span className="font-medium text-rose-700">
+                                      {formatDuration(record.hoursShortMinutes)}
+                                    </span>
+                                  ) : (
+                                    <span className="font-medium text-emerald-700">
+                                      {formatDuration(0)}
+                                    </span>
+                                  )}
+                                </td>
 
-                            {isExpanded ? (
-                              <div className="border-t border-slate-200 bg-slate-50/50 p-5">
-                                <div className="overflow-x-auto rounded-xl border bg-white">
-                                  <Table>
-                                    <TableHeader>
-                                      <TableRow className="bg-slate-50 hover:bg-slate-50">
-                                        <TableHead>Day</TableHead>
-                                        <TableHead>Status</TableHead>
-                                        <TableHead>First In</TableHead>
-                                        <TableHead>Last Out</TableHead>
-                                        <TableHead className="text-center">Hours</TableHead>
-                                        <TableHead className="text-center">Hours Short</TableHead>
-                                        <TableHead className="text-center">OT</TableHead>
-                                        <TableHead>Suggest Action</TableHead>
-                                      </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                      {employee.records.map((record) => (
-                                        <TableRow key={`${employee.key}-${record.workDate}`}>
-                                          <TableCell className="whitespace-nowrap">
-                                            <div className="font-medium text-slate-900">
-                                              {formatDisplayDate(record.workDate)}
-                                            </div>
-                                            <div className="text-xs text-slate-500">
-                                              {formatDayName(record.workDate)}
-                                            </div>
-                                          </TableCell>
-                                          <TableCell>
-                                            <Badge
-                                              variant="outline"
-                                              className={cn(
-                                                'font-medium',
-                                                getStatusClasses(record.status)
-                                              )}
-                                            >
-                                              {record.status}
-                                            </Badge>
-                                          </TableCell>
-                                          <TableCell className="font-medium text-slate-700">
-                                            {record.firstPunch || '-'}
-                                          </TableCell>
-                                          <TableCell className="font-medium text-slate-700">
-                                            {record.lastPunch || '-'}
-                                          </TableCell>
-                                          <TableCell className="text-center">
-                                            {record.status === 'Absent' ||
-                                            record.status === 'On Leave'
-                                              ? '-'
-                                              : formatDuration(record.workMinutes)}
-                                          </TableCell>
-                                          <TableCell className="text-center">
-                                            {record.status === 'On Leave'
-                                              ? '-'
-                                              : formatDuration(record.hoursShortMinutes)}
-                                          </TableCell>
-                                          <TableCell className="text-center">
-                                            {record.status === 'Absent' ||
-                                            record.status === 'On Leave'
-                                              ? '-'
-                                              : formatDuration(record.otMinutes)}
-                                          </TableCell>
-                                          <TableCell>
-                                            <div className="font-medium text-slate-900">
-                                              {record.suggestAction}
-                                            </div>
-                                            <div className="text-xs text-slate-500">
-                                              {SLOT_DEFINITIONS.map((slot) =>
-                                                getSlotPunchText(record, slot.key)
-                                              )
-                                                .filter((value) => value !== '-')
-                                                .join(' | ') || 'No punch activity'}
-                                            </div>
-                                          </TableCell>
-                                        </TableRow>
-                                      ))}
-                                    </TableBody>
-                                  </Table>
-                                </div>
-                              </div>
-                            ) : null}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                                {/* Total Punches */}
+                                <td className="border-r border-slate-200 px-3 py-2.5 text-center whitespace-nowrap">
+                                  {isAbsentOrLeave ? (
+                                    <span className="text-slate-300">-</span>
+                                  ) : (
+                                    <span
+                                      className={cn(
+                                        'font-semibold',
+                                        totalPunches >= 2 ? 'text-emerald-700' : 'text-amber-700'
+                                      )}
+                                    >
+                                      {totalPunches}
+                                    </span>
+                                  )}
+                                </td>
 
-                  {listingReport.pagination && listingReport.pagination.total_pages > 1 ? (
-                    <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-                      <div className="text-sm text-slate-500">
-                        Showing page {listingReport.pagination.page} of{' '}
-                        {listingReport.pagination.total_pages} for{' '}
-                        {listingReport.pagination.total} employee
-                        {listingReport.pagination.total === 1 ? '' : 's'}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={listingLoading || listingReport.pagination.page <= 1}
-                          onClick={() =>
-                            handleListingPageChange(listingReport.pagination!.page - 1)
-                          }
-                        >
-                          Previous
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={
-                            listingLoading ||
-                            listingReport.pagination.page >=
-                              listingReport.pagination.total_pages
-                          }
-                          onClick={() =>
-                            handleListingPageChange(listingReport.pagination!.page + 1)
-                          }
-                        >
-                          Next
-                        </Button>
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-
-                <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-5">
-                  <h3 className="text-base font-semibold text-slate-950">
-                    Confirmation
-                  </h3>
-                  <div className="mt-3 space-y-3 text-sm leading-6 text-slate-700">
-                    <p>
-                      <span className="font-medium">Standard:</span> Office hours
-                      8:30 AM - 5:30 PM, lunch 12:30 PM - 1:30 PM, Friday prayer
-                      12:30 PM - 2:30 PM for Muslim male employees.
-                    </p>
-                    <p>
-                      <span className="font-medium">Working days:</span> Monday to
-                      Friday based on the attendance memo.
-                    </p>
-                    <p>
-                      <span className="font-medium">Action guide:</span> Hours short
-                      of 2 hours suggests half-day review, more than 5 hours
-                      suggests time off, and improper in/out should be referred to
-                      OIC for SOP confirmation.
-                    </p>
+                                {/* Suggest Action */}
+                                <td className="px-3 py-2.5 whitespace-nowrap">
+                                  <span
+                                    className={cn(
+                                      'inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium',
+                                      record.suggestAction === 'No Action'
+                                        ? 'bg-slate-100 text-slate-600'
+                                        : record.suggestAction === 'On Approved Leave'
+                                          ? 'bg-violet-50 text-violet-700'
+                                          : record.suggestAction === 'Absent / Verify with OIC'
+                                            ? 'bg-rose-50 text-rose-700'
+                                            : record.suggestAction === 'Review late arrival'
+                                              ? 'bg-amber-50 text-amber-700'
+                                              : 'bg-orange-50 text-orange-700'
+                                    )}
+                                  >
+                                    {record.suggestAction}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
+
+                  {/* ── Confirmation notice ───────────────────────────────────── */}
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-5">
+                    <h3 className="text-base font-semibold text-slate-950">Confirmation</h3>
+                    <div className="mt-3 space-y-3 text-sm leading-6 text-slate-700">
+                      <p>
+                        <span className="font-medium">Standard:</span> Office hours 8:30 AM -
+                        5:30 PM, lunch 12:30 PM - 1:30 PM, Friday prayer 12:30 PM - 2:30 PM for
+                        Muslim male employees.
+                      </p>
+                      <p>
+                        <span className="font-medium">Working days:</span> Monday to Friday based
+                        on the attendance memo.
+                      </p>
+                      <p>
+                        <span className="font-medium">Action guide:</span> Hours short of 2 hours
+                        suggests half-day review, more than 5 hours suggests time off, and improper
+                        in/out should be referred to OIC for SOP confirmation.
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        </div>
       </div>
     </div>
   );
 }
+
