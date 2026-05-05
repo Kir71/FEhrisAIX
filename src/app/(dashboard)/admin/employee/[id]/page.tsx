@@ -503,9 +503,9 @@ export default function EmployeeDetailPage() {
   };
 
   const handleUploadDocument = async () => {
-    if (!selectedFile || !selectedDocumentType || !documentNo || !issueDate || !params.id) {
+    if (!selectedFile || !selectedDocumentType || !issueDate || !params.id) {
       toast.error('Error', {
-        description: 'Please fill in all mandatory fields: Document Type, Document File, Document Number, and Issue Date',
+        description: 'Please fill in all mandatory fields: Document Type, Document File, and Issue Date',
       });
       return;
     }
@@ -3396,9 +3396,7 @@ export default function EmployeeDetailPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="document-no">
-                Document Number <span className="text-red-500">*</span>
-              </Label>
+              <Label htmlFor="document-no">Document Number</Label>
               <Input
                 id="document-no"
                 placeholder="Enter document number"
@@ -3450,7 +3448,7 @@ export default function EmployeeDetailPage() {
               </Button>
               <Button
                 onClick={handleUploadDocument}
-                disabled={isUploading || !selectedFile || !selectedDocumentType || !documentNo || !issueDate}
+                disabled={isUploading || !selectedFile || !selectedDocumentType || !issueDate}
               >
                 {isUploading ? (
                   <>
