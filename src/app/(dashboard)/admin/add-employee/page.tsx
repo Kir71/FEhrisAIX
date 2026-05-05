@@ -32,6 +32,7 @@ import {
   AlertCircle,
   Plus,
   Trash2,
+  RotateCcw,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -1506,9 +1507,20 @@ export default function AddEmployeePage() {
               <p className="text-sm font-medium text-slate-900">Ready to save?</p>
               <p className="text-xs text-slate-600">Please review all details carefully before submitting</p>
             </div>
-            <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700">
-              <Save className="h-4 w-4 mr-2" /> Save Employee
-            </Button>
+            <div className="flex gap-3">
+              <Button onClick={() => {
+                resetCurrentEmployee();
+                setEducationEditMap({});
+                setCareerEditMap({});
+                setFamilyEditMap({});
+                toast.success('Form cleared successfully');
+              }} variant="outline" className="text-slate-700 border-slate-300 hover:bg-slate-100">
+                <RotateCcw className="h-4 w-4 mr-2" /> Clear
+              </Button>
+              <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700">
+                <Save className="h-4 w-4 mr-2" /> Save Employee
+              </Button>
+            </div>
           </div>
         )}
       </div>
