@@ -545,6 +545,12 @@ export default function EmployeeDetailPage() {
           toast.success('Redirected to Medical History', {
             description: 'Medical document will appear in the Medical History tab',
           });
+        } else if (selectedDocumentType === 'WARNING_LETTER') {
+          // Switch to Discipline tab
+          setActiveTab('discipline');
+          toast.success('Redirected to Discipline', {
+            description: 'Warning letter will appear in the Discipline tab',
+          });
         }
       } else {
         toast.error('Error', {
@@ -567,10 +573,10 @@ export default function EmployeeDetailPage() {
     return Array.from(types).sort();
   }, [employeeDocuments]);
 
-  // Filter documents by type and search query - exclude medical documents
+  // Filter documents by type and search query - exclude medical and warning letter documents
   const filteredEmploymentDocuments = useMemo(() => {
     let filtered = employeeDocuments.filter(
-      (doc) => !doc.document_type.startsWith('MEDICAL_')
+      (doc) => !doc.document_type.startsWith('MEDICAL_') && doc.document_type !== 'WARNING_LETTER'
     );
 
     // Apply document type filter
