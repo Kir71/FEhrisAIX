@@ -1,7 +1,7 @@
 'use client';
 
 import type React from 'react';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Search,
   Filter,
@@ -16,8 +16,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
+  Columns3,
 } from 'lucide-react';
 import {
   CartesianGrid,
@@ -79,6 +78,7 @@ import {
   getLeaveTypeTrendReport,
   type LeaveTypeTrendMonthItem,
 } from '@/services/api/leave-report';
+import { cn } from '@/lib/utils';
 
 // Leave Status Configuration
 const STATUS_CONFIG: Record<string, { color: string; bgColor: string; icon: React.ReactNode }> = {
@@ -144,6 +144,18 @@ const EMPLOYEE_LEAVE_SUMMARY_KEYS = [
 
 const CHART_COLORS = ['#0f766e', '#2563eb', '#d97706', '#7c3aed', '#dc2626', '#059669'];
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const REPORT_CARD_CLASS = 'border border-slate-200 bg-white shadow-sm';
+const REPORT_TABS_SHELL_CLASS = 'rounded-lg border border-slate-200 bg-white';
+const REPORT_INNER_CARD_CLASS =
+  'rounded-none border-0 bg-transparent shadow-none';
+const REPORT_TABS_LIST_CLASS =
+  'h-auto w-full justify-start rounded-none border-b border-slate-200 bg-white p-0';
+const REPORT_TABS_TRIGGER_CLASS =
+  'rounded-none border-b-2 border-transparent px-6 py-4 text-sm font-medium text-slate-600 shadow-none data-[state=active]:border-blue-600 data-[state=active]:bg-white data-[state=active]:text-blue-600';
+const REPORT_TABLE_WRAPPER_CLASS =
+  'overflow-x-auto rounded-lg border border-slate-200 bg-white';
+const REPORT_TABLE_HEADER_ROW_CLASS =
+  'border-slate-200 bg-slate-50 hover:bg-slate-50';
 
 type EntitlementColumn = {
   key: string;
@@ -292,8 +304,20 @@ export default function LeaveManagementReportPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [showColumnPanel, setShowColumnPanel] = useState(false);
   const [exportingWorkbook, setExportingWorkbook] = useState(false);
   const [activeTab, setActiveTab] = useState<LeaveReportTab>('details');
+  const columnRef = useRef<HTMLDivElement>(null);
+  const [visibleColumns, setVisibleColumns] = useState({
+    department: true,
+    division: true,
+    leaveType: true,
+    duration: true,
+    leaveDuration: true,
+    status: true,
+    applied: true,
+    approvedBy: true,
+  });
   const [employeeLeaveMetrics, setEmployeeLeaveMetrics] = useState<
     Record<number, Record<string, EmployeeLeaveMetric>>
   >({});
@@ -323,6 +347,28 @@ export default function LeaveManagementReportPage() {
       setActiveTab('details');
     }
   }, [activeTab, selectedBranchId]);
+
+  useEffect(() => {
+    setShowColumnPanel(false);
+  }, [activeTab]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        columnRef.current &&
+        event.target instanceof Node &&
+        !columnRef.current.contains(event.target)
+      ) {
+        setShowColumnPanel(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
 
   useEffect(() => {
     if (!reportData || !selectedBranchId) {
@@ -924,48 +970,36 @@ export default function LeaveManagementReportPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              {/* <Button variant="outline" size="sm" onClick={handleBack}>
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back
-              </Button> */}
-              <div>
-                <h1 className="text-xl font-semibold">Monthly Leave Report</h1>
-                <p className="text-sm text-muted-foreground">
-                  View and analyze leave applications by month
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Button
-                variant="outline"
-                onClick={handleExport}
-                disabled={!reportData || exportingWorkbook || employeeLeaveMetricsLoading}
-              >
-                <Download className="h-4 w-4 mr-2" />
-                {exportingWorkbook ? 'Exporting...' : 'Export Excel'}
-              </Button>
-            </div>
-          </div>
+    <div className="space-y-6 p-6">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Monthly Leave Report</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            View and analyze leave applications by month
+          </p>
+        </div>
+        <div className="flex items-center">
+          <Button
+            variant="outline"
+            onClick={handleExport}
+            disabled={!reportData || exportingWorkbook || employeeLeaveMetricsLoading}
+          >
+            <Download className="mr-2 h-4 w-4" />
+            {exportingWorkbook ? 'Exporting...' : 'Export Excel'}
+          </Button>
         </div>
       </div>
 
-      <div className="p-6">
-        {/* Filters */}
-        <Card className="mb-6">
+      <div className="space-y-6">
+        <Card className={REPORT_CARD_CLASS}>
           <CardHeader className="pb-4">
-            <CardTitle className="text-base flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-base font-semibold text-slate-900">
               <Filter className="h-4 w-4" />
               Report Filters
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
               {/* Year */}
               <div className="space-y-2">
                 <Label>Year *</Label>
@@ -973,7 +1007,7 @@ export default function LeaveManagementReportPage() {
                   value={selectedYear.toString()}
                   onValueChange={(value) => setSelectedYear(parseInt(value))}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="h-10">
                     <SelectValue placeholder="Select year" />
                   </SelectTrigger>
                   <SelectContent>
@@ -993,7 +1027,7 @@ export default function LeaveManagementReportPage() {
                   value={selectedMonth.toString()}
                   onValueChange={(value) => setSelectedMonth(parseInt(value))}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="h-10">
                     <SelectValue placeholder="Select month" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1013,7 +1047,7 @@ export default function LeaveManagementReportPage() {
                   <PopoverTrigger asChild>
                     <Button
                       variant="outline"
-                      className="w-full justify-between h-9 font-normal"
+                      className="h-10 w-full justify-between font-normal"
                     >
                       <span className={selectedBranchId ? 'text-foreground' : 'text-muted-foreground'}>
                         {selectedBranchId === '0'
@@ -1076,7 +1110,7 @@ export default function LeaveManagementReportPage() {
                   value={selectedStatusId}
                   onValueChange={(value) => setSelectedStatusId(value === 'all' ? '' : value)}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="h-10">
                     <SelectValue placeholder="All Statuses" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1097,7 +1131,7 @@ export default function LeaveManagementReportPage() {
                   <PopoverTrigger asChild>
                     <Button
                       variant="outline"
-                      className="w-full justify-between h-9 font-normal"
+                      className="h-10 w-full justify-between font-normal"
                     >
                       <span className={selectedDepartmentId ? 'text-foreground' : 'text-muted-foreground'}>
                         {selectedDepartmentId
@@ -1158,7 +1192,7 @@ export default function LeaveManagementReportPage() {
                   <PopoverTrigger asChild>
                     <Button
                       variant="outline"
-                      className="w-full justify-between h-9 font-normal"
+                      className="h-10 w-full justify-between font-normal"
                     >
                       <span className={selectedDivisionId ? 'text-foreground' : 'text-muted-foreground'}>
                         {selectedDivisionId
@@ -1213,7 +1247,7 @@ export default function LeaveManagementReportPage() {
               </div>
             </div>
 
-            <div className="flex justify-end mt-4">
+            <div className="mt-4 flex justify-end">
               <Button
                 onClick={handleGenerateReport}
                 disabled={!selectedBranchId || loading}
@@ -1227,7 +1261,7 @@ export default function LeaveManagementReportPage() {
 
         {/* Error State */}
         {error && (
-          <Card className="mb-6 border-red-200 bg-red-50">
+          <Card className="border-red-200 bg-red-50 shadow-sm">
             <CardContent className="pt-6">
               <p className="text-red-600">{error}</p>
             </CardContent>
@@ -1238,69 +1272,69 @@ export default function LeaveManagementReportPage() {
         {reportData && (
           <>
             {/* Report Header Info */}
-            <div className="mb-6 flex items-center justify-between">
+            <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-semibold">
+                <h2 className="text-lg font-semibold text-slate-900">
                   {reportData.report_period.month_name} {reportData.report_period.year}
                 </h2>
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm text-slate-600">
                   Branch: {reportData.branch.name} | Period: {reportData.report_period.start_date} to {reportData.report_period.end_date}
                 </p>
               </div>
             </div>
 
             {/* Summary Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-              <Card>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+              <Card className={REPORT_CARD_CLASS}>
                 <CardContent className="pt-6">
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm text-muted-foreground">Total Applications</p>
                       <p className="text-2xl font-bold">{reportData.summary.total_applications}</p>
                     </div>
-                    <div className="p-3 bg-blue-100 rounded-full">
+                    <div className="rounded-full bg-blue-100 p-3">
                       <FileText className="h-6 w-6 text-blue-600" />
                     </div>
                   </div>
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card className={REPORT_CARD_CLASS}>
                 <CardContent className="pt-6">
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm text-muted-foreground">Total Days</p>
                       <p className="text-2xl font-bold">{reportData.summary.total_days}</p>
                     </div>
-                    <div className="p-3 bg-purple-100 rounded-full">
+                    <div className="rounded-full bg-purple-100 p-3">
                       <Calendar className="h-6 w-6 text-purple-600" />
                     </div>
                   </div>
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card className={REPORT_CARD_CLASS}>
                 <CardContent className="pt-6">
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm text-muted-foreground">Employees</p>
                       <p className="text-2xl font-bold">{reportData.summary.by_employee.length}</p>
                     </div>
-                    <div className="p-3 bg-green-100 rounded-full">
+                    <div className="rounded-full bg-green-100 p-3">
                       <Users className="h-6 w-6 text-green-600" />
                     </div>
                   </div>
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card className={REPORT_CARD_CLASS}>
                 <CardContent className="pt-6">
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm text-muted-foreground">Leave Types</p>
                       <p className="text-2xl font-bold">{reportData.summary.by_leave_type.length}</p>
                     </div>
-                    <div className="p-3 bg-orange-100 rounded-full">
+                    <div className="rounded-full bg-orange-100 p-3">
                       <FileText className="h-6 w-6 text-orange-600" />
                     </div>
                   </div>
@@ -1309,70 +1343,197 @@ export default function LeaveManagementReportPage() {
             </div>
 
             {/* Tabs for Summary and Details */}
-            <Tabs
-              value={activeTab}
-              onValueChange={(value) => setActiveTab(value as LeaveReportTab)}
-              className="w-full"
-            >
-              <TabsList className="mb-4">
-                <TabsTrigger value="details">Leave Details</TabsTrigger>
-                <TabsTrigger value="by-status">By Status</TabsTrigger>
-                <TabsTrigger value="by-leave-type">By Leave Type</TabsTrigger>
-                <TabsTrigger value="by-department">By Department</TabsTrigger>
-                <TabsTrigger value="by-division">By Division</TabsTrigger>
-                <TabsTrigger value="by-employee">By Employee</TabsTrigger>
-                {
-                 selectedBranchId === '0' && <TabsTrigger value="by-branch">By Branch</TabsTrigger>
-                }
-                
-              </TabsList>
+            <div className={REPORT_TABS_SHELL_CLASS}>
+              <Tabs
+                value={activeTab}
+                onValueChange={(value) => setActiveTab(value as LeaveReportTab)}
+                className="w-full"
+              >
+                <div className="sticky top-14 z-30 bg-white shadow-sm">
+                  <TabsList className={REPORT_TABS_LIST_CLASS}>
+                    <TabsTrigger value="details" className={REPORT_TABS_TRIGGER_CLASS}>Leave Details</TabsTrigger>
+                    <TabsTrigger value="by-status" className={REPORT_TABS_TRIGGER_CLASS}>By Status</TabsTrigger>
+                    <TabsTrigger value="by-leave-type" className={REPORT_TABS_TRIGGER_CLASS}>By Leave Type</TabsTrigger>
+                    <TabsTrigger value="by-department" className={REPORT_TABS_TRIGGER_CLASS}>By Department</TabsTrigger>
+                    <TabsTrigger value="by-division" className={REPORT_TABS_TRIGGER_CLASS}>By Division</TabsTrigger>
+                    <TabsTrigger value="by-employee" className={REPORT_TABS_TRIGGER_CLASS}>By Employee</TabsTrigger>
+                    {
+                     selectedBranchId === '0' && <TabsTrigger value="by-branch" className={REPORT_TABS_TRIGGER_CLASS}>By Branch</TabsTrigger>
+                    }
+                  </TabsList>
+                </div>
 
               {/* Details Tab */}
-              <TabsContent value="details">
-                <Card>
-                  <CardHeader className="pb-4">
-                    <div className="flex items-center justify-between">
-                      <CardTitle className="text-base">Leave Applications</CardTitle>
+              <TabsContent value="details" className="m-0">
+                <Card className={cn('min-w-0', REPORT_INNER_CARD_CLASS)}>
+                  <CardHeader className="border-b border-slate-200 pb-4">
+                    <div>
+                      <CardTitle className="text-base font-semibold text-slate-900">
+                        Leave Applications
+                      </CardTitle>
+                      <p className="mt-1 text-sm text-slate-600">
+                        Review monthly leave applications with the same controls used in leave status.
+                      </p>
+                    </div>
+                  </CardHeader>
+                  <div className="sticky top-14 z-40 bg-white shadow-sm">
+                    <div className="border-b border-slate-200 px-6 py-4">
+                      <div className="relative w-full lg:w-80">
+                        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                        <Input
+                          type="text"
+                          placeholder="Search employee, department, division..."
+                          value={searchTerm}
+                          onChange={(e) => {
+                            setSearchTerm(e.target.value);
+                            setCurrentPage(1);
+                          }}
+                          className="pl-10"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3">
                       <div className="flex items-center gap-2">
-                        <div className="relative">
-                          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-                          <Input
-                            type="text"
-                            placeholder="Search..."
-                            value={searchTerm}
-                            onChange={(e) => {
-                              setSearchTerm(e.target.value);
-                              setCurrentPage(1);
-                            }}
-                            className="w-64 pl-10"
-                          />
+                        <span className="text-xs font-medium text-slate-600">
+                          {filteredDetails.length === 0
+                            ? '0 items'
+                            : `${(currentPage - 1) * pageSize + 1}–${Math.min(
+                                currentPage * pageSize,
+                                filteredDetails.length
+                              )} of ${filteredDetails.length}`}
+                        </span>
+                        <select
+                          value={pageSize}
+                          onChange={(e) => {
+                            setPageSize(Number(e.target.value));
+                            setCurrentPage(1);
+                          }}
+                          className="h-8 rounded border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
+                        >
+                          <option value={10}>10 per page</option>
+                          <option value={20}>20 per page</option>
+                          <option value={50}>50 per page</option>
+                          <option value={100}>100 per page</option>
+                        </select>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                          disabled={currentPage === 1}
+                          className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <ChevronLeft className="h-3 w-3" />
+                        </button>
+                        <div className="flex items-center gap-1">
+                          {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                            let pageNum;
+                            if (totalPages <= 5) {
+                              pageNum = i + 1;
+                            } else if (currentPage <= 3) {
+                              pageNum = i + 1;
+                            } else if (currentPage >= totalPages - 2) {
+                              pageNum = totalPages - 4 + i;
+                            } else {
+                              pageNum = currentPage - 2 + i;
+                            }
+
+                            return (
+                              <button
+                                key={pageNum}
+                                onClick={() => setCurrentPage(pageNum)}
+                                className={cn(
+                                  'h-8 rounded border px-2 py-1 text-xs font-medium transition-colors',
+                                  currentPage === pageNum
+                                    ? 'border-blue-600 bg-blue-600 text-white'
+                                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                                )}
+                              >
+                                {pageNum}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <button
+                          onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+                          disabled={currentPage === totalPages || totalPages === 0}
+                          className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <ChevronRight className="h-3 w-3" />
+                        </button>
+                        <div className="relative" ref={columnRef}>
+                          <button
+                            onClick={() => setShowColumnPanel((open) => !open)}
+                            className="h-8 w-8 rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                            title="Column settings"
+                          >
+                            <Columns3 className="h-4 w-4" />
+                          </button>
+
+                          {showColumnPanel && (
+                            <div className="absolute right-0 top-full z-50 mt-2 w-48 rounded-lg border border-slate-200 bg-white shadow-lg">
+                              <div className="border-b border-slate-200 px-4 py-3">
+                                <p className="text-xs font-semibold text-slate-700">Visible Columns</p>
+                              </div>
+                              <div className="max-h-80 space-y-2 overflow-y-auto px-4 py-3">
+                                {Object.entries(visibleColumns).map(([column, visible]) => (
+                                  <label
+                                    key={column}
+                                    className="flex cursor-pointer items-center gap-2"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={visible}
+                                      onChange={() => {
+                                        setVisibleColumns((prev) => ({
+                                          ...prev,
+                                          [column]: !prev[column as keyof typeof visibleColumns],
+                                        }));
+                                      }}
+                                      className="h-4 w-4 rounded border-slate-300"
+                                    />
+                                    <span className="text-xs text-slate-700">
+                                      {column
+                                        .replace(/([A-Z])/g, ' $1')
+                                        .replace(/^./, (value) => value.toUpperCase())}
+                                    </span>
+                                  </label>
+                                ))}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="rounded-md border">
+                  </div>
+
+                  <CardContent className="p-0">
+                    <div className="overflow-hidden border-b border-slate-200">
                       <Table>
                         <TableHeader>
-                          <TableRow>
+                          <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
                             <TableHead className="w-12">No</TableHead>
                             <TableHead>Employee</TableHead>
-                            <TableHead>Department</TableHead>
-                            <TableHead>Division</TableHead>
-                            <TableHead>Leave Type</TableHead>
-                            <TableHead>Duration</TableHead>
-                            <TableHead>Leave Duration</TableHead>
-                            {/* <TableHead className="text-center">Total Days</TableHead> */}
-                            <TableHead>Status</TableHead>
-                            <TableHead>Applied</TableHead>
-                            <TableHead>Approved By</TableHead>
+                            {visibleColumns.department && <TableHead>Department</TableHead>}
+                            {visibleColumns.division && <TableHead>Division</TableHead>}
+                            {visibleColumns.leaveType && <TableHead>Leave Type</TableHead>}
+                            {visibleColumns.duration && <TableHead>Duration</TableHead>}
+                            {visibleColumns.leaveDuration && <TableHead>Leave Duration</TableHead>}
+                            {visibleColumns.status && <TableHead>Status</TableHead>}
+                            {visibleColumns.applied && <TableHead>Applied</TableHead>}
+                            {visibleColumns.approvedBy && <TableHead>Approved By</TableHead>}
                           </TableRow>
                         </TableHeader>
                         <TableBody>
                           {paginatedDetails.length === 0 ? (
                             <TableRow>
-                              <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
-                                No leave applications found
+                              <TableCell
+                                colSpan={2 + Object.values(visibleColumns).filter(Boolean).length}
+                                className="py-12 text-center"
+                              >
+                                <FileText className="mx-auto mb-4 h-12 w-12 text-muted-foreground opacity-50" />
+                                <p className="text-muted-foreground">No leave applications found</p>
                               </TableCell>
                             </TableRow>
                           ) : (
@@ -1387,130 +1548,73 @@ export default function LeaveManagementReportPage() {
                                     <p className="text-xs text-muted-foreground">{item.employee_no}</p>
                                   </div>
                                 </TableCell>
-                                <TableCell>
-                                  <span className="text-sm">{item.department_name || '-'}</span>
-                                </TableCell>
-                                <TableCell>
-                                  <span className="text-sm">{item.division_name || '-'}</span>
-                                </TableCell>
-                                <TableCell>{item.leave_type}</TableCell>
-                                <TableCell>
-                                  <div>
-                                    <p className="text-sm">{formatDate(item.start_date)}</p>
-                                    <p className="text-xs text-muted-foreground">to {formatDate(item.end_date)}</p>
-                                  </div>
-                                </TableCell>
-                                <TableCell>{item.total_days} Days ({formatDayType(item.day_type)})</TableCell>
-                                {/* <TableCell className="text-center">
-                                  <span className="font-medium">{item.total_days}</span>
-                                </TableCell> */}
-                                <TableCell>
-                                  {getStatusBadge(item.status_code, item.status)}
-                                </TableCell>
-                                <TableCell className="text-sm">
-                                  {formatDateTime(item.applied_at)}
-                                </TableCell>
-                                <TableCell>
-                                  {item.approved_by_name ? (
+                                {visibleColumns.department && (
+                                  <TableCell>
+                                    <span className="text-sm">{item.department_name || '-'}</span>
+                                  </TableCell>
+                                )}
+                                {visibleColumns.division && (
+                                  <TableCell>
+                                    <span className="text-sm">{item.division_name || '-'}</span>
+                                  </TableCell>
+                                )}
+                                {visibleColumns.leaveType && <TableCell>{item.leave_type}</TableCell>}
+                                {visibleColumns.duration && (
+                                  <TableCell>
                                     <div>
-                                      <p className="text-sm">{item.approved_by_name}</p>
-                                      <p className="text-xs text-muted-foreground">
-                                        {formatDateTime(item.approved_at)}
-                                      </p>
+                                      <p className="text-sm">{formatDate(item.start_date)}</p>
+                                      <p className="text-xs text-muted-foreground">to {formatDate(item.end_date)}</p>
                                     </div>
-                                  ) : (
-                                    <span className="text-muted-foreground">-</span>
-                                  )}
-                                </TableCell>
+                                  </TableCell>
+                                )}
+                                {visibleColumns.leaveDuration && (
+                                  <TableCell>{item.total_days} Days ({formatDayType(item.day_type)})</TableCell>
+                                )}
+                                {visibleColumns.status && (
+                                  <TableCell>
+                                    {getStatusBadge(item.status_code, item.status)}
+                                  </TableCell>
+                                )}
+                                {visibleColumns.applied && (
+                                  <TableCell className="text-sm">
+                                    {formatDateTime(item.applied_at)}
+                                  </TableCell>
+                                )}
+                                {visibleColumns.approvedBy && (
+                                  <TableCell>
+                                    {item.approved_by_name ? (
+                                      <div>
+                                        <p className="text-sm">{item.approved_by_name}</p>
+                                        <p className="text-xs text-muted-foreground">
+                                          {formatDateTime(item.approved_at)}
+                                        </p>
+                                      </div>
+                                    ) : (
+                                      <span className="text-muted-foreground">-</span>
+                                    )}
+                                  </TableCell>
+                                )}
                               </TableRow>
                             ))
                           )}
                         </TableBody>
                       </Table>
                     </div>
-
-                    {/* Pagination */}
-                    {filteredDetails.length > 0 && (
-                      <div className="flex items-center justify-between mt-4">
-                        <div className="text-sm text-muted-foreground">
-                          Showing {(currentPage - 1) * pageSize + 1} to{' '}
-                          {Math.min(currentPage * pageSize, filteredDetails.length)} of{' '}
-                          {filteredDetails.length} entries
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Select
-                            value={pageSize.toString()}
-                            onValueChange={(value) => {
-                              setPageSize(parseInt(value));
-                              setCurrentPage(1);
-                            }}
-                          >
-                            <SelectTrigger className="w-20">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="10">10</SelectItem>
-                              <SelectItem value="20">20</SelectItem>
-                              <SelectItem value="50">50</SelectItem>
-                              <SelectItem value="100">100</SelectItem>
-                            </SelectContent>
-                          </Select>
-
-                          <div className="flex items-center gap-1">
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              onClick={() => setCurrentPage(1)}
-                              disabled={currentPage === 1}
-                            >
-                              <ChevronsLeft className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-                              disabled={currentPage === 1}
-                            >
-                              <ChevronLeft className="h-4 w-4" />
-                            </Button>
-                            <span className="px-3 text-sm">
-                              Page {currentPage} of {totalPages}
-                            </span>
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
-                              disabled={currentPage === totalPages}
-                            >
-                              <ChevronRight className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              onClick={() => setCurrentPage(totalPages)}
-                              disabled={currentPage === totalPages}
-                            >
-                              <ChevronsRight className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    )}
                   </CardContent>
                 </Card>
               </TabsContent>
 
               {/* By Status Tab */}
-              <TabsContent value="by-status">
-                <Card>
+              <TabsContent value="by-status" className="m-0">
+                <Card className={REPORT_INNER_CARD_CLASS}>
                   <CardHeader>
-                    <CardTitle className="text-base">Summary by Status</CardTitle>
+                    <CardTitle className="text-base font-semibold text-slate-900">Summary by Status</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="overflow-x-auto rounded-md border">
+                    <div className={REPORT_TABLE_WRAPPER_CLASS}>
                       <Table className="min-w-max">
                         <TableHeader>
-                          <TableRow>
+                          <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
                             <TableHead>Status</TableHead>
                             <TableHead className="text-center">Applications</TableHead>
                             <TableHead className="text-center">Total Days</TableHead>
@@ -1546,17 +1650,17 @@ export default function LeaveManagementReportPage() {
               </TabsContent>
 
               {/* By Leave Type Tab */}
-              <TabsContent value="by-leave-type">
+              <TabsContent value="by-leave-type" className="m-0">
                 <div className="space-y-6">
-                  <Card>
+                  <Card className={REPORT_INNER_CARD_CLASS}>
                     <CardHeader>
-                      <CardTitle className="text-base">Summary by Leave Type</CardTitle>
+                      <CardTitle className="text-base font-semibold text-slate-900">Summary by Leave Type</CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <div className="overflow-x-auto rounded-md border">
+                      <div className={REPORT_TABLE_WRAPPER_CLASS}>
                         <Table>
                           <TableHeader>
-                            <TableRow>
+                            <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
                               <TableHead>Leave Type</TableHead>
                               <TableHead className="text-center">Applications</TableHead>
                               <TableHead className="text-center">Total Days</TableHead>
@@ -1580,9 +1684,9 @@ export default function LeaveManagementReportPage() {
                     </CardContent>
                   </Card>
 
-                  <Card>
+                  <Card className={REPORT_INNER_CARD_CLASS}>
                     <CardHeader>
-                      <CardTitle className="text-base">
+                      <CardTitle className="text-base font-semibold text-slate-900">
                         Leave Days Taken Trend by Leave Type (Jan to Dec)
                       </CardTitle>
                     </CardHeader>
@@ -1638,16 +1742,16 @@ export default function LeaveManagementReportPage() {
               </TabsContent>
 
               {/* By Department Tab */}
-              <TabsContent value="by-department">
-                <Card>
+              <TabsContent value="by-department" className="m-0">
+                <Card className={REPORT_INNER_CARD_CLASS}>
                   <CardHeader>
-                    <CardTitle className="text-base">Summary by Department</CardTitle>
+                    <CardTitle className="text-base font-semibold text-slate-900">Summary by Department</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="overflow-x-auto rounded-md border">
+                    <div className={REPORT_TABLE_WRAPPER_CLASS}>
                       <Table className="min-w-max">
                         <TableHeader>
-                          <TableRow>
+                          <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
                             <TableHead>Department</TableHead>
                             <TableHead className="text-center">Applications</TableHead>
                             <TableHead className="text-center">Total Days</TableHead>
@@ -1692,16 +1796,16 @@ export default function LeaveManagementReportPage() {
               </TabsContent>
 
               {/* By Division Tab */}
-              <TabsContent value="by-division">
-                <Card>
+              <TabsContent value="by-division" className="m-0">
+                <Card className={REPORT_INNER_CARD_CLASS}>
                   <CardHeader>
-                    <CardTitle className="text-base">Summary by Division</CardTitle>
+                    <CardTitle className="text-base font-semibold text-slate-900">Summary by Division</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="overflow-x-auto rounded-md border">
+                    <div className={REPORT_TABLE_WRAPPER_CLASS}>
                       <Table className="min-w-max">
                         <TableHeader>
-                          <TableRow>
+                          <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
                             <TableHead>Division</TableHead>
                             <TableHead className="text-center">Applications</TableHead>
                             <TableHead className="text-center">Total Days</TableHead>
@@ -1746,11 +1850,11 @@ export default function LeaveManagementReportPage() {
               </TabsContent>
 
               {/* By Employee Tab */}
-              <TabsContent value="by-employee">
-                <Card>
+              <TabsContent value="by-employee" className="m-0">
+                <Card className={REPORT_INNER_CARD_CLASS}>
                   <CardHeader>
                     <div className="flex items-center justify-between gap-4">
-                      <CardTitle className="text-base">Summary by Employee</CardTitle>
+                      <CardTitle className="text-base font-semibold text-slate-900">Summary by Employee</CardTitle>
                       {employeeLeaveMetricsLoading && (
                         <p className="text-sm text-muted-foreground">
                           Loading leave entitlement balances...
@@ -1759,10 +1863,10 @@ export default function LeaveManagementReportPage() {
                     </div>
                   </CardHeader>
                   <CardContent>
-                    <div className="overflow-x-auto rounded-md border">
+                    <div className={REPORT_TABLE_WRAPPER_CLASS}>
                       <Table className="min-w-max">
                         <TableHeader>
-                          <TableRow>
+                          <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
                             <TableHead>Employee No</TableHead>
                             <TableHead>Employee Name</TableHead>
                             <TableHead>Department</TableHead>
@@ -1806,16 +1910,16 @@ export default function LeaveManagementReportPage() {
               </TabsContent>
 
                             {/* By Division Tab */}
-              <TabsContent value="by-branch">
-                <Card>
+              <TabsContent value="by-branch" className="m-0">
+                <Card className={REPORT_INNER_CARD_CLASS}>
                   <CardHeader>
-                    <CardTitle className="text-base">Summary by Branch</CardTitle>
+                    <CardTitle className="text-base font-semibold text-slate-900">Summary by Branch</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="rounded-md border">
+                    <div className={REPORT_TABLE_WRAPPER_CLASS}>
                       <Table>
                         <TableHeader>
-                          <TableRow>
+                          <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
                             <TableHead>Branch</TableHead>
                             <TableHead className="text-center">Applications</TableHead>
                             <TableHead className="text-center">Total Days</TableHead>
@@ -1825,7 +1929,7 @@ export default function LeaveManagementReportPage() {
                           {branchRows.length === 0 ? (
                             <TableRow>
                               <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
-                                No division data available
+                                No branch data available
                               </TableCell>
                             </TableRow>
                           ) : (
@@ -1846,18 +1950,19 @@ export default function LeaveManagementReportPage() {
                 </Card>
               </TabsContent>
 
-            </Tabs>
+              </Tabs>
+            </div>
           </>
         )}
 
         {/* Empty State */}
         {!reportData && !loading && !error && (
-          <Card>
+          <Card className={REPORT_CARD_CLASS}>
             <CardContent className="py-16">
               <div className="text-center">
-                <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-medium mb-2">No Report Generated</h3>
-                <p className="text-muted-foreground mb-4">
+                <FileText className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+                <h3 className="mb-2 text-lg font-medium">No Report Generated</h3>
+                <p className="mb-4 text-muted-foreground">
                   Select the filters above and click "Generate Report" to view leave data
                 </p>
               </div>
