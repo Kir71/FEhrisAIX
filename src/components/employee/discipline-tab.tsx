@@ -82,37 +82,38 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
     { name: 'DEC', key: 'december', days: 31 },
   ];
 
+  // Fetch discipline data
+  const fetchDisciplineData = async () => {
+    if (employeeId && selectedYear) {
+      setLoading(true);
+      try {
+        const response = await getEmployeeDisciplineWarningLetters(
+          String(employeeId),
+          selectedYear
+        );
+
+        if (response.ok && response.data) {
+          const fullResponse = response.data as any;
+          const data = fullResponse.data || {};
+          setDisciplineData({
+            year: data.year || new Date().getFullYear(),
+            previousYear: data.previousYear || new Date().getFullYear() - 1,
+            yearTotal: data.yearTotal || 0,
+            previousYearTotal: data.previousYearTotal || 0,
+            monthlyData: data.monthlyData || {},
+          });
+        }
+      } catch (err) {
+        console.error('Failed to fetch warning letters', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+  };
+
   // Fetch discipline data and documents when employeeId or selectedYear changes
   useEffect(() => {
-    const fetchData = async () => {
-      if (employeeId && selectedYear) {
-        setLoading(true);
-        try {
-          const response = await getEmployeeDisciplineWarningLetters(
-            String(employeeId),
-            selectedYear
-          );
-
-          if (response.ok && response.data) {
-            const fullResponse = response.data as any;
-            const data = fullResponse.data || {};
-            setDisciplineData({
-              year: data.year || new Date().getFullYear(),
-              previousYear: data.previousYear || new Date().getFullYear() - 1,
-              yearTotal: data.yearTotal || 0,
-              previousYearTotal: data.previousYearTotal || 0,
-              monthlyData: data.monthlyData || {},
-            });
-          }
-        } catch (err) {
-          console.error('Failed to fetch warning letters', err);
-        } finally {
-          setLoading(false);
-        }
-      }
-    };
-
-    fetchData();
+    fetchDisciplineData();
     // Also fetch documents for this employee
     if (employeeId) {
       getEmployeeDocuments(employeeId);
@@ -202,12 +203,21 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
       if (response.ok) {
         // Refresh the documents list
         await getEmployeeDocuments(employeeId);
+        // Refresh the discipline data to recalculate counts
+        await fetchDisciplineData();
+        toast.success('Success', {
+          description: 'Warning letter deleted successfully',
+        });
       } else {
-        alert('Failed to delete document. Please try again.');
+        toast.error('Error', {
+          description: 'Failed to delete document. Please try again.',
+        });
       }
     } catch (err) {
       console.error('Failed to delete document', err);
-      alert('Error deleting document');
+      toast.error('Error', {
+        description: 'Error deleting document',
+      });
     }
   };
 
