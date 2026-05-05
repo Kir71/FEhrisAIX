@@ -537,6 +537,15 @@ export default function EmployeeDetailPage() {
         setDocumentNotes('');
         // Refresh documents list
         getEmployeeDocuments(Number(params.id));
+
+        // Check if the uploaded document is medical-related
+        if (selectedDocumentType.startsWith('MEDICAL_')) {
+          // Switch to Medical History tab
+          setActiveTab('medical');
+          toast.success('Redirected to Medical History', {
+            description: 'Medical document will appear in the Medical History tab',
+          });
+        }
       } else {
         toast.error('Error', {
           description: 'Failed to upload document',
@@ -558,9 +567,11 @@ export default function EmployeeDetailPage() {
     return Array.from(types).sort();
   }, [employeeDocuments]);
 
-  // Filter documents by type and search query
+  // Filter documents by type and search query - exclude medical documents
   const filteredEmploymentDocuments = useMemo(() => {
-    let filtered = employeeDocuments;
+    let filtered = employeeDocuments.filter(
+      (doc) => !doc.document_type.startsWith('MEDICAL_')
+    );
 
     // Apply document type filter
     if (selectedDocumentTypeFilter !== 'all') {
