@@ -617,13 +617,40 @@ export default function AddEmployeePage() {
     if (missing.length > 0) { toast.error('Missing Required Information', { description: `Please fill in: ${missing.join(', ')}` }); return; }
     if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) { toast.error('Invalid Email'); return; }
 
+    // Sanitize all dates: convert empty strings to null for backend validation
+    const sanitizeDate = (dateStr: string | undefined | null): string | null => {
+      if (!dateStr || !dateStr.trim()) return null;
+      return dateStr.trim();
+    };
+
     const sanitizedCareers = (f.careerHistory || []).map((c) => ({
       ...c,
-      end_date: sanitizeEndDate(c.end_date, c.is_current),
+      start_date: sanitizeDate(c.start_date) || '',
+      end_date: sanitizeEndDate(c.end_date, c.is_current) ? (sanitizeDate(c.end_date) || '') : '',
     }));
 
+    const sanitizedEducation = (f.education || []).map((e) => ({
+      ...e,
+      start_date: sanitizeDate(e.start_date) || '',
+      end_date: sanitizeDate(e.end_date) || '',
+    }));
+
+    const sanitizedFamily = (f.family || []).map((m) => ({
+      ...m,
+      date_of_birth: sanitizeDate(m.date_of_birth) || '',
+    }));
+
+    const sanitizedEmployee = {
+      ...f,
+      birthDate: sanitizeDate(f.birthDate) || '',
+      joined_date: sanitizeDate(f.joined_date) || '',
+      careerHistory: sanitizedCareers,
+      education: sanitizedEducation,
+      family: sanitizedFamily,
+    };
+
     try {
-      const response = await saveEmployee({ ...f, careerHistory: sanitizedCareers });
+      const response = await saveEmployee(sanitizedEmployee);
 
       if (response.ok) {
         const newEmployeeId: number = response.data.data.employee.basicInfo.id;
