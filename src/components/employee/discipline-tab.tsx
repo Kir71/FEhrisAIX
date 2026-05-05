@@ -36,6 +36,7 @@ import {
 import { getEmployeeDisciplineWarningLetters } from '@/services/api/employee';
 import { useDocumentStore } from '@/lib/stores/hr/document';
 import type { EmployeeDocument } from '@/lib/stores/hr/document';
+import { toast } from 'sonner';
 
 interface DisciplineTabProps {
   employeeId: number;
@@ -59,9 +60,10 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
   const [warningLetterSearchQuery, setWarningLetterSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
 
   // Document store
-  const { employeeDocuments, getEmployeeDocuments, deleteEmployeeDocument } = useDocumentStore();
+  const { employeeDocuments, getEmployeeDocuments, deleteEmployeeDocument, getDocumentDownloadUrl } = useDocumentStore();
 
   const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
 
@@ -165,15 +167,28 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
 
   // Handle document download
   const handleDownloadDocument = async (doc: EmployeeDocument) => {
+    setDownloadingDocId(doc.id);
     try {
-      const link = document.createElement('a');
-      link.href = doc.document_url;
-      link.download = doc.file_name;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    } catch (err) {
-      console.error('Failed to download document', err);
+      const response = await getDocumentDownloadUrl(employeeId, doc.id);
+      
+      if (response.ok && response.data) {
+        const downloadData = response.data.data;
+        window.open(downloadData.downloadUrl, '_blank');
+        toast.success('Success', {
+          description: 'Document download started',
+        });
+      } else {
+        toast.error('Error', {
+          description: 'Failed to get download URL',
+        });
+      }
+    } catch (error) {
+      console.error('Download error:', error);
+      toast.error('Error', {
+        description: 'Failed to download document',
+      });
+    } finally {
+      setDownloadingDocId(null);
     }
   };
 
@@ -612,15 +627,25 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
                             {formatDate(doc.uploaded_at)}
                           </TableCell>
                           <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-2">
+                            <div className="flex items-center justify-end gap-1">
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 className="hover:bg-primary/10 hover:text-primary"
                                 onClick={() => handleDownloadDocument(doc)}
+                                disabled={downloadingDocId === doc.id}
                               >
-                                <Download className="h-4 w-4 mr-1" />
-                                <span className="text-xs">Download</span>
+                                {downloadingDocId === doc.id ? (
+                                  <>
+                                    <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                                    <span className="text-xs">Downl...</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Download className="h-4 w-4 mr-1" />
+                                    <span className="text-xs">Download</span>
+                                  </>
+                                )}
                               </Button>
                               <Button
                                 variant="ghost"

@@ -537,6 +537,21 @@ export default function EmployeeDetailPage() {
         setDocumentNotes('');
         // Refresh documents list
         getEmployeeDocuments(Number(params.id));
+
+        // Check if the uploaded document is medical-related
+        if (selectedDocumentType.startsWith('MEDICAL_')) {
+          // Switch to Medical History tab
+          setActiveTab('medical');
+          toast.success('Redirected to Medical History', {
+            description: 'Medical document will appear in the Medical History tab',
+          });
+        } else if (selectedDocumentType === 'WARNING_LETTER') {
+          // Switch to Discipline tab
+          setActiveTab('discipline');
+          toast.success('Redirected to Discipline', {
+            description: 'Warning letter will appear in the Discipline tab',
+          });
+        }
       } else {
         toast.error('Error', {
           description: 'Failed to upload document',
@@ -552,15 +567,21 @@ export default function EmployeeDetailPage() {
     }
   };
 
-  // Get unique document types for filter
+  // Get unique document types for filter - only non-medical and non-warning letter documents
   const uniqueDocumentTypes = useMemo(() => {
-    const types = new Set(employeeDocuments.map((doc) => doc.document_type));
+    const types = new Set(
+      employeeDocuments
+        .filter((doc) => !doc.document_type.startsWith('MEDICAL_') && doc.document_type !== 'WARNING_LETTER')
+        .map((doc) => doc.document_type)
+    );
     return Array.from(types).sort();
   }, [employeeDocuments]);
 
-  // Filter documents by type and search query
+  // Filter documents by type and search query - exclude medical and warning letter documents
   const filteredEmploymentDocuments = useMemo(() => {
-    let filtered = employeeDocuments;
+    let filtered = employeeDocuments.filter(
+      (doc) => !doc.document_type.startsWith('MEDICAL_') && doc.document_type !== 'WARNING_LETTER'
+    );
 
     // Apply document type filter
     if (selectedDocumentTypeFilter !== 'all') {
