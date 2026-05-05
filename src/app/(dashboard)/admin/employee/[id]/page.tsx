@@ -503,9 +503,9 @@ export default function EmployeeDetailPage() {
   };
 
   const handleUploadDocument = async () => {
-    if (!selectedFile || !selectedDocumentType || !params.id) {
+    if (!selectedFile || !selectedDocumentType || !documentNo || !issueDate || !params.id) {
       toast.error('Error', {
-        description: 'Please select a file and document type',
+        description: 'Please fill in all mandatory fields: Document Type, Document File, Document Number, and Issue Date',
       });
       return;
     }
@@ -3314,7 +3314,9 @@ export default function EmployeeDetailPage() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="document-type">Document Type *</Label>
+              <Label htmlFor="document-type">
+                Document Type <span className="text-red-500">*</span>
+              </Label>
               <Popover open={documentTypeOpen} onOpenChange={setDocumentTypeOpen}>
                 <PopoverTrigger asChild>
                   <Button
@@ -3373,7 +3375,9 @@ export default function EmployeeDetailPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="document-file">Document File *</Label>
+              <Label htmlFor="document-file">
+                Document File <span className="text-red-500">*</span>
+              </Label>
               <Input
                 id="document-file"
                 type="file"
@@ -3392,7 +3396,9 @@ export default function EmployeeDetailPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="document-no">Document Number</Label>
+              <Label htmlFor="document-no">
+                Document Number <span className="text-red-500">*</span>
+              </Label>
               <Input
                 id="document-no"
                 placeholder="Enter document number"
@@ -3403,7 +3409,9 @@ export default function EmployeeDetailPage() {
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="issue-date">Issue Date</Label>
+                <Label htmlFor="issue-date">
+                  Issue Date <span className="text-red-500">*</span>
+                </Label>
                 <Input
                   id="issue-date"
                   type="date"
@@ -3442,7 +3450,7 @@ export default function EmployeeDetailPage() {
               </Button>
               <Button
                 onClick={handleUploadDocument}
-                disabled={isUploading || !selectedFile || !selectedDocumentType}
+                disabled={isUploading || !selectedFile || !selectedDocumentType || !documentNo || !issueDate}
               >
                 {isUploading ? (
                   <>
