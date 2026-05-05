@@ -79,12 +79,10 @@ export function CityModal({
 
   const handleDelete = async (index: number) => {
     const city = cityList[index];
-    console.log('city to delete:', city);
 
     if (city.id) {
       // has API id - call delete API
       const response = await deleteCity(city.id);
-      console.log('delete response:', response);
       if (response.ok) {
         onDelete(index);
         await onSuccess(); // refetch cities

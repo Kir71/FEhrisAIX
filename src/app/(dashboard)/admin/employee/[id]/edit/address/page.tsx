@@ -328,7 +328,7 @@ export default function EditAddressPage() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label>City</Label>
-                    <Button
+                    {/* <Button
                       type="button"
                       variant="outline"
                       size="sm"
@@ -337,7 +337,7 @@ export default function EditAddressPage() {
                     >
                       <Plus className="h-5 w-4" />
                       Add
-                    </Button>
+                    </Button> */}
                   </div>
                   <ComboBox
                     items={getFilteredCities()}
@@ -355,7 +355,7 @@ export default function EditAddressPage() {
                   />
                 </div>
               </div>
-              <CityModal
+              {/* <CityModal
                 isOpen={cityModal.isOpen}
                 onClose={cityModal.close}
                 form={cityModal.form}
@@ -367,7 +367,7 @@ export default function EditAddressPage() {
                 onDelete={cityModal.handleDelete}
                 stateList={states}
                 onSuccess={async () => await getFnCities()}
-              />
+              /> */}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">

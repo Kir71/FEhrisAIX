@@ -33,6 +33,7 @@ import {
   User,
   Laptop,
   Monitor,
+  Building,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
@@ -157,6 +158,11 @@ const menuItems: MenuItem[] = [
             icon: BriefcaseBusiness,
           },
           {
+            title: 'Location',
+            href: '/location',
+            icon: Building,
+          },
+          {
             title: 'Leave',
             href: '/leave',
             icon: FileText,
@@ -210,6 +216,11 @@ const menuItems: MenuItem[] = [
           },
         ],
       },
+      // {
+      //   title: 'Employee Bulk Upload',
+      //   href: '/bulk-employee-upload',
+      //   icon: Upload,
+      // },
     ],
   },
 ];

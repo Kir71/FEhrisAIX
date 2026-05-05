@@ -507,6 +507,7 @@ interface CareerHistory {
   employee_id: number;
   company_id: number | null;
   external_company_name: string | null;
+  department_external: string | null;
   job_title_id: number | null;
   custom_job_title: string | null;
   employment_type_id: number | null;

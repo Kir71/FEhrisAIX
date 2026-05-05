@@ -27,7 +27,8 @@ import {
   TrendingUp,
   Monitor,
   CalendarDays,
-  Upload
+  Upload,
+  UploadIcon
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -266,6 +267,21 @@ const menuItems: MenuItem[] = [
           // },
         ],
       },
+      // {
+      //   title: 'Bulk Employee Upload',
+      //   href: '/bulk-employee-upload',
+      //   icon: UploadIcon,
+      //   // children: [
+      //   //   // {
+      //   //   //   title: 'Dashboard (Quick Stats)',
+      //   //   //   href: '/dashboard',
+      //   //   //   icon: LayoutDashboard,
+      //   //   // },
+          
+
+          
+      //   // ],
+      // },
     ],
   },
 ];

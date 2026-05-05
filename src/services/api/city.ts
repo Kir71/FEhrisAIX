@@ -17,6 +17,7 @@ api.addResponseTransform((response) => {
 export interface CreateCityPayload {
   state_id: number;
   name: string;
+  code?: string;
   is_active: boolean;
 }
 

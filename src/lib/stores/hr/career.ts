@@ -15,6 +15,11 @@ interface CareerHistory {
   employee_id: number;
   company_id: number | null;
   external_company_name: string | null;
+  department_external: string | null;
+  division_external: string | null;
+  // Keep typo key for backward compatibility if backend still returns it.
+  dvision_external?: string | null;
+  branch_external: string | null;
   job_title_id: number | null;
   custom_job_title: string | null;
   employment_type_id: number;

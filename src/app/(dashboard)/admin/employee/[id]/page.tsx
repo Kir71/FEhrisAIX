@@ -203,6 +203,7 @@ export default function EmployeeDetailPage() {
   const [selectedLeave, setSelectedLeave] = useState<any>(null);
 
   const [leaveStatusFilter, setLeaveStatusFilter] = useState('all');
+  const [leaveSubTab, setLeaveSubTab] = useState('history');
   const [leaveRowsPerPage, setLeaveRowsPerPage] = useState(30);
   const [leaveCurrentPage, setLeaveCurrentPage] = useState(1);
   const [leaveDateFrom, setLeaveDateFrom] = useState<Date | undefined>(
@@ -251,6 +252,11 @@ export default function EmployeeDetailPage() {
     const tabParam = searchParams.get('tab');
     if (tabParam) {
       setActiveTab(tabParam);
+    }
+
+    const leaveSubTabParam = searchParams.get('leaveSubTab');
+    if (leaveSubTabParam) {
+      setLeaveSubTab(leaveSubTabParam);
     }
   }, [searchParams]);
 
@@ -1921,12 +1927,21 @@ export default function EmployeeDetailPage() {
           <TabsContent value="leave" className="space-y-6 mt-6">
             <Card>
               <CardContent className="pt-6">
-                <Tabs defaultValue="history" className="w-full">
+                <Tabs
+                  value={leaveSubTab}
+                  onValueChange={(value) => {
+                    setLeaveSubTab(value);
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('leaveSubTab', value);
+                    window.history.pushState({}, '', url.toString());
+                  }}
+                  className="w-full"
+                >
                   <TabsList className="grid w-full grid-cols-4 mb-6">
                     <TabsTrigger value="history">Leave History</TabsTrigger>
                     <TabsTrigger value="entitlement">Leave Entitlement</TabsTrigger>
                     <TabsTrigger value="balance">Leave Balance</TabsTrigger>
-                    <TabsTrigger value="earned">Earned Leave</TabsTrigger>
+                    <TabsTrigger value="earned">Earned Leave (Resignation)</TabsTrigger>
                   </TabsList>
 
                   {/* Leave History Sub-tab */}
@@ -2388,7 +2403,7 @@ export default function EmployeeDetailPage() {
                           </p>
                         </div>
                         <div>
-                          <p className="text-xs text-muted-foreground">Remaining Earn Leave (Day)</p>
+                          <p className="text-xs text-muted-foreground">Earned Leave (Day)</p>
                           <p className="text-lg font-bold text-black">
                             {earnedLeaveResigned?.earned_resigned_days
                               ? `${parseFloat(earnedLeaveResigned.earned_resigned_days)} days`

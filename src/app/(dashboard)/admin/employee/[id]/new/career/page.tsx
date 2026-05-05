@@ -58,8 +58,11 @@ export default function NewCareerHistoryPage() {
     employment_type_id: '',
     work_model_id: '',
     department_id: '',
+    department_external: '',
     division_id: '',
+    division_external: '',
     branch_id: '',
+    branch_external: '',
     start_salary: '',
     end_salary: '',
     start_date: '',
@@ -128,9 +131,18 @@ export default function NewCareerHistoryPage() {
         payload.branch_id = formData.branch_id
           ? Number(formData.branch_id)
           : null;
+        payload.department_external = null;
+        payload.division_external = null;
+        payload.branch_external = null;
       } else {
         payload.external_company_name = formData.external_company_name;
         payload.custom_job_title = formData.custom_job_title;
+        payload.department_external = formData.department_external || null;
+        payload.division_external = formData.division_external || null;
+        payload.branch_external = formData.branch_external || null;
+        payload.department_id = null;
+        payload.division_id = null;
+        payload.branch_id = null;
       }
 
       const response = await createCareerHistory(Number(params.id), payload);
@@ -410,6 +422,118 @@ export default function NewCareerHistoryPage() {
                         placeholder="Enter job title"
                       />
                     </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="department_external">Department</Label>
+                      <Input
+                        id="department_external"
+                        value={formData.department_external}
+                        onChange={(e) =>
+                          setFormData({ ...formData, department_external: e.target.value, department_id: "" }) // clear the other
+                        }
+                        placeholder="Enter department"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="division_external">Division</Label>
+                      <Input
+                        id="division_external"
+                        value={formData.division_external}
+                        onChange={(e) =>
+                          setFormData({ ...formData, division_external: e.target.value, division_id: "" }) // clear the other
+                        }
+                        placeholder="Enter division"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="branch_external">Branch</Label>
+                      <Input
+                        id="branch_external"
+                        value={formData.branch_external}
+                        onChange={(e) =>
+                          setFormData({ ...formData, branch_external: e.target.value, branch_id: "" }) // clear the other
+                        }
+                        placeholder="Enter department"
+                      />
+                    </div>
+
+                    {/* Start Salary */}
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <Label htmlFor="start_salary" className="text-xs ">
+                            Start Salary (When Joined)
+                          </Label>
+                          <Input
+                            id="start_salary"
+                            value={formData.start_salary}
+                            onChange={(e) => {
+                              const raw = e.target.value.replace(/[^0-9.]/g, '');
+                              setFormData({ ...formData, start_salary: raw });
+                            }}
+                            onBlur={(e) => {
+                              const raw = e.target.value.replace(/[^0-9.]/g, '');
+                              const formatted = raw ? Number(raw).toLocaleString('en-MY', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              }) : '';
+                              setFormData({ ...formData, start_salary: formatted });
+                            }}
+                            placeholder="0.00"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="end_salary" className="text-xs ">
+                            End Salary (When Resigned)
+                          </Label>
+                          <Input
+                            id="end_salary"
+                            value={formData.end_salary}
+                            onChange={(e) => {
+                              const raw = e.target.value.replace(/[^0-9.]/g, '');
+                              setFormData({ ...formData, end_salary: raw });
+                            }}
+                            onBlur={(e) => {
+                              const raw = e.target.value.replace(/[^0-9.]/g, '');
+                              const formatted = raw ? Number(raw).toLocaleString('en-MY', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              }) : '';
+                              setFormData({ ...formData, end_salary: formatted });
+                            }}
+                            placeholder="0.00"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Start Salary */}
+                    {/* <div className="space-y-2">
+                      <Label htmlFor="start_salary">Start Salary</Label>
+                      <Input
+                        id="start_salary"
+                        value={formData.start_salary}
+                        onChange={(e) =>
+                          setFormData({ ...formData, start_salary: e.target.value })
+                        }
+                        placeholder="Enter your start salary"
+                      />
+                    </div> */}
+
+                    {/* End Salary */}
+                    {/* <div className="space-y-2">
+                      <Label htmlFor="end_salary">End Salary</Label>
+                      <Input
+                        id="end_salary"
+                        value={formData.end_salary}
+                        onChange={(e) =>
+                          setFormData({ ...formData, end_salary: e.target.value })
+                        }
+                        placeholder="Enter your end salary"
+                      />
+                    </div> */}
                   </div>
                 </>
               )}
@@ -471,7 +595,7 @@ export default function NewCareerHistoryPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="end_date">End Date <span className="text-red-500">*</span></Label>
+                  <Label htmlFor="end_date">End Date </Label>
                   <Input
                     id="end_date"
                     type="date"

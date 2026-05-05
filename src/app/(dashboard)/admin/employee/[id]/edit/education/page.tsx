@@ -17,13 +17,6 @@ import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useRefStore } from '@/lib/stores/ref';
 import { toast } from 'sonner';
 import { useEducationStore } from '@/lib/stores/hr/education';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 
 export default function EditEducationPage() {
   const [urlPrefix, setUrlPrefix] = useState('');
@@ -278,29 +271,40 @@ export default function EditEducationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="status">Status</Label>
-                  <Input
+                  <Label htmlFor="status">Status <span className="text-red-500">*</span></Label>
+                  <select
                     id="status"
                     value={formData.status}
                     onChange={(e) =>
                       setFormData({ ...formData, status: e.target.value })
                     }
-                    placeholder="e.g., Completed, In Progress"
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                     required
-                  />
+                  >
+                    <option value="">Select status</option>
+                    <option value="COMPLETED">Completed</option>
+                    <option value="IN_PROGRESS">In Progress</option>
+                    <option value="INCOMPLETE">Incomplete</option>
+                  </select>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="grade_type">Grade Type</Label>
-                  <Input
+                  <Label htmlFor="grade_type">Grade Type <span className="text-red-500">*</span></Label>
+                  <select
                     id="grade_type"
                     value={formData.grade_type}
                     onChange={(e) =>
                       setFormData({ ...formData, grade_type: e.target.value })
                     }
-                    placeholder="e.g., GPA, Percentage"
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                     required
-                  />
+                  >
+                    <option value="">Select grade type</option>
+                    <option value="GPA">GPA</option>
+                    <option value="CGPA">CGPA</option>
+                    <option value="Percentage">Percentage</option>
+                    <option value="Grade">Grade</option>
+                  </select>
                 </div>
 
                 <div className="space-y-2">

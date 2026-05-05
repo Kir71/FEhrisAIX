@@ -300,7 +300,7 @@ export default function EditEmploymentInformationPage() {
     e.preventDefault();
     setSubmitting(true);
 
-        if (formData.work_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.work_email)) {
+    if (formData.work_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.work_email)) {
       toast.error('Invalid Email', {
         description: 'Please enter a valid email address.',
       });
@@ -339,7 +339,7 @@ export default function EditEmploymentInformationPage() {
         asnb_no: formData.asnb_no?.trim() ? formData.asnb_no : null,
         leave_calculation_earned: formData.leave_calculation_earned ?? null,
         leave_calculation_entitlement: formData.leave_calculation_entitlement ?? null,
-        email:formData.work_email || null
+        email: formData.work_email || null
       };
 
       const response = await updateEmploymentEmployementInfo(
@@ -351,7 +351,13 @@ export default function EditEmploymentInformationPage() {
         toast.success('Success', {
           description: 'Employment information has been updated successfully.',
         });
-        router.push(`${urlPrefix}/employee/${params.id}?tab=employee`);
+        if (formData.leave_calculation_earned === true) {
+          router.push(
+            `${urlPrefix}/employee/${params.id}?tab=leave&leaveSubTab=earned`
+          );
+        } else {
+          router.push(`${urlPrefix}/employee/${params.id}?tab=employee`);
+        }
       } else {
         toast.error('Update Failed', {
           description:
@@ -506,7 +512,7 @@ export default function EditEmploymentInformationPage() {
                   />
                 </div>
 
-                <div className="space-y-2">
+                {/* <div className="space-y-2">
                   <Label htmlFor="joined_date">Confirmed Date</Label>
                   <Input
                     id="confirmed_date"
@@ -520,9 +526,41 @@ export default function EditEmploymentInformationPage() {
                       })
                     }
                   />
+                </div> */}
+                <div className="space-y-2">
+                  <Label htmlFor="joined_date">Confirmed Date</Label>
+                  <div className="flex items-center gap-3">
+                    <Input
+                      id="confirmed_date"
+                      type="date"
+                      className="w-36 h-10 text-sm px-3 flex-shrink-0"
+                      value={formData.confirmed_date}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          confirmed_date: e.target.value,
+                        })
+                      }
+                    />
+                    <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-md border border-gray-300 bg-background px-3 shadow-sm">
+                      <input
+                        type="checkbox"
+                        checked={formData.leave_calculation_entitlement === true}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            leave_calculation_earned: e.target.checked ? false : formData.leave_calculation_earned,
+                            leave_calculation_entitlement: e.target.checked,
+                          })
+                        }
+                        className="h-4 w-4 accent-primary flex-shrink-0"
+                      />
+                      <span className="truncate text-sm">Calculate Leave Entitlement</span>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="space-y-2">
+                {/* <div className="space-y-2">
                   <Label htmlFor="joined_date">Resigned Date</Label>
                   <Input
                     id="resigned_date"
@@ -536,6 +574,47 @@ export default function EditEmploymentInformationPage() {
                       })
                     }
                   />
+                </div> */}
+                <div className="space-y-2">
+                  <Label htmlFor="resigned_date">Resigned Date</Label>
+                  <div className="flex items-center gap-3">
+                    <Input
+                      id="resigned_date"
+                      type="date"
+                      className="w-36 h-10 text-sm px-3 flex-shrink-0"
+                      value={formData.resigned_date}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          resigned_date: e.target.value,
+                        })
+                      }
+                    />
+                    <div
+                      className="flex h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md border border-gray-300 bg-white px-3 shadow-sm"
+                      onClick={() =>
+                        setFormData({
+                          ...formData,
+                          leave_calculation_earned: !formData.leave_calculation_earned,
+                          leave_calculation_entitlement: formData.leave_calculation_earned ? formData.leave_calculation_entitlement : false,
+                        })
+                      }
+                    >
+                      <input
+                        type="checkbox"
+                        checked={formData.leave_calculation_earned === true}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            leave_calculation_earned: e.target.checked,
+                            leave_calculation_entitlement: e.target.checked ? false : formData.leave_calculation_entitlement,
+                          })
+                        }
+                        className="h-4 w-4 accent-primary flex-shrink-0"
+                      />
+                      <span className="truncate text-sm text-black">Calculate Earned Leave</span>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="space-y-2">
@@ -730,7 +809,7 @@ export default function EditEmploymentInformationPage() {
                 </div>
 
                 {/* Leave Calculation Option */}
-                <div className="space-y-2">
+                {/* <div className="space-y-2">
                   <Label>Leave Calculation</Label>
                   <div className="flex flex-col gap-1">
                     <label className="flex items-center gap-2 cursor-pointer h-10">
@@ -766,13 +845,13 @@ export default function EditEmploymentInformationPage() {
                       <span className="text-sm">Calculate/Re-calculate Leave Entitlement</span>
                     </label>
                   </div>
-                </div>
-                </div>
+                </div>*/}
+              </div> 
 
-              
-              
+
+
               {/* Leave Calculation Option */}
-                {/* <div className="space-y-2 flex justify-center">
+              {/* <div className="space-y-2 flex justify-center">
                   <div className="flex flex-col gap-2">
                     <Label>Leave Calculation</Label>
                     <label className="flex items-center gap-2 cursor-pointer">

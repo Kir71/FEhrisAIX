@@ -47,6 +47,12 @@ export default function NewEducationPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const form = e.currentTarget as HTMLFormElement;
+    if (!form.checkValidity()) {
+      form.reportValidity();
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -216,44 +222,40 @@ export default function NewEducationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="status">Status</Label>
-                  <Select
+                  <Label htmlFor="status">Status <span className="text-red-500">*</span></Label>
+                  <select
+                    id="status"
                     value={formData.status}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, status: value })
+                    onChange={(e) =>
+                      setFormData({ ...formData, status: e.target.value })
                     }
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                     required
                   >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="COMPLETED">Completed</SelectItem>
-                      <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-                      <SelectItem value="INCOMPLETE">Incomplete</SelectItem>
-                    </SelectContent>
-                  </Select>
+                    <option value="">Select status</option>
+                    <option value="COMPLETED">Completed</option>
+                    <option value="IN_PROGRESS">In Progress</option>
+                    <option value="INCOMPLETE">Incomplete</option>
+                  </select>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="grade_type">Grade Type</Label>
-                  <Select
+                  <Label htmlFor="grade_type">Grade Type <span className="text-red-500">*</span></Label>
+                  <select
+                    id="grade_type"
                     value={formData.grade_type}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, grade_type: value })
+                    onChange={(e) =>
+                      setFormData({ ...formData, grade_type: e.target.value })
                     }
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                     required
                   >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select grade type" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="GPA">GPA</SelectItem>
-                      <SelectItem value="CGPA">CGPA</SelectItem>
-                      <SelectItem value="Percentage">Percentage</SelectItem>
-                      <SelectItem value="Grade">Grade</SelectItem>
-                    </SelectContent>
-                  </Select>
+                    <option value="">Select grade type</option>
+                    <option value="GPA">GPA</option>
+                    <option value="CGPA">CGPA</option>
+                    <option value="Percentage">Percentage</option>
+                    <option value="Grade">Grade</option>
+                  </select>
                 </div>
 
                 <div className="space-y-2">
