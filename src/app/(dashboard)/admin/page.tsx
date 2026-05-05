@@ -55,6 +55,7 @@ import {
   type ColumnDef,
   type SortingState,
   type ColumnFiltersState,
+  type VisibilityState,
 } from '@tanstack/react-table';
 import { useDashboardStore } from '@/lib/stores/hr/dashboard';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
@@ -71,6 +72,10 @@ type TableEmployee = {
   workModel: string;
   joinDate: string;
   status: string;
+  confirmed_date: string;
+  resigned_date: string;
+  manager_name: string;
+
 };
 
 const HomePage = () => {
@@ -84,6 +89,11 @@ const HomePage = () => {
   const [departmentFilter, setDepartmentFilter] = useState('all');
   const [branchFilter, setBranchFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({
+    confirmed_date: false,
+    resigned_date: false,
+    manager_name: false,
+  });
 
   const { stats, getDashboardStats } = useDashboardStore();
   const { employees, getAllEmployees } = useEmployeeStore();
@@ -139,6 +149,9 @@ const HomePage = () => {
         employmentType: employmentType,
         workModel: 'On-Site',
         joinDate: joinDate,
+        confirmed_date: employee.confirmed_date || 'N/A',
+        resigned_date: employee.resigned_date || 'N/A',
+        manager_name: employee.manager_name || 'N/A',
         status: status,
       };
     });
@@ -258,6 +271,27 @@ const HomePage = () => {
         ),
       },
       {
+        accessorKey: 'confirmed_date',
+        header: 'Confirmed Date',
+        cell: ({ row }) => (
+          <span className="text-gray-700">{row.getValue('confirmed_date')}</span>
+        ),
+      },
+      {
+        accessorKey: 'resigned_date',
+        header: 'Resigned Date',
+        cell: ({ row }) => (
+          <span className="text-gray-700">{row.getValue('resigned_date')}</span>
+        ),
+      },
+      {
+        accessorKey: 'manager_name',
+        header: 'Manager Name',
+        cell: ({ row }) => (
+          <span className="text-gray-700">{row.getValue('manager_name')}</span>
+        ),
+      },
+      {
         accessorKey: 'status',
         header: 'Status',
         cell: ({ row }) => getStatusBadge(row.getValue('status')),
@@ -290,6 +324,7 @@ const HomePage = () => {
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     onGlobalFilterChange: setGlobalFilter,
+    onColumnVisibilityChange: setColumnVisibility,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
@@ -298,6 +333,7 @@ const HomePage = () => {
       sorting,
       columnFilters,
       globalFilter,
+      columnVisibility,
     },
     globalFilterFn: (row, columnId, value) => {
       const name = row.getValue('name') as string;
@@ -479,7 +515,7 @@ const HomePage = () => {
                 <h2 className="text-lg font-semibold text-gray-900 mb-4">
                   Employee List
                 </h2>
-                
+
                 {/* Filters Row */}
                 <div className="flex items-center gap-3 mb-4">
                   <div className="relative flex-1 max-w-xs">
@@ -678,9 +714,9 @@ const HomePage = () => {
                       {table.getFilteredRowModel().rows.length === 0
                         ? '0 items'
                         : `${table.getState().pagination.pageIndex * table.getState().pagination.pageSize + 1}–${Math.min(
-                            (table.getState().pagination.pageIndex + 1) * table.getState().pagination.pageSize,
-                            table.getFilteredRowModel().rows.length
-                          )} of ${table.getFilteredRowModel().rows.length}`}
+                          (table.getState().pagination.pageIndex + 1) * table.getState().pagination.pageSize,
+                          table.getFilteredRowModel().rows.length
+                        )} of ${table.getFilteredRowModel().rows.length}`}
                     </span>
                     <select
                       value={table.getState().pagination.pageSize}
@@ -723,11 +759,10 @@ const HomePage = () => {
                             <button
                               key={pageNum}
                               onClick={() => table.setPageIndex(pageNum - 1)}
-                              className={`px-2 py-1 h-8 text-xs font-medium border rounded transition-colors ${
-                                currentPage === pageNum
+                              className={`px-2 py-1 h-8 text-xs font-medium border rounded transition-colors ${currentPage === pageNum
                                   ? 'bg-blue-600 text-white border-blue-600'
                                   : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                              }`}
+                                }`}
                             >
                               {pageNum}
                             </button>
@@ -777,158 +812,157 @@ const HomePage = () => {
             {/* Table */}
             <div className="border-b border-slate-200 overflow-hidden">
               <Table>
-                  <TableHeader>
-                    {table.getHeaderGroups().map((headerGroup) => (
+                <TableHeader>
+                  {table.getHeaderGroups().map((headerGroup) => (
+                    <TableRow
+                      key={headerGroup.id}
+                      className="border-b border-gray-200 bg-gray-50"
+                    >
+                      {headerGroup.headers.map((header) => (
+                        <TableHead
+                          key={header.id}
+                          className="h-12 text-gray-700 font-medium"
+                        >
+                          {header.isPlaceholder
+                            ? null
+                            : flexRender(
+                              header.column.columnDef.header,
+                              header.getContext()
+                            )}
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableHeader>
+                <TableBody>
+                  {table.getRowModel().rows?.length ? (
+                    table.getRowModel().rows.map((row) => (
                       <TableRow
-                        key={headerGroup.id}
-                        className="border-b border-gray-200 bg-gray-50"
+                        key={row.id}
+                        className="hover:bg-gray-50 border-b border-gray-100"
                       >
-                        {headerGroup.headers.map((header) => (
-                          <TableHead
-                            key={header.id}
-                            className="h-12 text-gray-700 font-medium"
-                          >
-                            {header.isPlaceholder
-                              ? null
-                              : flexRender(
-                                header.column.columnDef.header,
-                                header.getContext()
-                              )}
-                          </TableHead>
+                        {row.getVisibleCells().map((cell) => (
+                          <TableCell key={cell.id} className="py-4">
+                            {flexRender(
+                              cell.column.columnDef.cell,
+                              cell.getContext()
+                            )}
+                          </TableCell>
                         ))}
                       </TableRow>
-                    ))}
-                  </TableHeader>
-                  <TableBody>
-                    {table.getRowModel().rows?.length ? (
-                      table.getRowModel().rows.map((row) => (
-                        <TableRow
-                          key={row.id}
-                          className="hover:bg-gray-50 border-b border-gray-100"
-                        >
-                          {row.getVisibleCells().map((cell) => (
-                            <TableCell key={cell.id} className="py-4">
-                              {flexRender(
-                                cell.column.columnDef.cell,
-                                cell.getContext()
-                              )}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      ))
-                    ) : (
-                      <TableRow>
-                        <TableCell
-                          colSpan={columns.length}
-                          className="h-24 text-center"
-                        >
-                          No results.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell
+                        colSpan={columns.length}
+                        className="h-24 text-center"
+                      >
+                        No results.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
             </div>
 
             {/* Bottom Pagination Bar */}
             <div className="flex items-center justify-between border-t border-slate-200 px-6 py-3 bg-slate-50">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-600 font-medium">
-                    {table.getFilteredRowModel().rows.length === 0
-                      ? '0 items'
-                      : `${table.getState().pagination.pageIndex * table.getState().pagination.pageSize + 1}–${Math.min(
-                          (table.getState().pagination.pageIndex + 1) * table.getState().pagination.pageSize,
-                          table.getFilteredRowModel().rows.length
-                        )} of ${table.getFilteredRowModel().rows.length}`}
-                  </span>
-                  <select
-                    value={table.getState().pagination.pageSize}
-                    onChange={(e) => {
-                      table.setPageSize(Number(e.target.value));
-                    }}
-                    className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 bg-white hover:bg-slate-50 transition-colors"
-                  >
-                    <option value={10}>10 per page</option>
-                    <option value={25}>25 per page</option>
-                    <option value={50}>50 per page</option>
-                  </select>
-                </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-slate-600 font-medium">
+                  {table.getFilteredRowModel().rows.length === 0
+                    ? '0 items'
+                    : `${table.getState().pagination.pageIndex * table.getState().pagination.pageSize + 1}–${Math.min(
+                      (table.getState().pagination.pageIndex + 1) * table.getState().pagination.pageSize,
+                      table.getFilteredRowModel().rows.length
+                    )} of ${table.getFilteredRowModel().rows.length}`}
+                </span>
+                <select
+                  value={table.getState().pagination.pageSize}
+                  onChange={(e) => {
+                    table.setPageSize(Number(e.target.value));
+                  }}
+                  className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 bg-white hover:bg-slate-50 transition-colors"
+                >
+                  <option value={10}>10 per page</option>
+                  <option value={25}>25 per page</option>
+                  <option value={50}>50 per page</option>
+                </select>
+              </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => table.previousPage()}
-                    disabled={!table.getCanPreviousPage()}
-                    className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                  >
-                    <ChevronLeft className="h-3 w-3" />
-                  </button>
-                  <div className="flex items-center gap-1">
-                    {Array.from(
-                      { length: Math.min(table.getPageCount(), 5) },
-                      (_, i) => {
-                        let pageNum;
-                        const totalPages = table.getPageCount();
-                        const currentPage = table.getState().pagination.pageIndex + 1;
-                        if (totalPages <= 5) {
-                          pageNum = i + 1;
-                        } else if (currentPage <= 3) {
-                          pageNum = i + 1;
-                        } else if (currentPage >= totalPages - 2) {
-                          pageNum = totalPages - 4 + i;
-                        } else {
-                          pageNum = currentPage - 2 + i;
-                        }
-                        return (
-                          <button
-                            key={pageNum}
-                            onClick={() => table.setPageIndex(pageNum - 1)}
-                            className={`px-2 py-1 h-8 text-xs font-medium border rounded transition-colors ${
-                              currentPage === pageNum
-                                ? 'bg-blue-600 text-white border-blue-600'
-                                : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                            }`}
-                          >
-                            {pageNum}
-                          </button>
-                        );
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => table.previousPage()}
+                  disabled={!table.getCanPreviousPage()}
+                  className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <ChevronLeft className="h-3 w-3" />
+                </button>
+                <div className="flex items-center gap-1">
+                  {Array.from(
+                    { length: Math.min(table.getPageCount(), 5) },
+                    (_, i) => {
+                      let pageNum;
+                      const totalPages = table.getPageCount();
+                      const currentPage = table.getState().pagination.pageIndex + 1;
+                      if (totalPages <= 5) {
+                        pageNum = i + 1;
+                      } else if (currentPage <= 3) {
+                        pageNum = i + 1;
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNum = totalPages - 4 + i;
+                      } else {
+                        pageNum = currentPage - 2 + i;
                       }
-                    )}
-                  </div>
-                  <button
-                    onClick={() => table.nextPage()}
-                    disabled={!table.getCanNextPage()}
-                    className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                  >
-                    <ChevronRight className="h-3 w-3" />
-                  </button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button className="p-1.5 h-8 w-8 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded transition-colors" title="Column settings">
-                        <Columns3 className="h-4 w-4" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <div className="border-b border-slate-200 px-4 py-3">
-                        <p className="text-xs font-semibold text-slate-700">Visible Columns</p>
-                      </div>
-                      <div className="space-y-2 px-4 py-3">
-                        {table.getAllColumns().map((column) => (
-                          <label key={column.id} className="flex items-center gap-2 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={column.getIsVisible()}
-                              onChange={(e) => column.toggleVisibility(e.target.checked)}
-                              className="rounded"
-                            />
-                            <span className="text-xs text-slate-600">
-                              {column.id.charAt(0).toUpperCase() + column.id.slice(1)}
-                            </span>
-                          </label>
-                        ))}
-                      </div>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                      return (
+                        <button
+                          key={pageNum}
+                          onClick={() => table.setPageIndex(pageNum - 1)}
+                          className={`px-2 py-1 h-8 text-xs font-medium border rounded transition-colors ${currentPage === pageNum
+                              ? 'bg-blue-600 text-white border-blue-600'
+                              : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                            }`}
+                        >
+                          {pageNum}
+                        </button>
+                      );
+                    }
+                  )}
                 </div>
+                <button
+                  onClick={() => table.nextPage()}
+                  disabled={!table.getCanNextPage()}
+                  className="px-2 py-1 h-8 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <ChevronRight className="h-3 w-3" />
+                </button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button className="p-1.5 h-8 w-8 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded transition-colors" title="Column settings">
+                      <Columns3 className="h-4 w-4" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <div className="border-b border-slate-200 px-4 py-3">
+                      <p className="text-xs font-semibold text-slate-700">Visible Columns</p>
+                    </div>
+                    <div className="space-y-2 px-4 py-3">
+                      {table.getAllColumns().map((column) => (
+                        <label key={column.id} className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={column.getIsVisible()}
+                            onChange={(e) => column.toggleVisibility(e.target.checked)}
+                            className="rounded"
+                          />
+                          <span className="text-xs text-slate-600">
+                            {column.id.charAt(0).toUpperCase() + column.id.slice(1)}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
           </div>
         </div>
