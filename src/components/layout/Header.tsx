@@ -276,7 +276,7 @@ export function Header({ title }: HeaderProps) {
           url_link = result.data.modulePath + '?token=' + token;
       }
 
-      window.location.href = new URL(url_link).toString();
+      window.open(new URL(url_link).toString(), '_blank', 'noopener,noreferrer');
     } else {
       alert(
         `Failed to navigate to ${module.module_name}. Please contact System Administrator.`
