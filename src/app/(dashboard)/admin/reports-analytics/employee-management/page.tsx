@@ -533,7 +533,7 @@ export default function EmployeeManagementReportPage() {
     setPage(1);
   };
 
-  const currentVisibleColumns = visibleColumns[subTab];
+  const currentVisibleColumns:any = visibleColumns[subTab];
 
   const getListingColumnCount = () =>
     LISTING_COLUMN_LABELS[subTab].filter((column) => currentVisibleColumns[column.key])
@@ -558,7 +558,7 @@ export default function EmployeeManagementReportPage() {
     if (subTab === 'details') {
       return (
         <TableRow className="bg-slate-50 hover:bg-slate-50">
-          {DETAIL_COLUMNS.map((column) =>
+          {DETAIL_COLUMNS.map((column:any) =>
             currentVisibleColumns[column.key] ? (
               <TableHead key={column.key}>{column.label}</TableHead>
             ) : null
@@ -651,7 +651,7 @@ export default function EmployeeManagementReportPage() {
 
       return (
         <TableRow key={employee.id}>
-          {cells.map((cell) =>
+          {cells.map((cell:any) =>
             currentVisibleColumns[cell.key] ? (
               <TableCell key={cell.key} className={cell.className}>
                 {cell.content}
@@ -693,7 +693,7 @@ export default function EmployeeManagementReportPage() {
 
       return (
         <TableRow key={employee.id}>
-          {cells.map((cell) =>
+          {cells.map((cell:any) =>
             currentVisibleColumns[cell.key] ? (
               <TableCell key={cell.key} className={cell.className}>
                 {cell.content}
@@ -727,7 +727,7 @@ export default function EmployeeManagementReportPage() {
 
       return (
         <TableRow key={employee.id}>
-          {cells.map((cell) =>
+          {cells.map((cell:any) =>
             currentVisibleColumns[cell.key] ? (
               <TableCell key={cell.key} className={cell.className}>
                 {cell.content}
@@ -753,7 +753,7 @@ export default function EmployeeManagementReportPage() {
 
     return (
       <TableRow key={employee.id}>
-        {disciplineCells.map((cell) =>
+        {disciplineCells.map((cell:any) =>
           currentVisibleColumns[cell.key] ? (
             <TableCell key={cell.key} className={cell.className}>
               {cell.content}
@@ -1371,7 +1371,7 @@ export default function EmployeeManagementReportPage() {
                                   type="checkbox"
                                   checked={currentVisibleColumns[column.key]}
                                   onChange={() => {
-                                    setVisibleColumns((prev) => ({
+                                    setVisibleColumns((prev:any) => ({
                                       ...prev,
                                       [subTab]: {
                                         ...prev[subTab],
