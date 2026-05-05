@@ -567,9 +567,13 @@ export default function EmployeeDetailPage() {
     }
   };
 
-  // Get unique document types for filter
+  // Get unique document types for filter - only non-medical and non-warning letter documents
   const uniqueDocumentTypes = useMemo(() => {
-    const types = new Set(employeeDocuments.map((doc) => doc.document_type));
+    const types = new Set(
+      employeeDocuments
+        .filter((doc) => !doc.document_type.startsWith('MEDICAL_') && doc.document_type !== 'WARNING_LETTER')
+        .map((doc) => doc.document_type)
+    );
     return Array.from(types).sort();
   }, [employeeDocuments]);
 
