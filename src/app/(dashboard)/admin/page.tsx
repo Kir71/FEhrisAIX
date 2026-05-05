@@ -120,7 +120,7 @@ const HomePage = () => {
       // employment status
       let status = 'Inactive';
       if (employee.employee_status) {
-        status = employee.resigned_date ? 'Resigned' : 'Active';
+        status = employee.employee_status ? 'Active' : 'Inactive';
       }
 
       // employment type
