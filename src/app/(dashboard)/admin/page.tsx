@@ -127,6 +127,24 @@ const HomePage = () => {
         }
       );
 
+      // Format confirmed date
+      const confirmedDate = employee.confirmed_date
+        ? new Date(employee.confirmed_date).toLocaleDateString('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+          })
+        : 'N/A';
+
+      // Format resigned date
+      const resignedDate = employee.resigned_date
+        ? new Date(employee.resigned_date).toLocaleDateString('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+          })
+        : 'N/A';
+
       // employment status
       let status = 'Inactive';
       if (employee.employee_status) {
@@ -149,8 +167,8 @@ const HomePage = () => {
         employmentType: employmentType,
         workModel: 'On-Site',
         joinDate: joinDate,
-        confirmed_date: employee.confirmed_date || 'N/A',
-        resigned_date: employee.resigned_date || 'N/A',
+        confirmed_date: confirmedDate,
+        resigned_date: resignedDate,
         manager_name: employee.manager_name || 'N/A',
         status: status,
       };

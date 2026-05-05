@@ -360,7 +360,7 @@ export const processInterviewOcr = async (
   formData.append('document_type', 'jb_hr_application_form');
   formData.append('caller_reference_type', 'employee_onboarding');
   formData.append('save_text', 'true');
-  formData.append('use_ai', 'true');
+  //formData.append('use_ai', 'true');
 
   try {
     const response = await fetch(
