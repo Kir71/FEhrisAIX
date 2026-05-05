@@ -233,6 +233,12 @@ export interface InterviewFormOcrResult {
   address: string | null;
   no_of_children: number | null;
 
+  // Address components
+  country: string | null;
+  state: string | null;
+  city: string | null;
+  postcode: string | null;
+
   // Financial IDs
   epf_number: string | null;
   socso_number: string | null;
@@ -360,7 +366,7 @@ export const processInterviewOcr = async (
   formData.append('document_type', 'jb_hr_application_form');
   formData.append('caller_reference_type', 'employee_onboarding');
   formData.append('save_text', 'true');
-  //formData.append('use_ai', 'true');
+  formData.append('use_ai', 'true');
 
   try {
     const response = await fetch(

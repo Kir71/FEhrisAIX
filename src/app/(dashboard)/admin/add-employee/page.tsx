@@ -68,7 +68,6 @@ const MANUAL_SECTIONS = [
   { key: 'employment', label: 'Employment' },
   { key: 'personal',   label: 'Personal Info' },
   { key: 'address',    label: 'Address' },
-  { key: 'emergency',  label: 'Emergency Contact' },
   { key: 'career',     label: 'Career' },
   { key: 'education',  label: 'Education' },
   { key: 'family',     label: 'Family' },
@@ -289,6 +288,50 @@ export default function AddEmployeePage() {
     return `+60${digits}`;
   };
 
+  // ── Date normaliser ───────────────────────────────────────────────────────────
+  // Pads YYYY-MM (returned by BE for employment/education) to YYYY-MM-01
+  // so HTML <input type="date"> can accept it. Also handles DD/MM/YYYY as a
+  // safety net in case the BE returns raw form format.
+  const normalizeToFullDate = (date: string | null | undefined): string => {
+    if (!date) return '';
+    const trimmed = date.trim();
+    if (!trimmed) return '';
+
+    // Already full YYYY-MM-DD — pass through
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+
+    // BE format YYYY-MM — pad day to 01
+    if (/^\d{4}-\d{2}$/.test(trimmed)) return `${trimmed}-01`;
+
+    // Raw form format MM/YYYY — convert to YYYY-MM-01
+    const mmYyyy = trimmed.match(/^(\d{2})\/(\d{4})$/);
+    if (mmYyyy) return `${mmYyyy[2]}-${mmYyyy[1]}-01`;
+
+    // Raw form format DD/MM/YYYY — convert to YYYY-MM-DD
+    const ddMmYyyy = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (ddMmYyyy) return `${ddMmYyyy[3]}-${ddMmYyyy[2]}-${ddMmYyyy[1]}`;
+
+    // Unrecognised — return as-is and let the user fix it
+    return trimmed;
+  };
+
+  // ── DOB derivation from NRIC ──────────────────────────────────────────────────
+  // Malaysian NRIC format: YYMMDD-PB-XXXX
+  // If DOB field was blank on the form, we can derive it from the NRIC.
+  const deriveDobFromNric = (nric: string | null | undefined): string => {
+    if (!nric) return '';
+    const digits = nric.replace(/\D/g, '');
+    if (digits.length < 6) return '';
+    const yy = digits.slice(0, 2);
+    const mm = digits.slice(2, 4);
+    const dd = digits.slice(4, 6);
+    const year = parseInt(yy, 10) > 30 ? `19${yy}` : `20${yy}`;
+    const month = parseInt(mm, 10);
+    const day   = parseInt(dd, 10);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return '';
+    return `${year}-${mm}-${dd}`;
+  };
+
   // ── Career end-date sanitizer ─────────────────────────────────────────────────
   const sanitizeEndDate = (endDate: string | null | undefined, isCurrent: boolean): string => {
     if (isCurrent) return '';
@@ -347,20 +390,17 @@ export default function AddEmployeePage() {
     const issues = new Set<SectionKey>();
 
     if (!data.employment_history || data.employment_history.length === 0) {
-      issues.add('employment');
+      issues.add('career');
     } else {
       if (data.employment_history.some((job) => !job.employer || !job.position || !job.start_date))
-        issues.add('employment');
+        issues.add('career');
     }
 
     if (!data.full_name || !data.nric_no || !data.gender) issues.add('personal');
     if (!data.address)                                      issues.add('address');
 
-    if (!data.emergency_contact?.name || !data.emergency_contact?.contact_number)
-      issues.add('emergency');
-
     if (!data.career_objectives && !data.availability && (!data.skills || data.skills.length === 0))
-      issues.add('career');
+      issues.add('employment');
 
     if (!data.highest_qualification || !data.institution) issues.add('education');
 
@@ -384,25 +424,33 @@ export default function AddEmployeePage() {
     const matchedMaritalStatus = maritalStatuses.find((m) => m.description.toLowerCase() === (data.marital_status || '').toLowerCase());
     const matchedQualification = qualifications.find((q) => q.description.toLowerCase().includes((data.highest_qualification || '').toLowerCase()));
 
-    // Use pre-parsed first/last name from Gemini — no splitting needed
+    // Derive DOB from NRIC if the DOB field was left blank on the form
+    const birthDate = normalizeToFullDate(data.date_of_birth) || deriveDobFromNric(data.nric_no) || '';
+
     updateCurrentEmployee({
       first_name   : data.first_name || data.full_name || '',
       last_name    : data.last_name  || '',
       nric         : (data.nric_no || '').replace(/\D/g, ''),
-      birthDate    : data.date_of_birth   || '',
+      birthDate,
       gender       : matchedGender?.code        || '',
       race         : matchedRace?.code          || '',
       religion     : matchedReligion?.code      || '',
       maritalStatus: matchedMaritalStatus?.code || '',
       qualification: matchedQualification?.code || '',
-      email        : data.email              || '',
+      email        : data.email                 || '',
       phone        : normalizeMyPhone(data.contact_number),
-      address      : data.address            || '',
+      // Address — full line + separate components
+      address      : data.address               || '',
+      country      : data.country               || '',
+      state        : data.state                 || '',
+      city         : data.city                  || '',
+      postcode     : data.postcode              || '',
     });
 
-    // Employment history
+    // Employment history — dates come as YYYY-MM from BE, pad to YYYY-MM-01
     if (data.employment_history?.length > 0) {
       data.employment_history.forEach((job) => {
+        const normalizedEnd = normalizeToFullDate(job.end_date);
         const isCurrent = !job.end_date
           || job.end_date.toLowerCase().trim() === 'present'
           || job.end_date.toLowerCase().trim() === 'current';
@@ -411,8 +459,8 @@ export default function AddEmployeePage() {
           employer           : job.employer          || '',
           position           : job.position          || '',
           employment_type    : job.employment_type    || '',
-          start_date         : job.start_date         || '',
-          end_date           : sanitizeEndDate(job.end_date, isCurrent),
+          start_date         : normalizeToFullDate(job.start_date),
+          end_date           : sanitizeEndDate(normalizedEnd, isCurrent),
           is_current         : false,
           start_salary       : job.start_salary       || '',
           end_salary         : job.end_salary         || '',
@@ -423,17 +471,17 @@ export default function AddEmployeePage() {
       });
     }
 
-    // Education — includes field_of_study
+    // Education — dates come as YYYY-MM from BE, pad to YYYY-MM-01
     if (data.highest_qualification || data.institution) {
       addEducation({
-        institution_name : data.institution          || '',
-        qualification    : data.highest_qualification || '',
-        field_of_study   : data.field_of_study        || '',
-        start_date       : data.education_start_date  || '',
-        end_date         : data.education_end_date    || '',
-        status           : data.education_status      || '',
-        grade_type       : data.grade_type            || '',
-        grade_value      : data.grade_value           || '',
+        institution_name : data.institution           || '',
+        qualification    : data.highest_qualification  || '',
+        field_of_study   : data.field_of_study         || '',
+        start_date       : normalizeToFullDate(data.education_start_date),
+        end_date         : normalizeToFullDate(data.education_end_date),
+        status           : data.education_status       || '',
+        grade_type       : data.grade_type             || '',
+        grade_value      : data.grade_value            || '',
         country          : '',
       });
     }
@@ -447,20 +495,20 @@ export default function AddEmployeePage() {
       });
     }
 
-    // Family members — use type field to drive flags
+    // Family members — type field drives is_dependent / is_emergency_contact flags
     if (data.family_members?.length > 0) {
       data.family_members.forEach((member) => {
         addFamilyMember({
-          full_name           : member.name        || '',
-          nric_no             : member.nric_no      || '',
-          date_of_birth       : member.date_of_birth || '',
-          relationship        : member.relationship  || '',
+          full_name           : member.name             || '',
+          nric_no             : member.nric_no           || '',
+          date_of_birth       : normalizeToFullDate(member.date_of_birth),
+          relationship        : member.relationship      || '',
           contact_number      : normalizeMyPhone(member.contact_number),
-          occupation          : member.occupation    || '',
-          employer            : member.employer      || '',
-          address             : member.address       || '',
-          is_dependent        : member.type === 'Dependent',
-          is_emergency_contact: member.type === 'Emergency Contact',
+          occupation          : member.occupation        || '',
+          employer            : member.employer          || '',
+          address             : member.address           || '',
+          is_dependent        : member.type === 'Dependent' || false,
+          is_emergency_contact: member.type === 'Emergency Contact' || false,
         });
       });
     }
@@ -482,7 +530,13 @@ export default function AddEmployeePage() {
     const matchedMaritalStatus = maritalStatuses.find((m) => m.description.toLowerCase() === (ocrExtractedData.marital_status || '').toLowerCase());
     const matchedQualification = qualifications.find((q) => q.description.toLowerCase().includes((ocrExtractedData.highest_qualification || '').toLowerCase()));
 
-    // Use pre-parsed names from Gemini — no manual splitting
+    // Derive DOB from NRIC if the DOB field was left blank on the form
+    const birthDate =
+      normalizeToFullDate(ocrExtractedData.date_of_birth) ||
+      deriveDobFromNric(ocrExtractedData.nric_no) ||
+      currentEmployee.birthDate ||
+      '';
+
     updateCurrentEmployee({
       first_name   : ocrExtractedData.first_name || ocrExtractedData.full_name || currentEmployee.first_name || '',
       last_name    : ocrExtractedData.last_name  || currentEmployee.last_name  || '',
@@ -490,15 +544,22 @@ export default function AddEmployeePage() {
       phone        : normalizeMyPhone(ocrExtractedData.contact_number) || currentEmployee.phone || '',
       nric         : (ocrExtractedData.nric_no || '').replace(/\D/g, '') || currentEmployee.nric || '',
       gender       : matchedGender?.code        || currentEmployee.gender        || '',
-      birthDate    : ocrExtractedData.date_of_birth  || currentEmployee.birthDate    || '',
+      birthDate,
       race         : matchedRace?.code          || currentEmployee.race          || '',
       religion     : matchedReligion?.code      || currentEmployee.religion      || '',
       maritalStatus: matchedMaritalStatus?.code || currentEmployee.maritalStatus || '',
       qualification: matchedQualification?.code || currentEmployee.qualification || '',
-      address      : ocrExtractedData.address   || currentEmployee.address       || '',
+      // Address — full line + separate components
+      address      : ocrExtractedData.address   || currentEmployee.address   || '',
+      country      : ocrExtractedData.country   || currentEmployee.country   || '',
+      state        : ocrExtractedData.state     || currentEmployee.state     || '',
+      city         : ocrExtractedData.city      || currentEmployee.city      || '',
+      postcode     : ocrExtractedData.postcode  || currentEmployee.postcode  || '',
     });
 
+    // Employment history — dates come as YYYY-MM from BE, pad to YYYY-MM-01
     ocrExtractedData.employment_history?.forEach((job) => {
+      const normalizedEnd = normalizeToFullDate(job.end_date);
       const isCurrent = !job.end_date
         || job.end_date.toLowerCase().trim() === 'present'
         || job.end_date.toLowerCase().trim() === 'current';
@@ -507,8 +568,8 @@ export default function AddEmployeePage() {
         employer           : job.employer          || '',
         position           : job.position          || '',
         employment_type    : job.employment_type    || '',
-        start_date         : job.start_date         || '',
-        end_date           : sanitizeEndDate(job.end_date, isCurrent),
+        start_date         : normalizeToFullDate(job.start_date),
+        end_date           : sanitizeEndDate(normalizedEnd, isCurrent),
         is_current         : false,
         start_salary       : job.start_salary       || '',
         end_salary         : job.end_salary         || '',
@@ -518,37 +579,40 @@ export default function AddEmployeePage() {
       });
     });
 
+    // Education — dates come as YYYY-MM from BE, pad to YYYY-MM-01
     if (ocrExtractedData.highest_qualification) {
       addEducation({
-        institution_name : ocrExtractedData.institution          || '',
-        qualification    : ocrExtractedData.highest_qualification || '',
-        field_of_study   : ocrExtractedData.field_of_study        || '',
-        start_date       : ocrExtractedData.education_start_date  || '',
-        end_date         : ocrExtractedData.education_end_date    || '',
-        status           : ocrExtractedData.education_status      || '',
-        grade_type       : ocrExtractedData.grade_type            || '',
-        grade_value      : ocrExtractedData.grade_value           || '',
+        institution_name : ocrExtractedData.institution           || '',
+        qualification    : ocrExtractedData.highest_qualification  || '',
+        field_of_study   : ocrExtractedData.field_of_study         || '',
+        start_date       : normalizeToFullDate(ocrExtractedData.education_start_date),
+        end_date         : normalizeToFullDate(ocrExtractedData.education_end_date),
+        status           : ocrExtractedData.education_status       || '',
+        grade_type       : ocrExtractedData.grade_type             || '',
+        grade_value      : ocrExtractedData.grade_value            || '',
         country          : '',
       });
     }
 
+    // Family members
     ocrExtractedData.family_members?.forEach((member) =>
       addFamilyMember({
-        full_name           : member.name        || '',
-        nric_no             : member.nric_no      || '',
-        date_of_birth       : member.date_of_birth || '',
-        relationship        : member.relationship  || '',
+        full_name           : member.name             || '',
+        nric_no             : member.nric_no           || '',
+        date_of_birth       : normalizeToFullDate(member.date_of_birth),
+        relationship        : member.relationship      || '',
         contact_number      : normalizeMyPhone(member.contact_number),
-        occupation          : member.occupation    || '',
-        employer            : member.employer      || '',
-        address             : member.address       || '',
-        is_dependent        : member.type === 'Dependent',
-        is_emergency_contact: member.type === 'Emergency Contact',
+        occupation          : member.occupation        || '',
+        employer            : member.employer          || '',
+        address             : member.address           || '',
+        is_dependent        : member.type === 'Dependent' || false,
+        is_emergency_contact: member.type === 'Emergency Contact' || false,
       })
     );
 
     if (ocrFile) updateCurrentEmployee({ applicationFormFile: ocrFile, applicationFormExpiry: defaultDocExpiryStr } as any);
 
+    // Emergency contact
     if (ocrExtractedData.emergency_contact?.name) {
       updateCurrentEmployee({
         emergencyContactName        : ocrExtractedData.emergency_contact.name         || '',
@@ -693,7 +757,6 @@ export default function AddEmployeePage() {
     employment: 'Employment',
     personal  : 'Personal Info',
     address   : 'Address',
-    emergency : 'Emergency Contact',
     career    : `Career${currentEmployee.careerHistory?.length ? ` (${currentEmployee.careerHistory.length})` : ''}`,
     education : `Education${currentEmployee.education?.length ? ` (${currentEmployee.education.length})` : ''}`,
     family    : `Family${currentEmployee.family?.length ? ` (${currentEmployee.family.length})` : ''}`,
@@ -867,22 +930,6 @@ export default function AddEmployeePage() {
                     <div className="space-y-2"><Label>State</Label><ComboBox items={getFilteredStates()} value={currentEmployee.state || ''} onValueChange={(v) => updateCurrentEmployee({ state: v })} placeholder={!currentEmployee.country ? 'Select country first' : 'Select state'} displayKey="name" valueKey="name" popoverKey="state" disabled={!currentEmployee.country} /></div>
                     <div className="space-y-2"><Label>City</Label><ComboBox items={getFilteredCities()} value={currentEmployee.city || ''} onValueChange={(v) => updateCurrentEmployee({ city: v })} placeholder={!currentEmployee.state ? 'Select state first' : 'Select city'} displayKey="name" valueKey="name" popoverKey="city" disabled={!currentEmployee.state} /></div>
                     <div className="space-y-2"><Label htmlFor="postcode">Postcode</Label><Input id="postcode" className="w-full h-8 text-sm px-3" value={currentEmployee.postcode || ''} onChange={(e) => updateCurrentEmployee({ postcode: e.target.value })} placeholder="Enter postcode" /></div>
-                  </div>
-                </div>
-              </div>
-
-              {/* ── Emergency Contact ── */}
-              <div id="emergency" ref={setSectionRef('emergency')} className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]">
-                <div className="pr-4">
-                  <h2 className="text-lg font-semibold text-slate-900 mb-2">Emergency Contact</h2>
-                  <p className="text-sm text-slate-600">Person to contact in case of an emergency.</p>
-                </div>
-                <div className="col-span-2">
-                  <OcrIssueBanner section="emergency" />
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2"><Label htmlFor="emergencyContactName">Name</Label><Input id="emergencyContactName" className="w-full h-8 text-sm px-3" value={currentEmployee.emergencyContactName || ''} onChange={(e) => updateCurrentEmployee({ emergencyContactName: e.target.value })} placeholder="Enter contact name" /></div>
-                    <div className="space-y-2"><Label htmlFor="emergencyContactRelationship">Relationship</Label><Input id="emergencyContactRelationship" className="w-full h-8 text-sm px-3" value={currentEmployee.emergencyContactRelationship || ''} onChange={(e) => updateCurrentEmployee({ emergencyContactRelationship: e.target.value })} placeholder="e.g. Spouse, Parent" /></div>
-                    <div className="space-y-2"><Label htmlFor="emergencyContactPhone">Phone Number</Label><PhoneInput international defaultCountry="MY" placeholder="Enter phone number" className="w-full h-8 text-sm" value={currentEmployee.emergencyContactPhone || ''} onChange={(val) => updateCurrentEmployee({ emergencyContactPhone: val || '' })} /></div>
                   </div>
                 </div>
               </div>
@@ -1251,7 +1298,7 @@ export default function AddEmployeePage() {
                   <p className="text-sm text-gray-600 mt-1">Upload the filled-in PDF. Only PDF files are accepted (max 10 MB).</p>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div 
+                  <div
                     className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition-colors cursor-pointer"
                     onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('border-blue-400', 'bg-blue-50'); }}
                     onDragLeave={(e) => { e.currentTarget.classList.remove('border-blue-400', 'bg-blue-50'); }}
@@ -1260,7 +1307,6 @@ export default function AddEmployeePage() {
                       e.currentTarget.classList.remove('border-blue-400', 'bg-blue-50');
                       const files = e.dataTransfer.files;
                       if (files.length > 0) {
-                        const file = files[0];
                         handleOcrFileUpload({ target: { files } } as any);
                       }
                     }}
@@ -1358,7 +1404,6 @@ export default function AddEmployeePage() {
                           { label: 'Home Telephone',  value: ocrExtractedData.home_telephone },
                           { label: 'Email',           value: ocrExtractedData.email },
                           { label: 'No. of Children', value: ocrExtractedData.no_of_children?.toString() },
-                          { label: 'Address',         value: ocrExtractedData.address },
                           { label: 'Expected Salary', value: ocrExtractedData.expected_salary },
                         ].map(({ label, value }) => (
                           <div key={label} className="p-3 bg-gray-50 rounded-lg">
@@ -1367,6 +1412,27 @@ export default function AddEmployeePage() {
                           </div>
                         ))}
                       </div>
+
+                      {/* Address components */}
+                      {(ocrExtractedData.address || ocrExtractedData.country || ocrExtractedData.state || ocrExtractedData.city || ocrExtractedData.postcode) && (
+                        <div>
+                          <p className="text-xs text-gray-500 font-medium mb-2">Address</p>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {[
+                              { label: 'Full Address', value: ocrExtractedData.address },
+                              { label: 'Country',      value: ocrExtractedData.country },
+                              { label: 'State',        value: ocrExtractedData.state },
+                              { label: 'City',         value: ocrExtractedData.city },
+                              { label: 'Postcode',     value: ocrExtractedData.postcode },
+                            ].map(({ label, value }) => (
+                              <div key={label} className="p-3 bg-gray-50 rounded-lg">
+                                <p className="text-xs text-gray-500 font-medium">{label}</p>
+                                <p className="text-sm font-semibold text-gray-900 mt-0.5">{value || <span className="text-gray-400 font-normal italic">Not found</span>}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       {/* Financial IDs */}
                       {(ocrExtractedData.epf_number || ocrExtractedData.socso_number || ocrExtractedData.tax_number || ocrExtractedData.tabung_haji_no || ocrExtractedData.asnb_number) && (
