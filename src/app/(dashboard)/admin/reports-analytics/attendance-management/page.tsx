@@ -962,7 +962,7 @@ export default function AttendanceManagementPage() {
         employee.employee_no.toLowerCase() === appliedListingEmployeeNo.toLowerCase()
     );
     let ignore = false;
-  
+
     const run = async () => {
       setListingLoading(true);
       try {
@@ -1070,42 +1070,42 @@ export default function AttendanceManagementPage() {
     [summaryRange.end, summaryRange.start]
   );
 
-const listingEffectiveRange = useMemo(() => {
-  if (appliedListingDateFilter === 'specific_month') {
-    return getMonthRange(appliedListingSpecificMonth);
-  }
-  return listingRange;
-}, [appliedListingDateFilter, appliedListingSpecificMonth, listingRange]);
+  const listingEffectiveRange = useMemo(() => {
+    if (appliedListingDateFilter === 'specific_month') {
+      return getMonthRange(appliedListingSpecificMonth);
+    }
+    return listingRange;
+  }, [appliedListingDateFilter, appliedListingSpecificMonth, listingRange]);
 
-const listingRecords = useMemo(() => {
-  const filtered = listingReport.detailItems.filter((item) =>
-    appliedListingEmployeeNo
-      ? (item.employee_no || '').toLowerCase().includes(appliedListingEmployeeNo.toLowerCase())
-      : true
-  );
+  const listingRecords = useMemo(() => {
+    const filtered = listingReport.detailItems.filter((item) =>
+      appliedListingEmployeeNo
+        ? (item.employee_no || '').toLowerCase().includes(appliedListingEmployeeNo.toLowerCase())
+        : true
+    );
 
-  const { start, end } = listingEffectiveRange;
-  if (!start || !end) return [];
+    const { start, end } = listingEffectiveRange;
+    if (!start || !end) return [];
 
-  return synthesizeRecordsForDateRange(
-    filtered,
-    start,
-    end,
-    listingReport.policies,
+    return synthesizeRecordsForDateRange(
+      filtered,
+      start,
+      end,
+      listingReport.policies,
+      employeeIdLookup,
+      employeeNoLookup
+    ).sort((left, right) => {
+      if (right.workDate !== left.workDate) return right.workDate.localeCompare(left.workDate);
+      return (left.employeeNo || '').localeCompare(right.employeeNo || '');
+    });
+  }, [
+    appliedListingEmployeeNo,
     employeeIdLookup,
-    employeeNoLookup
-  ).sort((left, right) => {
-    if (right.workDate !== left.workDate) return right.workDate.localeCompare(left.workDate);
-    return (left.employeeNo || '').localeCompare(right.employeeNo || '');
-  });
-}, [
-  appliedListingEmployeeNo,
-  employeeIdLookup,
-  employeeNoLookup,
-  listingEffectiveRange,
-  listingReport.detailItems,
-  listingReport.policies,
-]);
+    employeeNoLookup,
+    listingEffectiveRange,
+    listingReport.detailItems,
+    listingReport.policies,
+  ]);
 
   const summaryRecords = useMemo(
     () =>
@@ -1919,20 +1919,20 @@ const listingRecords = useMemo(() => {
                       )}
 
                       <div className="flex items-end gap-2">
-                      <Button
-                        onClick={handleListingSearch}
-                        disabled={listingLoading}
-                        className="h-10 min-w-[110px] bg-slate-950 text-white hover:bg-slate-800"
-                      >
+                        <Button
+                          onClick={handleListingSearch}
+                          disabled={listingLoading}
+                          className="h-10 min-w-[110px] bg-slate-950 text-white hover:bg-slate-800"
+                        >
                           <Search className="mr-2 h-4 w-4" />
                           {listingLoading ? 'Loading...' : 'Search'}
                         </Button>
-                      <Button
-                        variant="outline"
-                        onClick={handleExportListing}
-                        disabled={listingLoading || listingRecords.length === 0}
-                        className="h-10 min-w-[150px]"
-                      >
+                        <Button
+                          variant="outline"
+                          onClick={handleExportListing}
+                          disabled={listingLoading || listingRecords.length === 0}
+                          className="h-10 min-w-[150px]"
+                        >
                           <Download className="mr-2 h-4 w-4" />
                           Download to Excel
                         </Button>
@@ -2086,19 +2086,19 @@ const listingRecords = useMemo(() => {
                       {/* thead */}
                       <thead>
                         <tr className="bg-slate-100 text-left text-slate-700">
-                          <th className="sticky left-0 z-10 border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold">
+                          <th className="sticky left-0 z-10 border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold whitespace-nowrap">
                             Date
                           </th>
-                          <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold whitespace-nowrap">
+                          <th className="sticky left-[90px] z-10 border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold whitespace-nowrap">
                             Emp Id / Initial
                           </th>
-                          <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">
+                          <th className="sticky left-[230px] z-10 border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold whitespace-nowrap">
                             Branch
                           </th>
-                          <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">
+                          <th className="sticky left-[340px] z-10 border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold whitespace-nowrap">
                             Division
                           </th>
-                          <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">
+                          <th className="sticky left-[450px] z-10 border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold whitespace-nowrap">
                             Department
                           </th>
                           {/* Time-slot columns */}
@@ -2171,48 +2171,36 @@ const listingRecords = useMemo(() => {
                               >
                                 {/* Date */}
                                 <td className="sticky left-0 z-10 border-r border-slate-200 bg-inherit px-3 py-2.5 whitespace-nowrap">
-                                  <div className="font-medium text-slate-900">
-                                    {formatDisplayDate(record.workDate)}
-                                  </div>
+                                  <div className="font-medium text-slate-900">{formatDisplayDate(record.workDate)}</div>
                                   <div className="text-slate-400">{formatDayName(record.workDate)}</div>
                                 </td>
 
                                 {/* Emp Id / Initial */}
-                                <td className="border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
+                                <td className="sticky left-[90px] z-10 border-r border-slate-200 bg-inherit px-3 py-2.5 whitespace-nowrap">
                                   <div className="flex items-center gap-2">
                                     <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[10px] font-semibold text-white">
                                       {record.initials}
                                     </div>
                                     <div>
-                                      <div className="font-medium text-slate-900">
-                                        {record.employeeNo}
-                                      </div>
-                                      <div className="text-slate-400 truncate max-w-[100px]">
-                                        {record.employeeName}
-                                      </div>
+                                      <div className="font-medium text-slate-900">{record.employeeNo}</div>
+                                      <div className="text-slate-400 truncate max-w-[100px]">{record.employeeName}</div>
                                     </div>
                                   </div>
                                 </td>
 
                                 {/* Branch */}
-                                <td className="border-r border-slate-200 px-3 py-2.5 whitespace-nowrap text-slate-700">
+                                <td className="sticky left-[230px] z-10 border-r border-slate-200 bg-inherit px-3 py-2.5 whitespace-nowrap text-slate-700">
                                   {record.branchName}
                                 </td>
 
                                 {/* Division */}
-                                <td className="border-r border-slate-200 px-3 py-2.5 whitespace-nowrap text-slate-700">
+                                <td className="sticky left-[340px] z-10 border-r border-slate-200 bg-inherit px-3 py-2.5 whitespace-nowrap text-slate-700">
                                   {record.divisionName}
                                 </td>
 
                                 {/* Department */}
-                                <td className="border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
+                                <td className="sticky left-[450px] z-10 border-r border-slate-200 bg-inherit px-3 py-2.5 whitespace-nowrap">
                                   <div className="flex items-center gap-1.5">
-                                    {/* <Badge
-                                      variant="outline"
-                                      className={cn('text-[10px] font-medium', getStatusClasses(record.status))}
-                                    >
-                                      {record.status}
-                                    </Badge> */}
                                     <span className="text-slate-700">{record.departmentName}</span>
                                   </div>
                                 </td>
