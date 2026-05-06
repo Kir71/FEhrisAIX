@@ -129,7 +129,7 @@ export default function LocationPage() {
   const label = useMemo(() => {
     if (activeTab === 'country') return 'Country';
     if (activeTab === 'state') return 'State';
-    return 'Cities';
+    return 'City';
   }, [activeTab]);
 
   const filteredCountries = useMemo(() => {
@@ -267,8 +267,13 @@ export default function LocationPage() {
         : await createCountry(payload);
 
       if (!response.ok) {
+        const apiMessage =
+          (response.data as { message?: string })?.message ||
+          (response.data as { data?: { message?: string } })?.data?.message;
         toast.error('Error', {
-          description: `Failed to ${editingCountry ? 'update' : 'create'} country.`,
+          description:
+            apiMessage ||
+            `Failed to ${editingCountry ? 'update' : 'create'} country.`,
         });
         return;
       }
@@ -304,8 +309,12 @@ export default function LocationPage() {
         : await createState(payload);
 
       if (!response.ok) {
+        const apiMessage =
+          (response.data as { message?: string })?.message ||
+          (response.data as { data?: { message?: string } })?.data?.message;
         toast.error('Error', {
-          description: `Failed to ${editingState ? 'update' : 'create'} state.`,
+          description:
+            apiMessage || `Failed to ${editingState ? 'update' : 'create'} state.`,
         });
         return;
       }
@@ -342,8 +351,13 @@ export default function LocationPage() {
         : await createCity(payload);
 
       if (!response.ok) {
+        const apiMessage =
+          (response.data as { message?: string })?.message ||
+          (response.data as { data?: { message?: string } })?.data?.message;
         toast.error('Error', {
-          description: `Failed to ${editingCity ? 'update' : 'create'} city. Please try again.`,
+          description:
+            apiMessage ||
+            `Failed to ${editingCity ? 'update' : 'create'} city. Please try again.`,
         });
         return;
       }
@@ -373,7 +387,12 @@ export default function LocationPage() {
             ? await deleteState(deleteId)
             : await deleteCity(deleteId);
       if (!response.ok) {
-        toast.error('Error', { description: `Failed to delete ${label.toLowerCase()}.` });
+        const apiMessage =
+          (response.data as { message?: string })?.message ||
+          (response.data as { data?: { message?: string } })?.data?.message;
+        toast.error('Error', {
+          description: apiMessage || `Failed to delete ${label.toLowerCase()}.`,
+        });
         return;
       }
 
@@ -395,7 +414,7 @@ export default function LocationPage() {
   const tabConfig = [
     { id: 'country', label: 'Country', icon: Globe },
     { id: 'state', label: 'State', icon: Map },
-    { id: 'cities', label: 'Cities', icon: MapPinned },
+    { id: 'cities', label: 'City', icon: MapPinned },
   ] as const;
 
   return (
@@ -403,7 +422,7 @@ export default function LocationPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Location</h1>
-          <p className="text-sm text-slate-600 mt-1">Manage location configuration including country, state and cities</p>
+          <p className="text-sm text-slate-600 mt-1">Manage location configuration including country, state and city</p>
         </div>
         <Button onClick={handleAddNew} className="bg-blue-600 hover:bg-blue-700">
           <Plus className="h-4 w-4 mr-2" />
@@ -457,7 +476,7 @@ export default function LocationPage() {
                     <SelectTrigger>
                       <SelectValue placeholder="All Country" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="max-h-60 overflow-y-auto">
                       <SelectItem value="all">All Country</SelectItem>
                       {(countries as CountryItem[]).map((country) => (
                         <SelectItem key={country.id} value={country.id.toString()}>
@@ -475,7 +494,7 @@ export default function LocationPage() {
                     <SelectTrigger>
                       <SelectValue placeholder="All State of" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="max-h-60 overflow-y-auto">
                       <SelectItem value="all">All State of</SelectItem>
                       {(states as StateItem[]).map((state) => (
                         <SelectItem key={state.id} value={state.id.toString()}>
@@ -698,7 +717,7 @@ export default function LocationPage() {
                 <SelectTrigger id="state-country">
                   <SelectValue placeholder="Select country" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="max-h-60 overflow-y-auto">
                   {(countries as CountryItem[]).map((country) => (
                     <SelectItem key={country.id} value={country.id.toString()}>
                       {country.name}
@@ -727,13 +746,13 @@ export default function LocationPage() {
       <Dialog open={showCityForm} onOpenChange={(open) => !open && resetCityForm()}>
         <DialogContent className="max-w-xl">
           <DialogHeader>
-            <DialogTitle>{editingCity ? 'Edit Cities' : 'Add Cities'}</DialogTitle>
+            <DialogTitle>{editingCity ? 'Edit City' : 'Add City'}</DialogTitle>
           </DialogHeader>
 
           <form id="cities-form" onSubmit={handleCitySubmit} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="city-name">Cities <span className="text-red-500">*</span></Label>
+                <Label htmlFor="city-name">City <span className="text-red-500">*</span></Label>
                 <Input
                   id="city-name"
                   type="text"
@@ -764,7 +783,7 @@ export default function LocationPage() {
                 <SelectTrigger id="city-state">
                   <SelectValue placeholder="Select state" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="max-h-60 overflow-y-auto">
                   {(states as StateItem[]).map((state) => (
                     <SelectItem key={state.id} value={state.id.toString()}>
                       {state.name}
