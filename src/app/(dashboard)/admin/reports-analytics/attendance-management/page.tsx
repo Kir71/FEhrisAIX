@@ -4,14 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DateRange } from 'react-day-picker';
 import {
   CalendarIcon,
-  ChevronLeft,
   ChevronRight,
   Download,
   Search,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
@@ -34,14 +32,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useBranchStore } from '@/lib/stores/hr/branch';
 import { useDepartmentStore } from '@/lib/stores/hr/department';
@@ -184,15 +174,11 @@ const REPORT_TABS_SHELL_CLASS = 'rounded-lg border border-slate-200 bg-white';
 const REPORT_INNER_CARD_CLASS = 'rounded-none border-0 bg-transparent shadow-none';
 const REPORT_TABLE_WRAPPER_CLASS =
   'overflow-x-auto rounded-lg border border-slate-200 bg-white';
-const REPORT_TABLE_ROW_CLASS = 'border-slate-200 bg-slate-50 hover:bg-slate-50';
 
 const attendanceReportRequestCache = new Map<
   string,
   Promise<AttendanceManagementReportData>
 >();
-
-
-// Place this right after buildNodeStats, at module level (outside the component)
 const synthesizeRecordsForDateRange = (
   detailItems: AttendanceManagementDetailItem[],
   startDate: string,
@@ -523,19 +509,6 @@ const normalizeAttendanceRecord = (
   };
 };
 
-const getStatusClasses = (status: AttendanceStatus) => {
-  if (status === 'Late') {
-    return 'border-amber-200 bg-amber-50 text-amber-800';
-  }
-  if (status === 'Absent') {
-    return 'border-rose-200 bg-rose-50 text-rose-800';
-  }
-  if (status === 'On Leave') {
-    return 'border-violet-200 bg-violet-50 text-violet-800';
-  }
-  return 'border-emerald-200 bg-emerald-50 text-emerald-800';
-};
-
 const formatPunchDisplay = (value: string | null) => {
   if (!value) return '';
   const parts = value.split(':');
@@ -727,10 +700,8 @@ export default function AttendanceManagementPage() {
 
   const [expandedBranches, setExpandedBranches] = useState<string[]>([]);
   const [expandedDivisions, setExpandedDivisions] = useState<string[]>([]);
-  const [expandedEmployees, setExpandedEmployees] = useState<string[]>([]);
   // refs
   const listingTableRef = useRef<HTMLDivElement>(null);
-  const isTableDragging = useRef(false); // no useState needed
   const tableDragStateRef = useRef({ isDragging: false, startX: 0, scrollLeft: 0 });
   const [isDraggingState, setIsDraggingState] = useState(false);
 
@@ -1099,48 +1070,6 @@ export default function AttendanceManagementPage() {
     [summaryRange.end, summaryRange.start]
   );
 
-  const synthesizeRecordsForDateRange = (
-  detailItems: AttendanceManagementDetailItem[],
-  startDate: string,
-  endDate: string,
-  policies: Record<string, AttendanceManagementPolicy> | undefined,
-  employeeIdLookup: Map<number, Employee>,
-  employeeNoLookup: Map<string, Employee>
-): AttendanceRecord[] => {
-  const dates = getDatesInRange(startDate, endDate);
-  
-  return detailItems.flatMap((item) => {
-    const policyId = item.applied_policy_id || 'default';
-    const policy = policies?.[policyId];
-    
-    // Build a map of existing punch items by work_date
-    const punchByDate = new Map<string, AttendanceManagementPunchItem>(
-      (item.punch_items || []).map((p) => [p.work_date, p])
-    );
-    
-    return dates
-      .filter((date) => {
-        // Skip non-working days per policy
-        if (!policy) return true;
-        const weekdayKey = getPolicyWeekdayKey(date);
-        return policy.work_days.includes(weekdayKey);
-      })
-      .map((date) => {
-        const existingPunch = punchByDate.get(date);
-        const syntheticPunch: AttendanceManagementPunchItem = existingPunch ?? {
-          work_date: date,
-          first_punch: '-',
-          last_punch: '-',
-          working_minutes: 0,
-          late_minutes: 0,
-          status: 'Absent',
-        };
-        return normalizeAttendanceRecord(item, syntheticPunch, employeeIdLookup, employeeNoLookup);
-      });
-  });
-};
-
-// Add this BEFORE the listingRecords useMemo
 const listingEffectiveRange = useMemo(() => {
   if (appliedListingDateFilter === 'specific_month') {
     return getMonthRange(appliedListingSpecificMonth);
@@ -1375,17 +1304,6 @@ const listingRecords = useMemo(() => {
   //   );
   // }, [summaryTree]);
 
-  useEffect(() => {
-    setExpandedEmployees((current) => {
-      const availableKeys = new Set(listingEmployees.map((employee) => employee.key));
-      const preserved = current.filter((key) => availableKeys.has(key));
-      if (preserved.length > 0) {
-        return preserved;
-      }
-      return listingEmployees.slice(0, 3).map((employee) => employee.key);
-    });
-  }, [listingEmployees]);
-
   const summaryRows = useMemo(() => {
     const rows: SummaryNode[] = [];
 
@@ -1576,16 +1494,6 @@ const listingRecords = useMemo(() => {
     );
   };
 
-  const toggleEmployee = (key: string) => {
-    setExpandedEmployees((current) =>
-      current.includes(key)
-        ? current.filter((item) => item !== key)
-        : [...current, key]
-    );
-  };
-console.log('listingRange', listingRange);
-console.log('listingReport.detailItems', listingReport.detailItems);
-console.log('listingRecords', listingRecords);
   return (
     <div className="space-y-6 p-6">
       <div>
@@ -1598,25 +1506,19 @@ console.log('listingRecords', listingRecords);
       <div className="space-y-6">
         <div className={REPORT_TABS_SHELL_CLASS}>
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <div className="sticky top-14 z-20 bg-white">
+            <div className="sticky top-14 z-30 bg-white shadow-sm">
               <TabsList className={REPORT_TABS_LIST_CLASS}>
-                <TabsTrigger
-                  value="summary"
-                  className={cn('min-w-[140px]', REPORT_TABS_TRIGGER_CLASS)}
-                >
+                <TabsTrigger value="summary" className={REPORT_TABS_TRIGGER_CLASS}>
                   Summary
                 </TabsTrigger>
-                <TabsTrigger
-                  value="listing"
-                  className={cn('min-w-[140px]', REPORT_TABS_TRIGGER_CLASS)}
-                >
+                <TabsTrigger value="listing" className={REPORT_TABS_TRIGGER_CLASS}>
                   Listing
                 </TabsTrigger>
               </TabsList>
             </div>
 
             <TabsContent value="summary" className="m-0">
-              <Card className={REPORT_INNER_CARD_CLASS}>
+              <Card className={cn('min-w-0', REPORT_INNER_CARD_CLASS)}>
                 <CardHeader className="pb-4">
                   <CardTitle className="text-lg font-semibold text-slate-900">
                     Summary Section
@@ -1630,7 +1532,7 @@ console.log('listingRecords', listingRecords);
                         type="month"
                         value={summaryMonth}
                         onChange={(event) => setSummaryMonth(event.target.value)}
-                        className="h-11"
+                        className="h-10"
                       />
                     </div>
                     <div className="space-y-2">
@@ -1641,7 +1543,7 @@ console.log('listingRecords', listingRecords);
                           setSummaryBranchId(value === 'all' ? '' : value)
                         }
                       >
-                        <SelectTrigger className="h-11">
+                        <SelectTrigger className="h-10">
                           <SelectValue placeholder="All Branch" />
                         </SelectTrigger>
                         <SelectContent>
@@ -1662,7 +1564,7 @@ console.log('listingRecords', listingRecords);
                           setSummaryDivisionId(value === 'all' ? '' : value)
                         }
                       >
-                        <SelectTrigger className="h-11">
+                        <SelectTrigger className="h-10">
                           <SelectValue placeholder="All Division" />
                         </SelectTrigger>
                         <SelectContent>
@@ -1683,7 +1585,7 @@ console.log('listingRecords', listingRecords);
                           setSummaryDepartmentId(value === 'all' ? '' : value)
                         }
                       >
-                        <SelectTrigger className="h-11">
+                        <SelectTrigger className="h-10">
                           <SelectValue placeholder="All Department" />
                         </SelectTrigger>
                         <SelectContent>
@@ -1703,7 +1605,7 @@ console.log('listingRecords', listingRecords);
                       <Button
                         onClick={handleSummarySearch}
                         disabled={summaryLoading}
-                        className="h-11 min-w-[120px] bg-slate-950 text-white hover:bg-slate-800"
+                        className="h-10 min-w-[110px] bg-slate-950 text-white hover:bg-slate-800"
                       >
                         {summaryLoading ? 'Loading...' : 'Search'}
                       </Button>
@@ -1917,7 +1819,7 @@ console.log('listingRecords', listingRecords);
                           value={listingEmployeeNo}
                           onChange={(event) => setListingEmployeeNo(event.target.value)}
                           placeholder="Employee No"
-                          className="h-11"
+                          className="h-10"
                         />
                       </div>
                       <div className="space-y-2">
@@ -1928,7 +1830,7 @@ console.log('listingRecords', listingRecords);
                             setListingDateFilter(value as DateFilterType)
                           }
                         >
-                          <SelectTrigger className="h-11">
+                          <SelectTrigger className="h-10">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -1948,7 +1850,7 @@ console.log('listingRecords', listingRecords);
                             type="month"
                             value={listingSpecificMonth}
                             onChange={(event) => setListingSpecificMonth(event.target.value)}
-                            className="h-11"
+                            className="h-10"
                           />
                         </div>
                       ) : listingDateFilter === 'custom_range' ? (
@@ -1962,7 +1864,7 @@ console.log('listingRecords', listingRecords);
                               <Button
                                 variant="outline"
                                 className={cn(
-                                  'h-11 w-full justify-start text-left font-normal',
+                                  'h-10 w-full justify-start text-left font-normal',
                                   !listingCustomRange?.from && 'text-muted-foreground'
                                 )}
                               >
@@ -2010,27 +1912,27 @@ console.log('listingRecords', listingRecords);
                       ) : (
                         <div className="space-y-2">
                           <Label>Selected Range</Label>
-                          <div className="flex h-11 items-center rounded-md border bg-slate-50 px-3 text-sm text-slate-600">
+                          <div className="flex h-10 items-center rounded-md border bg-slate-50 px-3 text-sm text-slate-600">
                             {listingRangeLabel}
                           </div>
                         </div>
                       )}
 
                       <div className="flex items-end gap-2">
-                        <Button
-                          onClick={handleListingSearch}
-                          disabled={listingLoading}
-                          className="h-11 min-w-[120px] bg-slate-950 text-white hover:bg-slate-800"
-                        >
+                      <Button
+                        onClick={handleListingSearch}
+                        disabled={listingLoading}
+                        className="h-10 min-w-[110px] bg-slate-950 text-white hover:bg-slate-800"
+                      >
                           <Search className="mr-2 h-4 w-4" />
                           {listingLoading ? 'Loading...' : 'Search'}
                         </Button>
-                        <Button
-                          variant="outline"
-                          onClick={handleExportListing}
-                          disabled={listingLoading || listingRecords.length === 0}
-                          className="h-11 min-w-[170px]"
-                        >
+                      <Button
+                        variant="outline"
+                        onClick={handleExportListing}
+                        disabled={listingLoading || listingRecords.length === 0}
+                        className="h-10 min-w-[150px]"
+                      >
                           <Download className="mr-2 h-4 w-4" />
                           Download to Excel
                         </Button>
@@ -2046,7 +1948,7 @@ console.log('listingRecords', listingRecords);
                             setListingBranchId(value === 'all' ? '' : value)
                           }
                         >
-                          <SelectTrigger className="h-11">
+                          <SelectTrigger className="h-10">
                             <SelectValue placeholder="All Branch" />
                           </SelectTrigger>
                           <SelectContent>
@@ -2067,7 +1969,7 @@ console.log('listingRecords', listingRecords);
                             setListingDivisionId(value === 'all' ? '' : value)
                           }
                         >
-                          <SelectTrigger className="h-11">
+                          <SelectTrigger className="h-10">
                             <SelectValue placeholder="All Division" />
                           </SelectTrigger>
                           <SelectContent>
@@ -2088,7 +1990,7 @@ console.log('listingRecords', listingRecords);
                             setListingDepartmentId(value === 'all' ? '' : value)
                           }
                         >
-                          <SelectTrigger className="h-11">
+                          <SelectTrigger className="h-10">
                             <SelectValue placeholder="All Department" />
                           </SelectTrigger>
                           <SelectContent>
@@ -2119,7 +2021,7 @@ console.log('listingRecords', listingRecords);
                         disabled={listingLoading || !listingPagination || listingPagination.page <= 1}
                         className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        <ChevronLeft className="h-3 w-3" />
+                        Previous
                       </button>
                       <div className="flex items-center gap-1">
                         {listingPageNumbers.map((pageNumber) => (
@@ -2152,7 +2054,7 @@ console.log('listingRecords', listingRecords);
                         }
                         className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        <ChevronRight className="h-3 w-3" />
+                        Next
                       </button>
                     </div>
                   </div>
@@ -2442,4 +2344,3 @@ console.log('listingRecords', listingRecords);
     </div>
   );
 }
-
