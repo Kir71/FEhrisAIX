@@ -91,6 +91,7 @@ export default function AddEmployeePage() {
     removeFamilyMember,
     saveEmployee,
     resetCurrentEmployee,
+    isSubmitting,
   } = useEmployeeFormStore();
 
   const {
@@ -270,7 +271,9 @@ export default function AddEmployeePage() {
     if (!file) return;
     if (file.type !== 'application/pdf') { setOcrError('Please upload a PDF file.'); return; }
     if (file.size > 10 * 1024 * 1024) { setOcrError('File size exceeds the 10 MB limit.'); return; }
-    setOcrFile(file); setOcrError(null); setOcrExtractedData(null); setOcrMeta(null);
+    setOcrFile(file); setOcrError(null); setOcrExtractedData(null); setOcrMeta(null); setOcrSectionIssues(new Set());
+    resetCurrentEmployee();
+    handleProcessOcr(file);
   };
 
   // ── Phone normaliser ──────────────────────────────────────────────────────────
@@ -415,12 +418,13 @@ export default function AddEmployeePage() {
   };
 
   // ── OCR processing ────────────────────────────────────────────────────────────
-  const handleProcessOcr = async () => {
-    if (!ocrFile) { setOcrError('Please select a PDF file to process.'); return; }
+  const handleProcessOcr = async (fileArg?: File) => {
+    const file = fileArg ?? ocrFile;
+    if (!file) { setOcrError('Please select a PDF file to process.'); return; }
     setOcrProcessing(true); setOcrError(null);
 
     try {
-      const response = await processInterviewOcr(ocrFile);
+      const response = await processInterviewOcr(file);
 
       if (!response.ok || !response.data) {
         console.log('[OCR] Raw response:', response.data);
@@ -445,7 +449,7 @@ export default function AddEmployeePage() {
       // Store the file NOW — the user goes straight to manual tab and never
       // sees Step 3 / handleApplyOcrData, so we must persist it here.
       updateCurrentEmployee({
-        applicationFormFile: ocrFile,
+        applicationFormFile: file,
         applicationFormExpiry: defaultDocExpiryStr,
       } as any);
 
@@ -1403,9 +1407,9 @@ export default function AddEmployeePage() {
                 <CardHeader>
                   <CardTitle className="text-lg flex items-center gap-2">
                     <FileUp className="h-5 w-5 text-green-600" />
-                    Step 2 — Upload Completed Form
+                    Step 2 — Upload & Process Form
                   </CardTitle>
-                  <p className="text-sm text-gray-600 mt-1">Upload the filled-in PDF. Only PDF files are accepted (max 10 MB).</p>
+                  <p className="text-sm text-gray-600 mt-1">Upload the filled-in PDF and OCR processing will start automatically. Only PDF files are accepted (max 10 MB).</p>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div
@@ -1447,16 +1451,16 @@ export default function AddEmployeePage() {
                           <p className="text-xs text-blue-700">{(ocrFile.size / 1024 / 1024).toFixed(2)} MB</p>
                         </div>
                       </div>
-                      <Button variant="outline" size="sm" onClick={() => { setOcrFile(null); setOcrExtractedData(null); setOcrMeta(null); }}>Remove</Button>
+                      <Button variant="outline" size="sm" onClick={() => { setOcrFile(null); setOcrExtractedData(null); setOcrMeta(null); setOcrSectionIssues(new Set()); resetCurrentEmployee(); }}>Remove</Button>
                     </div>
                   )}
 
-                  <Button onClick={handleProcessOcr} disabled={!ocrFile || ocrProcessing} className="w-full bg-green-600 hover:bg-green-700 text-white">
-                    {ocrProcessing
-                      ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Processing — this may take up to 30 seconds...</>
-                      : <><FileUp className="h-4 w-4 mr-2" />Process with OCR</>
-                    }
-                  </Button>
+                  {ocrProcessing && (
+                    <div className="flex items-center justify-center gap-2 py-2 text-sm text-green-700">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Processing — this may take up to 30 seconds...
+                    </div>
+                  )}
 
                   {ocrMeta && (
                     <p className="text-xs text-gray-500 text-center">
@@ -1693,8 +1697,10 @@ export default function AddEmployeePage() {
               }} variant="outline" className="text-slate-700 border-slate-300 hover:bg-slate-100">
                 <RotateCcw className="h-4 w-4 mr-2" /> Clear
               </Button>
-              <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700">
-                <Save className="h-4 w-4 mr-2" /> Save Employee
+              <Button onClick={handleSave} disabled={isSubmitting} className="bg-blue-600 hover:bg-blue-700">
+                {isSubmitting
+                  ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Saving...</>
+                  : <><Save className="h-4 w-4 mr-2" />Save Employee</>}
               </Button>
             </div>
           </div>
