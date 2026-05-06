@@ -1418,94 +1418,98 @@ export default function AttendanceManagementPage() {
                     Summary Section
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-8">
-                  <div className="grid gap-4 xl:grid-cols-[1.1fr_1fr_1fr_1fr_auto]">
-                    <div className="space-y-2">
-                      <Label>Month Year</Label>
-                      <Input
-                        type="month"
-                        value={summaryMonth}
-                        onChange={(event) => setSummaryMonth(event.target.value)}
-                        className="h-10"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Branch</Label>
-                      <Select
-                        value={summaryBranchId || 'all'}
-                        onValueChange={(value) =>
-                          setSummaryBranchId(value === 'all' ? '' : value)
-                        }
-                      >
-                        <SelectTrigger className="h-10">
-                          <SelectValue placeholder="All Branch" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All Branch</SelectItem>
-                          {branches.map((branch) => (
-                            <SelectItem key={branch.id} value={branch.id.toString()}>
-                              {branch.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Division</Label>
-                      <Select
-                        value={summaryDivisionId || 'all'}
-                        onValueChange={(value) =>
-                          setSummaryDivisionId(value === 'all' ? '' : value)
-                        }
-                      >
-                        <SelectTrigger className="h-10">
-                          <SelectValue placeholder="All Division" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All Division</SelectItem>
-                          {divisions.map((division) => (
-                            <SelectItem key={division.id} value={division.id.toString()}>
-                              {division.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Department</Label>
-                      <Select
-                        value={summaryDepartmentId || 'all'}
-                        onValueChange={(value) =>
-                          setSummaryDepartmentId(value === 'all' ? '' : value)
-                        }
-                      >
-                        <SelectTrigger className="h-10">
-                          <SelectValue placeholder="All Department" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All Department</SelectItem>
-                          {departments.map((department) => (
-                            <SelectItem
-                              key={department.id}
-                              value={department.id.toString()}
-                            >
-                              {department.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="flex items-end">
-                      <Button
-                        onClick={handleSummarySearch}
-                        disabled={summaryLoading}
-                        className="h-10 min-w-[110px] bg-slate-950 text-white hover:bg-slate-800"
-                      >
-                        {summaryLoading ? 'Loading...' : 'Search'}
-                      </Button>
+                <div className="sticky top-14 z-30 bg-white shadow-sm">
+                  <div className="border-b border-slate-200 px-6 py-6">
+                    <div className="grid gap-4 xl:grid-cols-[1.1fr_1fr_1fr_1fr_auto]">
+                      <div className="space-y-2">
+                        <Label>Month Year</Label>
+                        <Input
+                          type="month"
+                          value={summaryMonth}
+                          onChange={(event) => setSummaryMonth(event.target.value)}
+                          className="h-10"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Branch</Label>
+                        <Select
+                          value={summaryBranchId || 'all'}
+                          onValueChange={(value) =>
+                            setSummaryBranchId(value === 'all' ? '' : value)
+                          }
+                        >
+                          <SelectTrigger className="h-10">
+                            <SelectValue placeholder="All Branch" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All Branch</SelectItem>
+                            {branches.map((branch) => (
+                              <SelectItem key={branch.id} value={branch.id.toString()}>
+                                {branch.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Division</Label>
+                        <Select
+                          value={summaryDivisionId || 'all'}
+                          onValueChange={(value) =>
+                            setSummaryDivisionId(value === 'all' ? '' : value)
+                          }
+                        >
+                          <SelectTrigger className="h-10">
+                            <SelectValue placeholder="All Division" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All Division</SelectItem>
+                            {divisions.map((division) => (
+                              <SelectItem key={division.id} value={division.id.toString()}>
+                                {division.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Department</Label>
+                        <Select
+                          value={summaryDepartmentId || 'all'}
+                          onValueChange={(value) =>
+                            setSummaryDepartmentId(value === 'all' ? '' : value)
+                          }
+                        >
+                          <SelectTrigger className="h-10">
+                            <SelectValue placeholder="All Department" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All Department</SelectItem>
+                            {departments.map((department) => (
+                              <SelectItem
+                                key={department.id}
+                                value={department.id.toString()}
+                              >
+                                {department.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="flex items-end">
+                        <Button
+                          onClick={handleSummarySearch}
+                          disabled={summaryLoading}
+                          className="h-10 min-w-[110px] bg-slate-950 text-white hover:bg-slate-800"
+                        >
+                          {summaryLoading ? 'Loading...' : 'Search'}
+                        </Button>
+                      </div>
                     </div>
                   </div>
+                </div>
 
+                <CardContent className="space-y-8 pt-6">
                   <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                     <SummaryMetricCard
                       label="Present %"
@@ -1980,19 +1984,19 @@ export default function AttendanceManagementPage() {
                       {/* thead */}
                       <thead>
                         <tr className="bg-slate-100 text-left text-slate-700">
-                          <th className="sticky left-0 z-10 border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold">
+                          <th className="sticky left-0 z-20 w-[120px] min-w-[120px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold">
                             Date
                           </th>
-                          <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold whitespace-nowrap">
+                          <th className="sticky left-[120px] z-20 w-[180px] min-w-[180px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold whitespace-nowrap">
                             Emp Id / Initial
                           </th>
-                          <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">
+                          <th className="w-[180px] min-w-[180px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold">
                             Branch
                           </th>
-                          <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">
+                          <th className="w-[180px] min-w-[180px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold">
                             Division
                           </th>
-                          <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">
+                          <th className="w-[200px] min-w-[200px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold">
                             Department
                           </th>
                         
@@ -2045,6 +2049,8 @@ export default function AttendanceManagementPage() {
                             const isAbsentOrLeave =
                               record.status === 'Absent' || record.status === 'On Leave';
                             const totalPunches = getPunchCountForRecord(record);
+                            const stickyCellBgClass =
+                              index % 2 === 0 ? 'bg-white' : 'bg-slate-50';
 
                             return (
                               <tr
@@ -2055,7 +2061,12 @@ export default function AttendanceManagementPage() {
                                 )}
                               >
                                 {/* Date */}
-                                <td className="sticky left-0 z-10 border-r border-slate-200 bg-inherit px-3 py-2.5 whitespace-nowrap">
+                                <td
+                                  className={cn(
+                                    'sticky left-0 z-10 w-[120px] min-w-[120px] border-r border-slate-200 px-3 py-2.5 whitespace-nowrap',
+                                    stickyCellBgClass
+                                  )}
+                                >
                                   <div className="font-medium text-slate-900">
                                     {formatDisplayDate(record.workDate)}
                                   </div>
@@ -2063,7 +2074,12 @@ export default function AttendanceManagementPage() {
                                 </td>
 
                                 {/* Emp Id / Initial */}
-                                <td className="border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
+                                <td
+                                  className={cn(
+                                    'sticky left-[120px] z-10 w-[180px] min-w-[180px] border-r border-slate-200 px-3 py-2.5 whitespace-nowrap',
+                                    stickyCellBgClass
+                                  )}
+                                >
                                   <div className="flex items-center gap-2">
                                     <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[10px] font-semibold text-white">
                                       {record.initials}
@@ -2080,17 +2096,17 @@ export default function AttendanceManagementPage() {
                                 </td>
 
                                 {/* Branch */}
-                                <td className="border-r border-slate-200 px-3 py-2.5 whitespace-nowrap text-slate-700">
+                                <td className="w-[180px] min-w-[180px] border-r border-slate-200 px-3 py-2.5 whitespace-nowrap text-slate-700">
                                   {record.branchName}
                                 </td>
 
                                 {/* Division */}
-                                <td className="border-r border-slate-200 px-3 py-2.5 whitespace-nowrap text-slate-700">
+                                <td className="w-[180px] min-w-[180px] border-r border-slate-200 px-3 py-2.5 whitespace-nowrap text-slate-700">
                                   {record.divisionName}
                                 </td>
 
                                 {/* Department */}
-                                <td className="border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
+                                <td className="w-[200px] min-w-[200px] border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
                                   <div className="flex items-center gap-1.5">
                                     {/* <Badge
                                       variant="outline"

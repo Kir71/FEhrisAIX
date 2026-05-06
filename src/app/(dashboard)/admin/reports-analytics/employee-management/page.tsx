@@ -209,7 +209,6 @@ const LISTING_DATE_FIELD_OPTIONS: Array<{
 
 const DETAIL_COLUMNS = [
   { key: 'employee_no', label: 'Emp Id/Initial' },
-  { key: 'reporting_to', label: 'Reporting To' },
   { key: 'first_name', label: 'First Name' },
   { key: 'last_name', label: 'Last Name' },
   { key: 'nric_no', label: 'NRIC' },
@@ -220,6 +219,7 @@ const DETAIL_COLUMNS = [
   { key: 'department_name', label: 'Department' },
   { key: 'division_name', label: 'Division' },
   { key: 'joined_date', label: 'Joined Date' },
+  { key: 'reporting_to', label: 'Reporting To' },
   { key: 'resigned_date', label: 'Resigned Date' },
   { key: 'marital_status', label: 'Marital Status' },
   { key: 'spouse_name', label: 'Spouse Name' },
@@ -1193,7 +1193,6 @@ export default function EmployeeManagementReportPage() {
     if (tab === 'details') {
       return [
         { key: 'employee_no', content: employee.employee_no, className: 'font-medium' },
-        { key: 'reporting_to', content: employee.manager_name || '-' },
         { key: 'first_name', content: employee.first_name || '-' },
         { key: 'last_name', content: employee.last_name || '-' },
         { key: 'nric_no', content: employee.nric_no || '-' },
@@ -1204,6 +1203,7 @@ export default function EmployeeManagementReportPage() {
         { key: 'department_name', content: employee.department_name || '-' },
         { key: 'division_name', content: employee.division_name || '-' },
         { key: 'joined_date', content: formatDate(employee.joined_date) },
+        { key: 'reporting_to', content: employee.manager_name || '-' },
         { key: 'resigned_date', content: formatDate(employee.resigned_date) },
         { key: 'marital_status', content: employee.marital_status || '-' },
         { key: 'spouse_name', content: employee.spouse_name || '-' },
