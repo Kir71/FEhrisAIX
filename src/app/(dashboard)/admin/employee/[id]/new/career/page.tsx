@@ -393,7 +393,7 @@ export default function NewCareerHistoryPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="external_company_name">
-                        Company Name <span className="text-red-500">*</span>
+                        Company <span className="text-red-500">*</span>
                       </Label>
                       <Input
                         id="external_company_name"
@@ -404,7 +404,7 @@ export default function NewCareerHistoryPage() {
                             external_company_name: e.target.value,
                           })
                         }
-                        placeholder="Enter company name"
+                        placeholder="Enter company"
                       />
                     </div>
 
@@ -463,7 +463,7 @@ export default function NewCareerHistoryPage() {
                     <div className="space-y-2">
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1">
-                          <Label htmlFor="start_salary" className="text-xs ">
+                          <Label htmlFor="start_salary">
                             Start Salary (When Joined)
                           </Label>
                           <Input
@@ -485,7 +485,7 @@ export default function NewCareerHistoryPage() {
                           />
                         </div>
                         <div className="space-y-1">
-                          <Label htmlFor="end_salary" className="text-xs ">
+                          <Label htmlFor="end_salary">
                             End Salary (When Resigned)
                           </Label>
                           <Input

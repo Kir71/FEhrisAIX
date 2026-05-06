@@ -2333,7 +2333,7 @@ export default function EmployeeManagementReportPage() {
                   <div
                     ref={tableScrollRef}
                     className={cn(
-                      'w-full max-w-full overflow-x-auto overflow-y-hidden touch-pan-y',
+                      'w-full max-w-full overflow-x-auto overflow-y-visible touch-pan-y',
                       isTableDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
                     )}
                     onDragStart={(event) => event.preventDefault()}
@@ -2348,7 +2348,7 @@ export default function EmployeeManagementReportPage() {
                         getListingTableWidth()
                       )}
                     >
-                      <TableHeader>
+                      <TableHeader className="sticky top-0 z-30 bg-slate-50 shadow-sm">
                         {renderListingHeader()}
                       </TableHeader>
                       <TableBody>
