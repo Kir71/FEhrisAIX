@@ -66,17 +66,17 @@ import {
 // ── Section keys in DOM order ─────────────────────────────────────────────────
 const MANUAL_SECTIONS = [
   { key: 'employment', label: 'Employment' },
-  { key: 'personal',   label: 'Personal Info' },
-  { key: 'address',    label: 'Address' },
-  { key: 'career',     label: 'Career' },
-  { key: 'education',  label: 'Education' },
-  { key: 'family',     label: 'Family' },
+  { key: 'personal', label: 'Personal Info' },
+  { key: 'address', label: 'Address' },
+  { key: 'career', label: 'Career' },
+  { key: 'education', label: 'Education' },
+  { key: 'family', label: 'Family' },
 ] as const;
 
 type SectionKey = (typeof MANUAL_SECTIONS)[number]['key'];
 
 export default function AddEmployeePage() {
-  const router   = useRouter();
+  const router = useRouter();
   const pathName = usePathname();
   const [urlPrefix, setUrlPrefix] = useState('');
 
@@ -111,50 +111,50 @@ export default function AddEmployeePage() {
     getFnEducationLevel,
   } = useRefStore();
 
-  const { companies,   getAllCompanies,   loading: companiesLoading   } = useCompanyStore();
-  const { regions,     getAllRegions,     loading: regionsLoading      } = useRegionStore();
-  const { departments, getAllDepartments, loading: departmentsLoading  } = useDepartmentStore();
-  const { divisions,   getAllDivisions,   loading: divisionsLoading    } = useDivisionStore();
-  const { branches,    getAllBranches,    loading: branchesLoading     } = useBranchStore();
-  const { managers,    getManagersList,  loading: managersLoading     } = useEmployeeStore();
-  const { leaveTypes,  getAllLeaveTypes,  loading: leaveTypesLoading   } = useLeaveTypeStore();
+  const { companies, getAllCompanies, loading: companiesLoading } = useCompanyStore();
+  const { regions, getAllRegions, loading: regionsLoading } = useRegionStore();
+  const { departments, getAllDepartments, loading: departmentsLoading } = useDepartmentStore();
+  const { divisions, getAllDivisions, loading: divisionsLoading } = useDivisionStore();
+  const { branches, getAllBranches, loading: branchesLoading } = useBranchStore();
+  const { managers, getManagersList, loading: managersLoading } = useEmployeeStore();
+  const { leaveTypes, getAllLeaveTypes, loading: leaveTypesLoading } = useLeaveTypeStore();
   const { uploadEmployeeDocument } = useDocumentStore();
 
   // ── Tab / section state ───────────────────────────────────────────────────────
-  const [activeTab,     setActiveTab]     = useState<'ocr' | 'manual'>('ocr');
+  const [activeTab, setActiveTab] = useState<'ocr' | 'manual'>('ocr');
   const [activeSection, setActiveSection] = useState<SectionKey>('employment');
-  const [openPopovers,  setOpenPopovers]  = useState<Record<string, boolean>>({});
+  const [openPopovers, setOpenPopovers] = useState<Record<string, boolean>>({});
 
   // ── OCR state ─────────────────────────────────────────────────────────────────
-  const [ocrFile,          setOcrFile]          = useState<File | null>(null);
-  const [ocrProcessing,    setOcrProcessing]    = useState(false);
+  const [ocrFile, setOcrFile] = useState<File | null>(null);
+  const [ocrProcessing, setOcrProcessing] = useState(false);
   const [ocrExtractedData, setOcrExtractedData] = useState<InterviewFormOcrResult | null>(null);
-  const [ocrMeta,          setOcrMeta]          = useState<OcrApiResponse['ocr'] | null>(null);
-  const [ocrError,         setOcrError]         = useState<string | null>(null);
+  const [ocrMeta, setOcrMeta] = useState<OcrApiResponse['ocr'] | null>(null);
+  const [ocrError, setOcrError] = useState<string | null>(null);
   const [ocrSectionIssues, setOcrSectionIssues] = useState<Set<SectionKey>>(new Set());
 
   // ── Inline form visibility ────────────────────────────────────────────────────
-  const [showAddCareer,    setShowAddCareer]    = useState(false);
+  const [showAddCareer, setShowAddCareer] = useState(false);
   const [showAddEducation, setShowAddEducation] = useState(false);
-  const [showAddFamily,    setShowAddFamily]    = useState(false);
+  const [showAddFamily, setShowAddFamily] = useState(false);
 
   // ── Inline form blank states ──────────────────────────────────────────────────
-  const emptyCareer    = { employer: '', position: '', employment_type: '', start_date: '', end_date: '', is_current: false, start_salary: '', end_salary: '', responsibilities: '', achievements: '', reason_for_leaving: '' };
+  const emptyCareer = { employer: '', position: '', employment_type: '', start_date: '', end_date: '', is_current: false, start_salary: '', end_salary: '', responsibilities: '', achievements: '', reason_for_leaving: '' };
   const emptyEducation = { institution_name: '', qualification: '', field_of_study: '', start_date: '', end_date: '', status: '', grade_type: '', grade_value: '', country: '' };
-  const emptyFamily    = { full_name: '', nric_no: '', date_of_birth: '', relationship: '', contact_number: '', occupation: '', employer: '', address: '', is_dependent: false, is_emergency_contact: false };
+  const emptyFamily = { full_name: '', nric_no: '', date_of_birth: '', relationship: '', contact_number: '', occupation: '', employer: '', address: '', is_dependent: false, is_emergency_contact: false };
 
-  const [careerForm,    setCareerForm]    = useState(emptyCareer);
+  const [careerForm, setCareerForm] = useState(emptyCareer);
   const [educationForm, setEducationForm] = useState(emptyEducation);
-  const [familyForm,    setFamilyForm]    = useState(emptyFamily);
+  const [familyForm, setFamilyForm] = useState(emptyFamily);
 
   // ── Per-entry edit maps ───────────────────────────────────────────────────────
-  const [careerEditMap,    setCareerEditMap]    = useState<Record<string, typeof emptyCareer>>({});
+  const [careerEditMap, setCareerEditMap] = useState<Record<string, typeof emptyCareer>>({});
   const [educationEditMap, setEducationEditMap] = useState<Record<string, typeof emptyEducation>>({});
-  const [familyEditMap,    setFamilyEditMap]    = useState<Record<string, typeof emptyFamily>>({});
+  const [familyEditMap, setFamilyEditMap] = useState<Record<string, typeof emptyFamily>>({});
 
   // ── Refs for section elements ─────────────────────────────────────────────────
   const sectionRefs = useRef<Partial<Record<SectionKey, HTMLDivElement>>>({});
-  const step3Ref    = useRef<HTMLDivElement | null>(null);
+  const step3Ref = useRef<HTMLDivElement | null>(null);
 
   // ── Auto-highlight active tab on scroll ──────────────────────────────────────
   const HEADER_OFFSET = 120;
@@ -256,8 +256,8 @@ export default function AddEmployeePage() {
       const response = await getInterviewForm();
       if (!response.ok || !response.data) throw new Error(response.error || 'Failed to download file');
       const blob = new Blob([response.data], { type: 'application/pdf' });
-      const url  = URL.createObjectURL(blob);
-      const a    = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
       a.href = url; a.download = '[Jurunilai] Interview Application Form.pdf'; a.style.display = 'none';
       document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
       toast.success('Interview form downloaded successfully');
@@ -271,7 +271,7 @@ export default function AddEmployeePage() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.type !== 'application/pdf') { setOcrError('Please upload a PDF file.'); return; }
-    if (file.size > 10 * 1024 * 1024)   { setOcrError('File size exceeds the 10 MB limit.'); return; }
+    if (file.size > 10 * 1024 * 1024) { setOcrError('File size exceeds the 10 MB limit.'); return; }
     setOcrFile(file); setOcrError(null); setOcrExtractedData(null); setOcrMeta(null);
   };
 
@@ -284,7 +284,7 @@ export default function AddEmployeePage() {
     const digits = raw.replace(/\D/g, '');
     if (!digits) return '';
     if (digits.startsWith('60')) return `+${digits}`;
-    if (digits.startsWith('0'))  return `+6${digits}`;
+    if (digits.startsWith('0')) return `+6${digits}`;
     return `+60${digits}`;
   };
 
@@ -327,7 +327,7 @@ export default function AddEmployeePage() {
     const dd = digits.slice(4, 6);
     const year = parseInt(yy, 10) > 30 ? `19${yy}` : `20${yy}`;
     const month = parseInt(mm, 10);
-    const day   = parseInt(dd, 10);
+    const day = parseInt(dd, 10);
     if (month < 1 || month > 12 || day < 1 || day > 31) return '';
     return `${year}-${mm}-${dd}`;
   };
@@ -335,10 +335,85 @@ export default function AddEmployeePage() {
   // ── Career end-date sanitizer ─────────────────────────────────────────────────
   const sanitizeEndDate = (endDate: string | null | undefined, isCurrent: boolean): string => {
     if (isCurrent) return '';
-    if (!endDate)  return '';
+    if (!endDate) return '';
     const lower = endDate.toLowerCase().trim();
     if (lower === 'present' || lower === 'current' || lower === 'now') return '';
     return endDate;
+  };
+
+  // ── Reference data matcher ────────────────────────────────────────────────────
+  // Tries multiple strategies so minor wording differences don't cause misses.
+  // Returns the item's `code` field, or '' if nothing matched.
+  const matchRefCode = (
+    items: Array<{ code: string; description: string }>,
+    value: string | null | undefined
+  ): string => {
+    if (!value?.trim()) return '';               // guard — never match on empty string
+    const needle = value.trim().toLowerCase();
+
+    // 1. Exact match
+    let hit = items.find((i) => i.description.toLowerCase() === needle);
+    if (hit) return hit.code;
+
+    // 2. DB description contains the OCR value  e.g. "Bumiputera Malay" contains "malay"
+    hit = items.find((i) => i.description.toLowerCase().includes(needle));
+    if (hit) return hit.code;
+
+    // 3. OCR value contains the DB description  e.g. "bachelor degree" contains "bachelor"
+    hit = items.find((i) => needle.includes(i.description.toLowerCase()));
+    if (hit) return hit.code;
+
+    // 4. Starts-with match (handles truncated OCR text)
+    hit = items.find((i) => i.description.toLowerCase().startsWith(needle) || needle.startsWith(i.description.toLowerCase()));
+    if (hit) return hit.code;
+
+    return '';
+  };
+
+  // ── Religion synonym normaliser ───────────────────────────────────────────────
+  // OCR extracts the religion name from the form (e.g. "Islam", "Buddhism")
+  // but the DB may store the denomination form (e.g. "Muslim", "Buddhist").
+  // Normalise before matching so both resolve correctly.
+  const normalizeReligion = (value: string | null | undefined): string => {
+    if (!value) return '';
+    const map: Record<string, string> = {
+      islam: 'islam',
+      muslim: 'islam',
+      buddhism: 'buddhism',
+      buddhist: 'buddhism',
+      christianity: 'christianity',
+      christian: 'christianity',
+      hinduism: 'hinduism',
+      hindu: 'hinduism',
+      taoism: 'taoism',
+      taoist: 'taoism',
+    };
+    return map[value.trim().toLowerCase()] || value.trim().toLowerCase();
+  };
+
+  // ── Qualification synonym normaliser ─────────────────────────────────────────
+  // OCR form values vs common DB description variations.
+  const normalizeQualification = (value: string | null | undefined): string => {
+    if (!value) return '';
+    const map: Record<string, string> = {
+      "bachelor degree": "bachelor",
+      "bachelor's degree": "bachelor",
+      "bachelor": "bachelor",
+      "master": "master",
+      "master's degree": "master",
+      "master degree": "master",
+      "doctorate": "doctorate",
+      "phd": "doctorate",
+      "doctor": "doctorate",
+      "diploma": "diploma",
+      "higher diploma": "higher diploma",
+      "certificate": "certificate",
+      "stpm": "stpm",
+      "spm": "spm",
+    };
+    const lower = value.trim().toLowerCase();
+    // Check map first, fall back to original value
+    return map[lower] || lower;
   };
 
   // ── OCR processing ────────────────────────────────────────────────────────────
@@ -358,7 +433,7 @@ export default function AddEmployeePage() {
       }
 
       console.log('[OCR] Extracted fields:', response.data.extractedFields);
-      console.log('[OCR] OCR meta:',        response.data.ocr);
+      console.log('[OCR] OCR meta:', response.data.ocr);
 
       setOcrExtractedData(response.data.extractedFields);
       setOcrMeta(response.data.ocr);
@@ -397,7 +472,7 @@ export default function AddEmployeePage() {
     }
 
     if (!data.full_name || !data.nric_no || !data.gender) issues.add('personal');
-    if (!data.address)                                      issues.add('address');
+    if (!data.address) issues.add('address');
 
     if (!data.career_objectives && !data.availability && (!data.skills || data.skills.length === 0))
       issues.add('employment');
@@ -418,33 +493,45 @@ export default function AddEmployeePage() {
   const populateFormFromOcr = (data: InterviewFormOcrResult) => {
     console.log('[OCR] populateFormFromOcr input:', data);
 
-    const matchedGender        = genders.find((g) => g.description.toLowerCase() === (data.gender        || '').toLowerCase());
-    const matchedRace          = races.find((r)   => r.description.toLowerCase().includes((data.race     || '').toLowerCase()));
-    const matchedReligion      = religions.find((r) => r.description.toLowerCase() === (data.religion    || '').toLowerCase());
-    const matchedMaritalStatus = maritalStatuses.find((m) => m.description.toLowerCase() === (data.marital_status || '').toLowerCase());
-    const matchedQualification = qualifications.find((q) => q.description.toLowerCase().includes((data.highest_qualification || '').toLowerCase()));
+    // const matchedGender = genders.find((g) => g.description.toLowerCase() === (data.gender || '').toLowerCase());
+    // const matchedRace = races.find((r) => r.description.toLowerCase().includes((data.race || '').toLowerCase()));
+    // const matchedReligion = religions.find((r) => r.description.toLowerCase() === (data.religion || '').toLowerCase());
+    // const matchedMaritalStatus = maritalStatuses.find((m) => m.description.toLowerCase() === (data.marital_status || '').toLowerCase());
+    // const matchedQualification = qualifications.find((q) => q.description.toLowerCase().includes((data.highest_qualification || '').toLowerCase()));
+
+    const genderCode = matchRefCode(genders, data.gender);
+    const raceCode = matchRefCode(races, data.race);
+    const religionCode = matchRefCode(religions, normalizeReligion(data.religion));
+    const maritalStatusCode = matchRefCode(maritalStatuses, data.marital_status);
+    const qualificationCode = matchRefCode(qualifications, normalizeQualification(data.highest_qualification));
 
     // Derive DOB from NRIC if the DOB field was left blank on the form
     const birthDate = normalizeToFullDate(data.date_of_birth) || deriveDobFromNric(data.nric_no) || '';
 
     updateCurrentEmployee({
-      first_name   : data.first_name || data.full_name || '',
-      last_name    : data.last_name  || '',
-      nric         : (data.nric_no || '').replace(/\D/g, ''),
+      first_name: data.first_name || data.full_name || '',
+      last_name: data.last_name || '',
+      nric: (data.nric_no || '').replace(/\D/g, ''),
       birthDate,
-      gender       : matchedGender?.code        || '',
-      race         : matchedRace?.code          || '',
-      religion     : matchedReligion?.code      || '',
-      maritalStatus: matchedMaritalStatus?.code || '',
-      qualification: matchedQualification?.code || '',
-      email        : data.email                 || '',
-      phone        : normalizeMyPhone(data.contact_number),
+      gender: genderCode || '',
+      race: raceCode || '',
+      religion: religionCode || '',
+      maritalStatus: maritalStatusCode || '',
+      qualification: qualificationCode || '',
+      email: data.email || '',
+      phone: normalizeMyPhone(data.contact_number),
       // Address — full line + separate components
-      address      : data.address               || '',
-      country      : data.country               || '',
-      state        : data.state                 || '',
-      city         : data.city                  || '',
-      postcode     : data.postcode              || '',
+      address: data.address || '',
+      country: data.country || '',
+      state: data.state || '',
+      city: data.city || '',
+      postcode: data.postcode || '',
+      // Financial IDs
+      epfNumber: data.epf_number || '',
+      socsoNumber: data.socso_number || '',
+      taxNumber: data.tax_number || '',
+      tabungHajiNumber: data.tabung_haji_no || '',
+      asnbNumber: data.asnb_number || '',
     });
 
     // Employment history — dates come as YYYY-MM from BE, pad to YYYY-MM-01
@@ -456,17 +543,17 @@ export default function AddEmployeePage() {
           || job.end_date.toLowerCase().trim() === 'current';
 
         addCareer({
-          employer           : job.employer          || '',
-          position           : job.position          || '',
-          employment_type    : job.employment_type    || '',
-          start_date         : normalizeToFullDate(job.start_date),
-          end_date           : sanitizeEndDate(normalizedEnd, isCurrent),
-          is_current         : false,
-          start_salary       : job.start_salary       || '',
-          end_salary         : job.end_salary         || '',
-          responsibilities   : job.responsibilities   || '',
-          achievements       : job.achievements       || '',
-          reason_for_leaving : job.reason_for_leaving || '',
+          employer: job.employer || '',
+          position: job.position || '',
+          employment_type: job.employment_type || '',
+          start_date: normalizeToFullDate(job.start_date),
+          end_date: sanitizeEndDate(normalizedEnd, isCurrent),
+          is_current: false,
+          start_salary: job.start_salary || '',
+          end_salary: job.end_salary || '',
+          responsibilities: job.responsibilities || '',
+          achievements: job.achievements || '',
+          reason_for_leaving: job.reason_for_leaving || '',
         });
       });
     }
@@ -474,24 +561,24 @@ export default function AddEmployeePage() {
     // Education — dates come as YYYY-MM from BE, pad to YYYY-MM-01
     if (data.highest_qualification || data.institution) {
       addEducation({
-        institution_name : data.institution           || '',
-        qualification    : data.highest_qualification  || '',
-        field_of_study   : data.field_of_study         || '',
-        start_date       : normalizeToFullDate(data.education_start_date),
-        end_date         : normalizeToFullDate(data.education_end_date),
-        status           : data.education_status       || '',
-        grade_type       : data.grade_type             || '',
-        grade_value      : data.grade_value            || '',
-        country          : '',
+        institution_name: data.institution || '',
+        qualification: data.highest_qualification || '',
+        field_of_study: data.field_of_study || '',
+        start_date: normalizeToFullDate(data.education_start_date),
+        end_date: normalizeToFullDate(data.education_end_date),
+        status: data.education_status || '',
+        grade_type: data.grade_type || '',
+        grade_value: data.grade_value || '',
+        country: '',
       });
     }
 
     // Emergency contact
     if (data.emergency_contact?.name) {
       updateCurrentEmployee({
-        emergencyContactName        : data.emergency_contact.name         || '',
-        emergencyContactRelationship: data.emergency_contact.relationship  || '',
-        emergencyContactPhone       : normalizeMyPhone(data.emergency_contact.contact_number),
+        emergencyContactName: data.emergency_contact.name || '',
+        emergencyContactRelationship: data.emergency_contact.relationship || '',
+        emergencyContactPhone: normalizeMyPhone(data.emergency_contact.contact_number),
       });
     }
 
@@ -499,15 +586,15 @@ export default function AddEmployeePage() {
     if (data.family_members?.length > 0) {
       data.family_members.forEach((member) => {
         addFamilyMember({
-          full_name           : member.name             || '',
-          nric_no             : member.nric_no           || '',
-          date_of_birth       : normalizeToFullDate(member.date_of_birth),
-          relationship        : member.relationship      || '',
-          contact_number      : normalizeMyPhone(member.contact_number),
-          occupation          : member.occupation        || '',
-          employer            : member.employer          || '',
-          address             : member.address           || '',
-          is_dependent        : member.type === 'Dependent' || false,
+          full_name: member.name || '',
+          nric_no: member.nric_no || '',
+          date_of_birth: normalizeToFullDate(member.date_of_birth),
+          relationship: member.relationship || '',
+          contact_number: normalizeMyPhone(member.contact_number),
+          occupation: member.occupation || '',
+          employer: member.employer || '',
+          address: member.address || '',
+          is_dependent: member.type === 'Dependent' || false,
           is_emergency_contact: member.type === 'Emergency Contact' || false,
         });
       });
@@ -515,7 +602,7 @@ export default function AddEmployeePage() {
   };
 
   // ── Default document expiry — 1 year from today ───────────────────────────────
-  const defaultDocExpiry    = new Date();
+  const defaultDocExpiry = new Date();
   defaultDocExpiry.setFullYear(defaultDocExpiry.getFullYear() + 1);
   const defaultDocExpiryStr = defaultDocExpiry.toISOString().split('T')[0];
 
@@ -524,11 +611,17 @@ export default function AddEmployeePage() {
     if (!ocrExtractedData) return;
     console.log('[OCR] handleApplyOcrData - ocrExtractedData:', ocrExtractedData);
 
-    const matchedGender        = genders.find((g) => g.description.toLowerCase() === (ocrExtractedData.gender        || '').toLowerCase());
-    const matchedRace          = races.find((r)   => r.description.toLowerCase().includes((ocrExtractedData.race     || '').toLowerCase()));
-    const matchedReligion      = religions.find((r) => r.description.toLowerCase() === (ocrExtractedData.religion    || '').toLowerCase());
-    const matchedMaritalStatus = maritalStatuses.find((m) => m.description.toLowerCase() === (ocrExtractedData.marital_status || '').toLowerCase());
-    const matchedQualification = qualifications.find((q) => q.description.toLowerCase().includes((ocrExtractedData.highest_qualification || '').toLowerCase()));
+    // const matchedGender = genders.find((g) => g.description.toLowerCase() === (ocrExtractedData.gender || '').toLowerCase());
+    // const matchedRace = races.find((r) => r.description.toLowerCase().includes((ocrExtractedData.race || '').toLowerCase()));
+    // const matchedReligion = religions.find((r) => r.description.toLowerCase() === (ocrExtractedData.religion || '').toLowerCase());
+    // const matchedMaritalStatus = maritalStatuses.find((m) => m.description.toLowerCase() === (ocrExtractedData.marital_status || '').toLowerCase());
+    // const matchedQualification = qualifications.find((q) => q.description.toLowerCase().includes((ocrExtractedData.highest_qualification || '').toLowerCase()));
+
+    const genderCode = matchRefCode(genders, ocrExtractedData.gender);
+    const raceCode = matchRefCode(races, ocrExtractedData.race);
+    const religionCode = matchRefCode(religions, normalizeReligion(ocrExtractedData.religion));
+    const maritalStatusCode = matchRefCode(maritalStatuses, ocrExtractedData.marital_status);
+    const qualificationCode = matchRefCode(qualifications, normalizeQualification(ocrExtractedData.highest_qualification));
 
     // Derive DOB from NRIC if the DOB field was left blank on the form
     const birthDate =
@@ -538,23 +631,35 @@ export default function AddEmployeePage() {
       '';
 
     updateCurrentEmployee({
-      first_name   : ocrExtractedData.first_name || ocrExtractedData.full_name || currentEmployee.first_name || '',
-      last_name    : ocrExtractedData.last_name  || currentEmployee.last_name  || '',
-      email        : ocrExtractedData.email         || currentEmployee.email        || '',
-      phone        : normalizeMyPhone(ocrExtractedData.contact_number) || currentEmployee.phone || '',
-      nric         : (ocrExtractedData.nric_no || '').replace(/\D/g, '') || currentEmployee.nric || '',
-      gender       : matchedGender?.code        || currentEmployee.gender        || '',
+      first_name: ocrExtractedData.first_name || ocrExtractedData.full_name || currentEmployee.first_name || '',
+      last_name: ocrExtractedData.last_name || currentEmployee.last_name || '',
+      email: ocrExtractedData.email || currentEmployee.email || '',
+      phone: normalizeMyPhone(ocrExtractedData.contact_number) || currentEmployee.phone || '',
+      nric: (ocrExtractedData.nric_no || '').replace(/\D/g, '') || currentEmployee.nric || '',
       birthDate,
-      race         : matchedRace?.code          || currentEmployee.race          || '',
-      religion     : matchedReligion?.code      || currentEmployee.religion      || '',
-      maritalStatus: matchedMaritalStatus?.code || currentEmployee.maritalStatus || '',
-      qualification: matchedQualification?.code || currentEmployee.qualification || '',
+      //gender: matchedGender?.code || currentEmployee.gender || '',
+      // race: matchedRace?.code || currentEmployee.race || '',
+      // religion: matchedReligion?.code || currentEmployee.religion || '',
+      // maritalStatus: matchedMaritalStatus?.code || currentEmployee.maritalStatus || '',
+      // qualification: matchedQualification?.code || currentEmployee.qualification || '',
+      gender: genderCode || currentEmployee.gender || '',
+      race: raceCode || currentEmployee.race || '',
+      religion: religionCode || currentEmployee.religion || '',
+      maritalStatus: maritalStatusCode || currentEmployee.maritalStatus || '',
+      qualification: qualificationCode || currentEmployee.qualification || '',
+
       // Address — full line + separate components
-      address      : ocrExtractedData.address   || currentEmployee.address   || '',
-      country      : ocrExtractedData.country   || currentEmployee.country   || '',
-      state        : ocrExtractedData.state     || currentEmployee.state     || '',
-      city         : ocrExtractedData.city      || currentEmployee.city      || '',
-      postcode     : ocrExtractedData.postcode  || currentEmployee.postcode  || '',
+      address: ocrExtractedData.address || currentEmployee.address || '',
+      country: ocrExtractedData.country || currentEmployee.country || '',
+      state: ocrExtractedData.state || currentEmployee.state || '',
+      city: ocrExtractedData.city || currentEmployee.city || '',
+      postcode: ocrExtractedData.postcode || currentEmployee.postcode || '',
+      // Financial IDs
+      epfNumber: ocrExtractedData.epf_number || currentEmployee.epfNumber || '',
+      socsoNumber: ocrExtractedData.socso_number || currentEmployee.socsoNumber || '',
+      taxNumber: ocrExtractedData.tax_number || currentEmployee.taxNumber || '',
+      tabungHajiNumber: ocrExtractedData.tabung_haji_no || currentEmployee.tabungHajiNumber || '',
+      asnbNumber: ocrExtractedData.asnb_number || currentEmployee.asnbNumber || '',
     });
 
     // Employment history — dates come as YYYY-MM from BE, pad to YYYY-MM-01
@@ -565,47 +670,47 @@ export default function AddEmployeePage() {
         || job.end_date.toLowerCase().trim() === 'current';
 
       addCareer({
-        employer           : job.employer          || '',
-        position           : job.position          || '',
-        employment_type    : job.employment_type    || '',
-        start_date         : normalizeToFullDate(job.start_date),
-        end_date           : sanitizeEndDate(normalizedEnd, isCurrent),
-        is_current         : false,
-        start_salary       : job.start_salary       || '',
-        end_salary         : job.end_salary         || '',
-        responsibilities   : job.responsibilities   || '',
-        achievements       : job.achievements       || '',
-        reason_for_leaving : job.reason_for_leaving || '',
+        employer: job.employer || '',
+        position: job.position || '',
+        employment_type: job.employment_type || '',
+        start_date: normalizeToFullDate(job.start_date),
+        end_date: sanitizeEndDate(normalizedEnd, isCurrent),
+        is_current: false,
+        start_salary: job.start_salary || '',
+        end_salary: job.end_salary || '',
+        responsibilities: job.responsibilities || '',
+        achievements: job.achievements || '',
+        reason_for_leaving: job.reason_for_leaving || '',
       });
     });
 
     // Education — dates come as YYYY-MM from BE, pad to YYYY-MM-01
     if (ocrExtractedData.highest_qualification) {
       addEducation({
-        institution_name : ocrExtractedData.institution           || '',
-        qualification    : ocrExtractedData.highest_qualification  || '',
-        field_of_study   : ocrExtractedData.field_of_study         || '',
-        start_date       : normalizeToFullDate(ocrExtractedData.education_start_date),
-        end_date         : normalizeToFullDate(ocrExtractedData.education_end_date),
-        status           : ocrExtractedData.education_status       || '',
-        grade_type       : ocrExtractedData.grade_type             || '',
-        grade_value      : ocrExtractedData.grade_value            || '',
-        country          : '',
+        institution_name: ocrExtractedData.institution || '',
+        qualification: ocrExtractedData.highest_qualification || '',
+        field_of_study: ocrExtractedData.field_of_study || '',
+        start_date: normalizeToFullDate(ocrExtractedData.education_start_date),
+        end_date: normalizeToFullDate(ocrExtractedData.education_end_date),
+        status: ocrExtractedData.education_status || '',
+        grade_type: ocrExtractedData.grade_type || '',
+        grade_value: ocrExtractedData.grade_value || '',
+        country: '',
       });
     }
 
     // Family members
     ocrExtractedData.family_members?.forEach((member) =>
       addFamilyMember({
-        full_name           : member.name             || '',
-        nric_no             : member.nric_no           || '',
-        date_of_birth       : normalizeToFullDate(member.date_of_birth),
-        relationship        : member.relationship      || '',
-        contact_number      : normalizeMyPhone(member.contact_number),
-        occupation          : member.occupation        || '',
-        employer            : member.employer          || '',
-        address             : member.address           || '',
-        is_dependent        : member.type === 'Dependent' || false,
+        full_name: member.name || '',
+        nric_no: member.nric_no || '',
+        date_of_birth: normalizeToFullDate(member.date_of_birth),
+        relationship: member.relationship || '',
+        contact_number: normalizeMyPhone(member.contact_number),
+        occupation: member.occupation || '',
+        employer: member.employer || '',
+        address: member.address || '',
+        is_dependent: member.type === 'Dependent' || false,
         is_emergency_contact: member.type === 'Emergency Contact' || false,
       })
     );
@@ -615,9 +720,9 @@ export default function AddEmployeePage() {
     // Emergency contact
     if (ocrExtractedData.emergency_contact?.name) {
       updateCurrentEmployee({
-        emergencyContactName        : ocrExtractedData.emergency_contact.name         || '',
-        emergencyContactRelationship: ocrExtractedData.emergency_contact.relationship  || '',
-        emergencyContactPhone       : normalizeMyPhone(ocrExtractedData.emergency_contact.contact_number),
+        emergencyContactName: ocrExtractedData.emergency_contact.name || '',
+        emergencyContactRelationship: ocrExtractedData.emergency_contact.relationship || '',
+        emergencyContactPhone: normalizeMyPhone(ocrExtractedData.emergency_contact.contact_number),
       });
     }
 
@@ -639,6 +744,14 @@ export default function AddEmployeePage() {
     getAllDivisions(); getAllBranches(); getAllLeaveTypes(); getFnRelationships(); getFnEducationLevel();
   }, []);
 
+  // ── Lifecycle: set first company as default ──────────────────────────────────
+  useEffect(() => {
+    if (companies.length > 0 && !currentEmployee.company) {
+      updateCurrentEmployee({ company: companies[0].name });
+    }
+  }, [companies, currentEmployee.company]);
+
+
   // ── Lifecycle: cascade resets ─────────────────────────────────────────────────
   useEffect(() => {
     if (currentEmployee.company) {
@@ -650,34 +763,34 @@ export default function AddEmployeePage() {
     }
   }, [currentEmployee.company, companies]);
 
-  useEffect(() => { if (currentEmployee.region)  updateCurrentEmployee({ branch: '', department: '', division: '' }); }, [currentEmployee.region]);
-  useEffect(() => { if (currentEmployee.branch)  updateCurrentEmployee({ department: '', division: '' }); },           [currentEmployee.branch]);
-  useEffect(() => { if (currentEmployee.country) updateCurrentEmployee({ state: '', city: '' }); },                    [currentEmployee.country, countries]);
-  useEffect(() => { if (currentEmployee.state)   updateCurrentEmployee({ city: '' }); },                              [currentEmployee.state, states]);
+  useEffect(() => { if (currentEmployee.region) updateCurrentEmployee({ branch: '', department: '', division: '' }); }, [currentEmployee.region]);
+  useEffect(() => { if (currentEmployee.branch) updateCurrentEmployee({ department: '', division: '' }); }, [currentEmployee.branch]);
+  useEffect(() => { if (currentEmployee.country) updateCurrentEmployee({ state: '', city: '' }); }, [currentEmployee.country, countries]);
+  useEffect(() => { if (currentEmployee.state) updateCurrentEmployee({ city: '' }); }, [currentEmployee.state, states]);
 
   // ── Filtered lists ────────────────────────────────────────────────────────────
-  const getFilteredRegions  = () => { const co = companies.find((c) => c.name === currentEmployee.company); return co ? regions.filter((r) => r.company_id === co.id) : []; };
-  const getFilteredBranches = () => { const rg = regions.find((r) => r.name === currentEmployee.region);   return rg ? branches.filter((b) => b.region_id === rg.id) : []; };
-  const getFilteredStates   = () => { const co = countries.find((c) => c.name === currentEmployee.country); return co ? states.filter((s) => s.country_id === co.id) : []; };
-  const getFilteredCities   = () => { const st = states.find((s) => s.name === currentEmployee.state);     return st ? cities.filter((c) => c.state_id === st.id) : []; };
+  const getFilteredRegions = () => { const co = companies.find((c) => c.name === currentEmployee.company); return co ? regions.filter((r) => r.company_id === co.id) : []; };
+  const getFilteredBranches = () => { const rg = regions.find((r) => r.name === currentEmployee.region); return rg ? branches.filter((b) => b.region_id === rg.id) : []; };
+  const getFilteredStates = () => { const co = countries.find((c) => c.name === currentEmployee.country); return co ? states.filter((s) => s.country_id === co.id) : []; };
+  const getFilteredCities = () => { const st = states.find((s) => s.name === currentEmployee.state); return st ? cities.filter((c) => c.state_id === st.id) : []; };
 
   // ── Save ──────────────────────────────────────────────────────────────────────
   const handleSave = async () => {
-    const f       = currentEmployee;
+    const f = currentEmployee;
     const missing: string[] = [];
-    if (!f.first_name?.trim())    missing.push('First Name');
-    if (!f.last_name?.trim())     missing.push('Last Name');
-    if (!f.employeeId?.trim())    missing.push('Employee ID');
-    if (!f.gender?.trim())        missing.push('Gender');
-    if (!f.nric?.trim())          missing.push('Identification Number');
-    if (!f.phone?.trim())         missing.push('Phone Number');
-    if (!f.birthDate?.trim())     missing.push('Birth Date');
+    if (!f.first_name?.trim()) missing.push('First Name');
+    if (!f.last_name?.trim()) missing.push('Last Name');
+    if (!f.employeeId?.trim()) missing.push('Employee ID');
+    if (!f.gender?.trim()) missing.push('Gender');
+    if (!f.nric?.trim()) missing.push('Identification Number');
+    if (!f.phone?.trim()) missing.push('Phone Number');
+    if (!f.birthDate?.trim()) missing.push('Birth Date');
     if (!f.maritalStatus?.trim()) missing.push('Marital Status');
-    if (!f.religion?.trim())      missing.push('Religion');
-    if (!f.race?.trim())          missing.push('Race');
+    if (!f.religion?.trim()) missing.push('Religion');
+    if (!f.race?.trim()) missing.push('Race');
     if (!f.qualification?.trim()) missing.push('Qualification');
-    if (!f.company?.trim())       missing.push('Company');
-    if (!f.joined_date?.trim())   missing.push('Join Date');
+    if (!f.company?.trim()) missing.push('Company');
+    if (!f.joined_date?.trim()) missing.push('Join Date');
 
     if (missing.length > 0) { toast.error('Missing Required Information', { description: `Please fill in: ${missing.join(', ')}` }); return; }
     if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) { toast.error('Invalid Email'); return; }
@@ -724,10 +837,10 @@ export default function AddEmployeePage() {
         if (appFile) {
           try {
             const docResponse = await uploadEmployeeDocument(newEmployeeId, {
-              document     : appFile,
+              document: appFile,
               document_type: 'EMPLOYMENT_APPLICATION',
-              expiry_date  : (f as any).applicationFormExpiry || defaultDocExpiryStr,
-              notes        : 'Uploaded automatically from OCR interview form',
+              expiry_date: (f as any).applicationFormExpiry || defaultDocExpiryStr,
+              notes: 'Uploaded automatically from OCR interview form',
             });
 
             if (docResponse.ok) {
@@ -755,11 +868,11 @@ export default function AddEmployeePage() {
   // ── Dynamic sub-tab labels (with counts) ──────────────────────────────────────
   const sectionLabels: Record<SectionKey, string> = {
     employment: 'Employment',
-    personal  : 'Personal Info',
-    address   : 'Address',
-    career    : `Career${currentEmployee.careerHistory?.length ? ` (${currentEmployee.careerHistory.length})` : ''}`,
-    education : `Education${currentEmployee.education?.length ? ` (${currentEmployee.education.length})` : ''}`,
-    family    : `Family${currentEmployee.family?.length ? ` (${currentEmployee.family.length})` : ''}`,
+    personal: 'Personal Info',
+    address: 'Address',
+    career: `Career${currentEmployee.careerHistory?.length ? ` (${currentEmployee.careerHistory.length})` : ''}`,
+    education: `Education${currentEmployee.education?.length ? ` (${currentEmployee.education.length})` : ''}`,
+    family: `Family${currentEmployee.family?.length ? ` (${currentEmployee.family.length})` : ''}`,
   };
 
   // ── Ref callback helper ───────────────────────────────────────────────────────
@@ -861,6 +974,16 @@ export default function AddEmployeePage() {
                       <div className="space-y-2"><Label>Employment Type</Label><ComboBox items={employmentTypes} value={currentEmployee.employmentType || ''} onValueChange={(v) => updateCurrentEmployee({ employmentType: v })} placeholder="Select employment type" displayKey="description" valueKey="code" popoverKey="employmentType" /></div>
                       <div className="space-y-2"><Label htmlFor="joinedDate">Join Date <span className="text-red-500">*</span></Label><Input id="joinedDate" type="date" className="w-full h-8 text-sm px-3" value={currentEmployee.joined_date || ''} onChange={(e) => updateCurrentEmployee({ joined_date: e.target.value })} /></div>
                       <div className="space-y-2"><Label>Reporting To</Label><ComboBox items={managers} value={currentEmployee.current_reporting_to || ''} onValueChange={(v) => updateCurrentEmployee({ current_reporting_to: v })} placeholder={!currentEmployee.company ? 'Select company first' : managersLoading ? 'Loading...' : 'Select manager'} displayKey="full_name" valueKey="id" popoverKey="reportingTo" disabled={!currentEmployee.company || managersLoading} /></div>
+                    </div>
+                  </div>
+                  <div className="space-y-4">
+                    <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wide border-b pb-2">Statutory & Financial IDs</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2"><Label htmlFor="epfNumber">EPF Number</Label><Input id="epfNumber" className="w-full h-8 text-sm px-3" value={currentEmployee.epfNumber || ''} onChange={(e) => updateCurrentEmployee({ epfNumber: e.target.value })} placeholder="e.g. 123456789" /></div>
+                      <div className="space-y-2"><Label htmlFor="socsoNumber">SOCSO Number</Label><Input id="socsoNumber" className="w-full h-8 text-sm px-3" value={currentEmployee.socsoNumber || ''} onChange={(e) => updateCurrentEmployee({ socsoNumber: e.target.value })} placeholder="e.g. 123456789" /></div>
+                      <div className="space-y-2"><Label htmlFor="taxNumber">Income Tax Number</Label><Input id="taxNumber" className="w-full h-8 text-sm px-3" value={currentEmployee.taxNumber || ''} onChange={(e) => updateCurrentEmployee({ taxNumber: e.target.value })} placeholder="e.g. KA1234567Z" /></div>
+                      <div className="space-y-2"><Label htmlFor="tabungHajiNumber">Tabung Haji Number</Label><Input id="tabungHajiNumber" className="w-full h-8 text-sm px-3" value={currentEmployee.tabungHajiNumber || ''} onChange={(e) => updateCurrentEmployee({ tabungHajiNumber: e.target.value })} placeholder="e.g. THJ123456789" /></div>
+                      <div className="space-y-2"><Label htmlFor="asnbNumber">ASNB Number</Label><Input id="asnbNumber" className="w-full h-8 text-sm px-3" value={currentEmployee.asnbNumber || ''} onChange={(e) => updateCurrentEmployee({ asnbNumber: e.target.value })} placeholder="e.g. 123456789" /></div>
                     </div>
                   </div>
                 </div>
@@ -1092,9 +1215,9 @@ export default function AddEmployeePage() {
                                   <Button type="button" size="sm" onClick={() => {
                                     const errs: string[] = [];
                                     if (!editData.institution_name.trim()) errs.push('Institution Name');
-                                    if (!editData.qualification.trim())    errs.push('Qualification');
-                                    if (!editData.field_of_study.trim())   errs.push('Field of Study');
-                                    if (!editData.start_date.trim())       errs.push('Start Date');
+                                    if (!editData.qualification.trim()) errs.push('Qualification');
+                                    if (!editData.field_of_study.trim()) errs.push('Field of Study');
+                                    if (!editData.start_date.trim()) errs.push('Start Date');
                                     if (errs.length > 0) { toast.error(`Please fill in: ${errs.join(', ')}`); return; }
                                     removeEducation(edu.id); addEducation(editData);
                                     setEducationEditMap(prev => { const n = { ...prev }; delete n[edu.id]; return n; });
@@ -1143,9 +1266,9 @@ export default function AddEmployeePage() {
                         <Button type="button" size="sm" onClick={() => {
                           const errs: string[] = [];
                           if (!educationForm.institution_name.trim()) errs.push('Institution Name');
-                          if (!educationForm.qualification.trim())    errs.push('Qualification');
-                          if (!educationForm.field_of_study.trim())   errs.push('Field of Study');
-                          if (!educationForm.start_date.trim())       errs.push('Start Date');
+                          if (!educationForm.qualification.trim()) errs.push('Qualification');
+                          if (!educationForm.field_of_study.trim()) errs.push('Field of Study');
+                          if (!educationForm.start_date.trim()) errs.push('Start Date');
                           if (errs.length > 0) { toast.error(`Please fill in: ${errs.join(', ')}`); return; }
                           addEducation(educationForm); setShowAddEducation(false); setEducationForm(emptyEducation);
                         }}>Add Entry</Button>
@@ -1380,9 +1503,9 @@ export default function AddEmployeePage() {
                       {/* Parsed name row */}
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                         {[
-                          { label: 'Full Name',  value: ocrExtractedData.full_name },
+                          { label: 'Full Name', value: ocrExtractedData.full_name },
                           { label: 'First Name', value: ocrExtractedData.first_name },
-                          { label: 'Last Name',  value: ocrExtractedData.last_name },
+                          { label: 'Last Name', value: ocrExtractedData.last_name },
                         ].map(({ label, value }) => (
                           <div key={label} className="p-3 bg-gray-50 rounded-lg">
                             <p className="text-xs text-gray-500 font-medium">{label}</p>
@@ -1394,15 +1517,15 @@ export default function AddEmployeePage() {
                       {/* Core personal fields */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {[
-                          { label: 'NRIC',            value: ocrExtractedData.nric_no },
-                          { label: 'Date of Birth',   value: ocrExtractedData.date_of_birth },
-                          { label: 'Gender',          value: ocrExtractedData.gender },
-                          { label: 'Race',            value: ocrExtractedData.race },
-                          { label: 'Religion',        value: ocrExtractedData.religion },
-                          { label: 'Marital Status',  value: ocrExtractedData.marital_status },
-                          { label: 'Contact Number',  value: ocrExtractedData.contact_number },
-                          { label: 'Home Telephone',  value: ocrExtractedData.home_telephone },
-                          { label: 'Email',           value: ocrExtractedData.email },
+                          { label: 'NRIC', value: ocrExtractedData.nric_no },
+                          { label: 'Date of Birth', value: ocrExtractedData.date_of_birth },
+                          { label: 'Gender', value: ocrExtractedData.gender },
+                          { label: 'Race', value: ocrExtractedData.race },
+                          { label: 'Religion', value: ocrExtractedData.religion },
+                          { label: 'Marital Status', value: ocrExtractedData.marital_status },
+                          { label: 'Contact Number', value: ocrExtractedData.contact_number },
+                          { label: 'Home Telephone', value: ocrExtractedData.home_telephone },
+                          { label: 'Email', value: ocrExtractedData.email },
                           { label: 'No. of Children', value: ocrExtractedData.no_of_children?.toString() },
                           { label: 'Expected Salary', value: ocrExtractedData.expected_salary },
                         ].map(({ label, value }) => (
@@ -1420,10 +1543,10 @@ export default function AddEmployeePage() {
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             {[
                               { label: 'Full Address', value: ocrExtractedData.address },
-                              { label: 'Country',      value: ocrExtractedData.country },
-                              { label: 'State',        value: ocrExtractedData.state },
-                              { label: 'City',         value: ocrExtractedData.city },
-                              { label: 'Postcode',     value: ocrExtractedData.postcode },
+                              { label: 'Country', value: ocrExtractedData.country },
+                              { label: 'State', value: ocrExtractedData.state },
+                              { label: 'City', value: ocrExtractedData.city },
+                              { label: 'Postcode', value: ocrExtractedData.postcode },
                             ].map(({ label, value }) => (
                               <div key={label} className="p-3 bg-gray-50 rounded-lg">
                                 <p className="text-xs text-gray-500 font-medium">{label}</p>
@@ -1440,11 +1563,11 @@ export default function AddEmployeePage() {
                           <p className="text-xs text-gray-500 font-medium mb-2">Financial IDs</p>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             {[
-                              { label: 'EPF No.',        value: ocrExtractedData.epf_number },
-                              { label: 'SOCSO No.',      value: ocrExtractedData.socso_number },
+                              { label: 'EPF No.', value: ocrExtractedData.epf_number },
+                              { label: 'SOCSO No.', value: ocrExtractedData.socso_number },
                               { label: 'Income Tax No.', value: ocrExtractedData.tax_number },
-                              { label: 'Tabung Haji',    value: ocrExtractedData.tabung_haji_no },
-                              { label: 'ASNB No.',       value: ocrExtractedData.asnb_number },
+                              { label: 'Tabung Haji', value: ocrExtractedData.tabung_haji_no },
+                              { label: 'ASNB No.', value: ocrExtractedData.asnb_number },
                             ].map(({ label, value }) => (
                               <div key={label} className="p-3 bg-gray-50 rounded-lg">
                                 <p className="text-xs text-gray-500 font-medium">{label}</p>
@@ -1484,12 +1607,12 @@ export default function AddEmployeePage() {
                         <h3 className="font-semibold text-gray-900 border-b pb-2">Education</h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           {[
-                            { label: 'Qualification',  value: ocrExtractedData.highest_qualification },
-                            { label: 'Institution',    value: ocrExtractedData.institution },
+                            { label: 'Qualification', value: ocrExtractedData.highest_qualification },
+                            { label: 'Institution', value: ocrExtractedData.institution },
                             { label: 'Field of Study', value: ocrExtractedData.field_of_study },
-                            { label: 'Period',         value: `${ocrExtractedData.education_start_date || '—'} → ${ocrExtractedData.education_end_date || '—'}` },
-                            { label: 'Grade',          value: ocrExtractedData.grade_value ? `${ocrExtractedData.grade_type || ''} ${ocrExtractedData.grade_value}`.trim() : null },
-                            { label: 'Status',         value: ocrExtractedData.education_status },
+                            { label: 'Period', value: `${ocrExtractedData.education_start_date || '—'} → ${ocrExtractedData.education_end_date || '—'}` },
+                            { label: 'Grade', value: ocrExtractedData.grade_value ? `${ocrExtractedData.grade_type || ''} ${ocrExtractedData.grade_value}`.trim() : null },
+                            { label: 'Status', value: ocrExtractedData.education_status },
                           ].map(({ label, value }) => (
                             <div key={label} className="p-3 bg-gray-50 rounded-lg">
                               <p className="text-xs text-gray-500 font-medium">{label}</p>
@@ -1505,7 +1628,7 @@ export default function AddEmployeePage() {
                       <div className="space-y-3">
                         <h3 className="font-semibold text-gray-900 border-b pb-2">Skills & Availability</h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {ocrExtractedData.availability    && <div className="p-3 bg-gray-50 rounded-lg"><p className="text-xs text-gray-500 font-medium">Availability</p><p className="text-sm font-semibold text-gray-900 mt-0.5">{ocrExtractedData.availability}</p></div>}
+                          {ocrExtractedData.availability && <div className="p-3 bg-gray-50 rounded-lg"><p className="text-xs text-gray-500 font-medium">Availability</p><p className="text-sm font-semibold text-gray-900 mt-0.5">{ocrExtractedData.availability}</p></div>}
                           {ocrExtractedData.expected_salary && <div className="p-3 bg-gray-50 rounded-lg"><p className="text-xs text-gray-500 font-medium">Expected Salary</p><p className="text-sm font-semibold text-gray-900 mt-0.5">{ocrExtractedData.expected_salary}</p></div>}
                           {ocrExtractedData.skills?.length > 0 && (
                             <div className="p-3 bg-gray-50 rounded-lg md:col-span-2">
