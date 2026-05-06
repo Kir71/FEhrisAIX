@@ -307,7 +307,14 @@ export default function LeaveManagementReportPage() {
   const [showColumnPanel, setShowColumnPanel] = useState(false);
   const [exportingWorkbook, setExportingWorkbook] = useState(false);
   const [activeTab, setActiveTab] = useState<LeaveReportTab>('details');
+  const [isStatusTableDragging, setIsStatusTableDragging] = useState(false);
   const columnRef = useRef<HTMLDivElement>(null);
+  const statusTableScrollRef = useRef<HTMLDivElement>(null);
+  const statusTableDragStateRef = useRef({
+    isDragging: false,
+    startX: 0,
+    scrollLeft: 0,
+  });
   const [visibleColumns, setVisibleColumns] = useState({
     department: true,
     division: true,
@@ -369,6 +376,102 @@ export default function LeaveManagementReportPage() {
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, []);
+
+  useEffect(() => {
+    const handleMouseMove = (event: MouseEvent) => {
+      const container = statusTableScrollRef.current;
+
+      if (!container || !statusTableDragStateRef.current.isDragging) {
+        return;
+      }
+
+      const deltaX = event.clientX - statusTableDragStateRef.current.startX;
+      container.scrollLeft = statusTableDragStateRef.current.scrollLeft - deltaX;
+    };
+
+    const handleTouchMove = (event: TouchEvent) => {
+      const container = statusTableScrollRef.current;
+
+      if (
+        !container ||
+        !statusTableDragStateRef.current.isDragging ||
+        event.touches.length !== 1
+      ) {
+        return;
+      }
+
+      const deltaX = event.touches[0].clientX - statusTableDragStateRef.current.startX;
+      container.scrollLeft = statusTableDragStateRef.current.scrollLeft - deltaX;
+      event.preventDefault();
+    };
+
+    const stopDrag = () => {
+      statusTableDragStateRef.current.isDragging = false;
+      setIsStatusTableDragging(false);
+      document.body.style.removeProperty('cursor');
+      document.body.style.removeProperty('user-select');
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', stopDrag);
+    window.addEventListener('touchmove', handleTouchMove, { passive: false });
+    window.addEventListener('touchend', stopDrag);
+    window.addEventListener('touchcancel', stopDrag);
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', stopDrag);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', stopDrag);
+      window.removeEventListener('touchcancel', stopDrag);
+    };
+  }, []);
+
+  const isInteractiveDragTarget = (target: EventTarget | null) =>
+    target instanceof HTMLElement &&
+    !!target.closest('button, input, select, textarea, a, label');
+
+  const startStatusTableDrag = (clientX: number) => {
+    const container = statusTableScrollRef.current;
+
+    if (!container) {
+      return;
+    }
+
+    statusTableDragStateRef.current = {
+      isDragging: true,
+      startX: clientX,
+      scrollLeft: container.scrollLeft,
+    };
+
+    setIsStatusTableDragging(true);
+    document.body.style.cursor = 'grabbing';
+    document.body.style.userSelect = 'none';
+  };
+
+  const handleStatusTableMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || isInteractiveDragTarget(event.target)) {
+      return;
+    }
+
+    event.preventDefault();
+    startStatusTableDrag(event.clientX);
+  };
+
+  const handleStatusTableTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (isInteractiveDragTarget(event.target) || event.touches.length !== 1) {
+      return;
+    }
+
+    startStatusTableDrag(event.touches[0].clientX);
+  };
+
+  const endStatusTableDrag = () => {
+    statusTableDragStateRef.current.isDragging = false;
+    setIsStatusTableDragging(false);
+    document.body.style.removeProperty('cursor');
+    document.body.style.removeProperty('user-select');
+  };
 
   useEffect(() => {
     if (!reportData || !selectedBranchId) {
@@ -752,6 +855,18 @@ export default function LeaveManagementReportPage() {
       });
     });
 
+    reportData?.details.forEach((item) => {
+      const key = normalizeLeaveTypeKey(item.leave_type || item.leave_type_code);
+
+      if (!columns.has(key)) {
+        columns.set(key, {
+          key,
+          name: item.leave_type || item.leave_type_code || 'Unknown Leave Type',
+          code: item.leave_type_code,
+        });
+      }
+    });
+
     Object.values(employeeLeaveMetrics).forEach((metrics) => {
       Object.entries(metrics).forEach(([key, metric]) => {
         if (!columns.has(key)) {
@@ -765,7 +880,7 @@ export default function LeaveManagementReportPage() {
     });
 
     return Array.from(columns.values());
-  }, [employeeLeaveMetrics, reportData?.summary.by_leave_type]);
+  }, [employeeLeaveMetrics, reportData?.details, reportData?.summary.by_leave_type]);
 
   const breakdownMaps = useMemo(() => {
     const byStatus = new Map<string, GroupBreakdown>();
@@ -863,7 +978,6 @@ export default function LeaveManagementReportPage() {
   }, [breakdownMaps.byBranch, reportData?.summary.by_branch]);
 
   const leaveTypeRows = useMemo(() => {
-    const totalApplications = reportData?.summary.total_applications || 0;
     const balanceTotals = entitlementColumns.reduce<Record<string, number>>((totals, column) => {
       totals[column.key] = 0;
       return totals;
@@ -875,19 +989,91 @@ export default function LeaveManagementReportPage() {
       });
     });
 
-    return (reportData?.summary.by_leave_type || []).map((item) => {
+    const summaryByKey = new Map(
+      (reportData?.summary.by_leave_type || []).map((item) => [
+        normalizeLeaveTypeKey(item.leave_type || item.leave_type_code),
+        item,
+      ])
+    );
+
+    const detailAggregates = new Map<
+      string,
+      {
+        leave_type_id: number;
+        leave_type_code: string;
+        leave_type: string;
+        count: number;
+        total_days: number;
+      }
+    >();
+
+    (reportData?.details || []).forEach((item) => {
       const key = normalizeLeaveTypeKey(item.leave_type || item.leave_type_code);
-      const percentage =
-        totalApplications > 0 ? (item.count / totalApplications) * 100 : 0;
+      const current = detailAggregates.get(key);
+
+      if (current) {
+        current.count += 1;
+        current.total_days += Number(item.total_days || 0);
+        return;
+      }
+
+      detailAggregates.set(key, {
+        leave_type_id: item.leave_type_id,
+        leave_type_code: item.leave_type_code,
+        leave_type: item.leave_type || item.leave_type_code || 'Unknown Leave Type',
+        count: 1,
+        total_days: Number(item.total_days || 0),
+      });
+    });
+
+    const orderedKeys = [
+      ...new Set([
+        ...(reportData?.summary.by_leave_type || []).map((item) =>
+          normalizeLeaveTypeKey(item.leave_type || item.leave_type_code)
+        ),
+        ...Array.from(detailAggregates.keys()),
+      ]),
+    ];
+
+    const mergedRows = orderedKeys.map((key) => {
+      const summaryItem = summaryByKey.get(key);
+      const detailItem = detailAggregates.get(key);
+      const count = detailItem?.count ?? summaryItem?.count ?? 0;
+      const total_days = detailItem?.total_days ?? summaryItem?.total_days ?? 0;
 
       return {
-        ...item,
+        ...(summaryItem || {}),
+        ...(detailItem || {}),
         key,
-        percentage,
-        availableBalance: balanceTotals[key] || 0,
+        count,
+        total_days,
+        leave_type:
+          detailItem?.leave_type ||
+          summaryItem?.leave_type ||
+          summaryItem?.leave_type_code ||
+          'Unknown Leave Type',
+        leave_type_code:
+          detailItem?.leave_type_code || summaryItem?.leave_type_code || '',
       };
     });
-  }, [employeeLeaveMetrics, entitlementColumns, reportData?.summary]);
+
+    const totalApplications = mergedRows.reduce(
+      (sum, item) => sum + Number(item.count || 0),
+      0
+    );
+
+    return mergedRows.map((item) => ({
+      ...item,
+      percentage:
+        totalApplications > 0 ? (Number(item.count || 0) / totalApplications) * 100 : 0,
+      availableBalance: balanceTotals[item.key] || 0,
+    }));
+  }, [employeeLeaveMetrics, entitlementColumns, reportData?.details, reportData?.summary]);
+
+  const leaveTypeApplicationsTotal = useMemo(
+    () => leaveTypeRows.reduce((sum, item) => sum + Number(item.count || 0), 0),
+    [leaveTypeRows]
+  );
 
   const employeeRows = useMemo(() => {
     return (reportData?.summary.by_employee || []).map((item) => ({
@@ -1290,7 +1476,7 @@ export default function LeaveManagementReportPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm text-muted-foreground">Total Applications</p>
-                      <p className="text-2xl font-bold">{reportData.summary.total_applications}</p>
+                      <p className="text-2xl font-bold">{leaveTypeApplicationsTotal}</p>
                     </div>
                     <div className="rounded-full bg-blue-100 p-3">
                       <FileText className="h-6 w-6 text-blue-600" />
@@ -1332,7 +1518,7 @@ export default function LeaveManagementReportPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm text-muted-foreground">Leave Types</p>
-                      <p className="text-2xl font-bold">{reportData.summary.by_leave_type.length}</p>
+                      <p className="text-2xl font-bold">{leaveTypeRows.length}</p>
                     </div>
                     <div className="rounded-full bg-orange-100 p-3">
                       <FileText className="h-6 w-6 text-orange-600" />
@@ -1349,7 +1535,7 @@ export default function LeaveManagementReportPage() {
                 onValueChange={(value) => setActiveTab(value as LeaveReportTab)}
                 className="w-full"
               >
-                <div className="sticky top-14 z-30 bg-white shadow-sm">
+                <div className="sticky top-14 z-40 bg-white shadow-sm">
                   <TabsList className={REPORT_TABS_LIST_CLASS}>
                     <TabsTrigger value="details" className={REPORT_TABS_TRIGGER_CLASS}>Leave Details</TabsTrigger>
                     <TabsTrigger value="by-status" className={REPORT_TABS_TRIGGER_CLASS}>By Status</TabsTrigger>
@@ -1376,7 +1562,7 @@ export default function LeaveManagementReportPage() {
                       </p>
                     </div>
                   </CardHeader>
-                  <div className="sticky top-14 z-40 bg-white shadow-sm">
+                  <div className="sticky top-[7rem] z-30 bg-white shadow-sm">
                     <div className="border-b border-slate-200 px-6 py-4">
                       <div className="relative w-full lg:w-80">
                         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -1611,8 +1797,20 @@ export default function LeaveManagementReportPage() {
                     <CardTitle className="text-base font-semibold text-slate-900">Summary by Status</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className={REPORT_TABLE_WRAPPER_CLASS}>
-                      <Table className="min-w-max">
+                    <div
+                      ref={statusTableScrollRef}
+                      className={cn(
+                        REPORT_TABLE_WRAPPER_CLASS,
+                        'w-full max-w-full overflow-x-auto overflow-y-hidden touch-pan-y',
+                        isStatusTableDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
+                      )}
+                      onDragStart={(event) => event.preventDefault()}
+                      onMouseDown={handleStatusTableMouseDown}
+                      onTouchStart={handleStatusTableTouchStart}
+                      onTouchEnd={endStatusTableDrag}
+                      onTouchCancel={endStatusTableDrag}
+                    >
+                      <table className="min-w-max caption-bottom text-sm">
                         <TableHeader>
                           <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
                             <TableHead>Status</TableHead>
@@ -1643,7 +1841,7 @@ export default function LeaveManagementReportPage() {
                             </TableRow>
                           ))}
                         </TableBody>
-                      </Table>
+                      </table>
                     </div>
                   </CardContent>
                 </Card>

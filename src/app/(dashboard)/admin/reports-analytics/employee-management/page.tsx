@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { DateRange } from 'react-day-picker';
 import {
+  CalendarIcon,
   Columns3,
   Download,
   Loader2,
@@ -11,23 +13,27 @@ import {
   UserMinus,
   Clock3,
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 import {
   Bar,
   BarChart,
   CartesianGrid,
-  ComposedChart,
-  Legend,
-  Line,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
 import { Button } from '@/components/ui/button';
+import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import {
   Select,
   SelectContent,
@@ -49,7 +55,6 @@ import { useDepartmentStore } from '@/lib/stores/hr/department';
 import { useDivisionStore } from '@/lib/stores/hr/division';
 import { cn } from '@/lib/utils';
 import {
-  exportEmployeeManagementReport,
   getEmployeeManagementReport,
   type EmployeeManagementEmployeeItem,
   type EmployeeManagementReportData,
@@ -58,9 +63,31 @@ import {
 type MainTab = 'summary' | 'listing';
 type SubTab = 'details' | 'leave' | 'tax' | 'discipline';
 type EmployeeStatusFilter = 'all' | 'active' | 'inactive';
+type ListingDateField =
+  | 'joined_date'
+  | 'confirmed_date'
+  | 'probation_end_date'
+  | 'resigned_date';
 type DisciplineMonthlyData = Record<string, number[]>;
+type SpotlightPanel = 'joiners' | 'probation' | null;
 
 const DEFAULT_PAGE_SIZE = 20;
+const SPOTLIGHT_PAGE_SIZE = 5;
+const SUMMARY_YEAR_START = 1980;
+const SHORT_MONTH_LABELS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
 const MONTH_KEYS = [
   'january',
   'february',
@@ -88,6 +115,13 @@ const formatDate = (value?: string | null) => {
   });
 };
 
+const formatPickerDate = (value: Date) =>
+  value.toLocaleDateString('en-MY', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+
 const formatPercent = (value?: number | null) => `${Number(value || 0).toFixed(2)}%`;
 
 const formatNumber = (value?: number | null) =>
@@ -96,21 +130,52 @@ const formatNumber = (value?: number | null) =>
 const formatTenure = (value?: number | null) =>
   value === null || value === undefined ? '-' : `${value.toFixed(2)} yrs`;
 
-const downloadBlob = (blob: Blob, filename: string) => {
-  const url = window.URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.URL.revokeObjectURL(url);
+const getYearFromDate = (value?: string | null) => {
+  if (!value) {
+    return null;
+  }
+
+  const parsed = new Date(`${value}T12:00:00`);
+  const year = parsed.getFullYear();
+  return Number.isFinite(year) ? year : null;
 };
 
-const getExportFilename = (response: Response) => {
-  const disposition = response.headers.get('content-disposition');
-  const match = disposition?.match(/filename="?([^"]+)"?/i);
-  return match?.[1] || 'employee-management-report.xlsx';
+const parseEmployeeDate = (value?: string | null) => {
+  if (!value) {
+    return null;
+  }
+
+  const parsed = new Date(`${value}T12:00:00`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
+const getEmployeeDateForField = (
+  employee: EmployeeManagementEmployeeItem,
+  field: ListingDateField
+) => {
+  switch (field) {
+    case 'confirmed_date':
+      return employee.confirmed_date;
+    case 'probation_end_date':
+      return employee.probation_end_date;
+    case 'resigned_date':
+      return employee.resigned_date;
+    case 'joined_date':
+    default:
+      return employee.joined_date;
+  }
+};
+
+const isDateInMonth = (value: string | null | undefined, baseDate: Date) => {
+  if (!value) {
+    return false;
+  }
+
+  const parsed = new Date(`${value}T12:00:00`);
+  return (
+    parsed.getFullYear() === baseDate.getFullYear() &&
+    parsed.getMonth() === baseDate.getMonth()
+  );
 };
 
 const getSubTabClass = (activeSubTab: SubTab, tab: SubTab) =>
@@ -128,6 +193,15 @@ const REPORT_TABS_TRIGGER_CLASS =
   'rounded-none border-b-2 border-transparent px-6 py-4 text-sm font-medium text-slate-600 shadow-none data-[state=active]:border-blue-600 data-[state=active]:bg-white data-[state=active]:text-blue-600';
 const REPORT_INNER_CARD_CLASS = 'rounded-none border-0 bg-transparent shadow-none';
 const REPORT_LISTING_SHELL_CLASS = 'rounded-lg border border-slate-200 bg-white';
+const LISTING_DATE_FIELD_OPTIONS: Array<{
+  value: ListingDateField;
+  label: string;
+}> = [
+  { value: 'joined_date', label: 'Joined Date' },
+  { value: 'confirmed_date', label: 'Confirmed Date' },
+  { value: 'probation_end_date', label: 'Probation Date' },
+  { value: 'resigned_date', label: 'Resigned Date' },
+];
 
 const DETAIL_COLUMNS = [
   { key: 'employee_no', label: 'Emp Id/Initial' },
@@ -137,6 +211,7 @@ const DETAIL_COLUMNS = [
   { key: 'religion', label: 'Religion' },
   { key: 'dob', label: 'DOB' },
   { key: 'job_title', label: 'Job Title' },
+  { key: 'reporting_to', label: 'Reporting To' },
   { key: 'branch_name', label: 'Branch' },
   { key: 'department_name', label: 'Department' },
   { key: 'division_name', label: 'Division' },
@@ -228,6 +303,35 @@ const LISTING_COLUMN_LABELS = {
   discipline: DISCIPLINE_COLUMNS,
 } as const;
 
+const buildWorksheetColumnWidths = (rows: Record<string, unknown>[]) => {
+  const headers = rows.flatMap((row) => Object.keys(row));
+
+  return Array.from(new Set(headers)).map((header) => {
+    const width = rows.reduce((maxWidth, row) => {
+      const cellLength = String(row[header] ?? '').length;
+      return Math.max(maxWidth, cellLength, header.length);
+    }, 10);
+
+    return { wch: Math.min(Math.max(width + 2, 12), 26) };
+  });
+};
+
+const buildAoaColumnWidths = (rows: unknown[][]) => {
+  const totalColumns = rows.reduce(
+    (maxColumns, row) => Math.max(maxColumns, row.length),
+    0
+  );
+
+  return Array.from({ length: totalColumns }, (_, columnIndex) => {
+    const width = rows.reduce((maxWidth, row) => {
+      const cellLength = String(row[columnIndex] ?? '').length;
+      return Math.max(maxWidth, cellLength);
+    }, 10);
+
+    return { wch: Math.min(Math.max(width + 2, 12), 24) };
+  });
+};
+
 const buildVisibleMap = <
   T extends readonly {
     key: string;
@@ -246,6 +350,14 @@ const buildListingMessage = (subTab: SubTab) => {
   }
 
   return 'No employee records found for the selected filters.';
+};
+
+const buildListingInitialMessage = (subTab: SubTab) => {
+  if (subTab === 'details') {
+    return 'Use Search to load employee records.';
+  }
+
+  return 'Use Search to load employee records.';
 };
 
 const EMPTY_CHILD_COUNTS = {
@@ -282,9 +394,25 @@ export default function EmployeeManagementReportPage() {
   const [activeTab, setActiveTab] = useState<MainTab>('summary');
   const [subTab, setSubTab] = useState<SubTab>('details');
   const [report, setReport] = useState<EmployeeManagementReportData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [isTableDragging, setIsTableDragging] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [selectedSummaryYear, setSelectedSummaryYear] = useState('');
+  const [summaryEmployees, setSummaryEmployees] = useState<
+    EmployeeManagementEmployeeItem[]
+  >([]);
+  const [summaryEmployeesLoading, setSummaryEmployeesLoading] = useState(false);
+  const [listingEmployeesData, setListingEmployeesData] = useState<
+    EmployeeManagementEmployeeItem[]
+  >([]);
+  const [listingDataLoading, setListingDataLoading] = useState(false);
+  const [openSpotlightPanel, setOpenSpotlightPanel] =
+    useState<SpotlightPanel>(null);
+  const [spotlightPages, setSpotlightPages] = useState({
+    joiners: 1,
+    probation: 1,
+  });
   const [showColumnPanel, setShowColumnPanel] = useState(false);
   const [draftSearch, setDraftSearch] = useState('');
   const [search, setSearch] = useState('');
@@ -293,6 +421,18 @@ export default function EmployeeManagementReportPage() {
   const [divisionId, setDivisionId] = useState<string>('all');
   const [employeeStatus, setEmployeeStatus] =
     useState<EmployeeStatusFilter>('all');
+  const [listingDateField, setListingDateField] =
+    useState<ListingDateField>('joined_date');
+  const [listingDateRange, setListingDateRange] = useState<DateRange | undefined>();
+  const [appliedBranchId, setAppliedBranchId] = useState<string>('all');
+  const [appliedDepartmentId, setAppliedDepartmentId] = useState<string>('all');
+  const [appliedDivisionId, setAppliedDivisionId] = useState<string>('all');
+  const [appliedEmployeeStatus, setAppliedEmployeeStatus] =
+    useState<EmployeeStatusFilter>('all');
+  const [appliedListingDateField, setAppliedListingDateField] =
+    useState<ListingDateField>('joined_date');
+  const [appliedListingDateRange, setAppliedListingDateRange] =
+    useState<DateRange | undefined>();
   const [page, setPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(DEFAULT_PAGE_SIZE);
   const columnRef = useRef<HTMLDivElement>(null);
@@ -312,13 +452,315 @@ export default function EmployeeManagementReportPage() {
   const { branches, getAllBranches } = useBranchStore();
   const { departments, getAllDepartments } = useDepartmentStore();
   const { divisions, getAllDivisions } = useDivisionStore();
-  const employees = report?.employees || [];
-  const branchSummary = report?.distributions.by_branch || [];
-  const movementTrend = report?.trends.monthly_workforce_movements || [];
-  const recentJoiners = report?.spotlight.recent_joiners || [];
-  const probationEndingSoon = report?.spotlight.probation_ending_soon || [];
-  const pagination = report?.pagination;
+  const branchSummary = useMemo(
+    () => report?.distributions.by_branch || [],
+    [report?.distributions.by_branch]
+  );
+  const movementTrend = useMemo(
+    () => report?.trends.monthly_workforce_movements || [],
+    [report?.trends.monthly_workforce_movements]
+  );
+  const probationEndingSoon = useMemo(
+    () => report?.spotlight.probation_ending_soon || [],
+    [report?.spotlight.probation_ending_soon]
+  );
   const summary = report?.summary;
+  const currentMonthDate = useMemo(() => new Date(), []);
+  const currentMonthJoiners = useMemo(
+    () =>
+      (report?.spotlight.recent_joiners || []).filter((employee) =>
+        isDateInMonth(employee.joined_date, currentMonthDate)
+      ),
+    [currentMonthDate, report?.spotlight.recent_joiners]
+  );
+  const currentMonthLabel = useMemo(
+    () =>
+      currentMonthDate.toLocaleDateString('en-MY', {
+        month: 'long',
+        year: 'numeric',
+      }),
+    [currentMonthDate]
+  );
+  const currentMonthJoinerPages = Math.max(
+    1,
+    Math.ceil(currentMonthJoiners.length / SPOTLIGHT_PAGE_SIZE)
+  );
+  const probationPages = Math.max(
+    1,
+    Math.ceil(probationEndingSoon.length / SPOTLIGHT_PAGE_SIZE)
+  );
+  const paginatedCurrentMonthJoiners = useMemo(() => {
+    const start = (spotlightPages.joiners - 1) * SPOTLIGHT_PAGE_SIZE;
+    return currentMonthJoiners.slice(start, start + SPOTLIGHT_PAGE_SIZE);
+  }, [currentMonthJoiners, spotlightPages.joiners]);
+  const paginatedProbationEndingSoon = useMemo(() => {
+    const start = (spotlightPages.probation - 1) * SPOTLIGHT_PAGE_SIZE;
+    return probationEndingSoon.slice(start, start + SPOTLIGHT_PAGE_SIZE);
+  }, [probationEndingSoon, spotlightPages.probation]);
+  const filteredListingEmployees = useMemo(() => {
+    const fromDate = appliedListingDateRange?.from
+      ? new Date(
+          appliedListingDateRange.from.getFullYear(),
+          appliedListingDateRange.from.getMonth(),
+          appliedListingDateRange.from.getDate()
+        )
+      : null;
+    const toSourceDate = appliedListingDateRange?.to || appliedListingDateRange?.from;
+    const toDate = toSourceDate
+      ? new Date(
+          toSourceDate.getFullYear(),
+          toSourceDate.getMonth(),
+          toSourceDate.getDate()
+        )
+      : null;
+
+    return listingEmployeesData.filter((employee) => {
+      if (!fromDate) {
+        return true;
+      }
+
+      const employeeDate = parseEmployeeDate(
+        getEmployeeDateForField(employee, appliedListingDateField)
+      );
+
+      if (!employeeDate) {
+        return false;
+      }
+
+      const normalizedEmployeeDate = new Date(
+        employeeDate.getFullYear(),
+        employeeDate.getMonth(),
+        employeeDate.getDate()
+      );
+
+      if (normalizedEmployeeDate < fromDate) {
+        return false;
+      }
+
+      if (toDate && normalizedEmployeeDate > toDate) {
+        return false;
+      }
+
+      return true;
+    });
+  }, [appliedListingDateField, appliedListingDateRange, listingEmployeesData]);
+  const listingTotalPages = Math.max(
+    1,
+    Math.ceil(filteredListingEmployees.length / itemsPerPage)
+  );
+  const paginatedListingEmployees = useMemo(() => {
+    const start = (page - 1) * itemsPerPage;
+    return filteredListingEmployees.slice(start, start + itemsPerPage);
+  }, [filteredListingEmployees, itemsPerPage, page]);
+  const summaryYearOptions = useMemo(() => {
+    const currentYear = new Date().getFullYear();
+
+    return Array.from(
+      { length: currentYear - SUMMARY_YEAR_START + 1 },
+      (_, index) => currentYear - index
+    );
+  }, []);
+  const branchBreakdownRows = useMemo(() => {
+    if (!selectedSummaryYear) {
+      return [];
+    }
+
+    const selectedYear = Number(selectedSummaryYear);
+    const branchMap = new Map<
+      string,
+      {
+        name: string;
+        totalActive: number;
+        totalNewlyJoin: number;
+        totalResigned: number;
+        disciplineEmployees: number;
+      }
+    >();
+
+    summaryEmployees.forEach((employee) => {
+      const branchName = employee.branch_name || 'Unassigned';
+      const current =
+        branchMap.get(branchName) || {
+          name: branchName,
+          totalActive: 0,
+          totalNewlyJoin: 0,
+          totalResigned: 0,
+          disciplineEmployees: 0,
+        };
+
+      if (employee.employee_status) {
+        current.totalActive += 1;
+      }
+
+      if (getYearFromDate(employee.joined_date) === selectedYear) {
+        current.totalNewlyJoin += 1;
+      }
+
+      if (getYearFromDate(employee.resigned_date) === selectedYear) {
+        current.totalResigned += 1;
+      }
+
+      if ((employee.discipline_summary?.total || 0) > 0) {
+        current.disciplineEmployees += 1;
+      }
+
+      branchMap.set(branchName, current);
+    });
+
+    const preferredOrder = branchSummary.map((item) => item.name);
+    const remainingBranches = Array.from(branchMap.keys()).filter(
+      (branchName) => !preferredOrder.includes(branchName)
+    );
+
+    return [...preferredOrder, ...remainingBranches]
+      .filter((branchName, index, array) => array.indexOf(branchName) === index)
+      .map((branchName) => {
+        const row = branchMap.get(branchName) || {
+          name: branchName,
+          totalActive: 0,
+          totalNewlyJoin: 0,
+          totalResigned: 0,
+          disciplineEmployees: 0,
+        };
+
+        return {
+          ...row,
+          turnoverRate:
+            row.totalActive > 0 ? (row.totalResigned / row.totalActive) * 100 : 0,
+          disciplineRate:
+            row.totalActive > 0
+              ? (row.disciplineEmployees / row.totalActive) * 100
+              : 0,
+        };
+      });
+  }, [branchSummary, selectedSummaryYear, summaryEmployees]);
+  const intakeTrendData = useMemo(() => {
+    if (!selectedSummaryYear) {
+      return [];
+    }
+
+    const selectedYear = Number(selectedSummaryYear);
+    const trendMap = new Map(
+      movementTrend
+        .filter((item) => {
+          const parsedYear = Number(item.month_key?.slice(0, 4));
+          return Number.isFinite(parsedYear) ? parsedYear === selectedYear : false;
+        })
+        .map((item) => {
+          const parsedMonth = Number(item.month_key?.slice(5, 7));
+          return [parsedMonth, item] as const;
+        })
+    );
+
+    return Array.from({ length: 12 }, (_, index) => {
+      const month = index + 1;
+      const existing = trendMap.get(month);
+
+      return (
+        existing || {
+          month_key: `${selectedYear}-${String(month).padStart(2, '0')}`,
+          month_label: SHORT_MONTH_LABELS[index],
+          joiners: 0,
+          confirmations: 0,
+          resignations: 0,
+        }
+      );
+    }).map((item, index) => ({
+      ...item,
+      month_label: SHORT_MONTH_LABELS[index],
+    }));
+  }, [movementTrend, selectedSummaryYear]);
+
+  const renderSpotlightPagination = (
+    panel: 'joiners' | 'probation',
+    totalItems: number,
+    totalPages: number
+  ) => {
+    const currentPage = spotlightPages[panel];
+    const start = Math.min(
+      (currentPage - 1) * SPOTLIGHT_PAGE_SIZE + 1,
+      totalItems
+    );
+    const end = Math.min(currentPage * SPOTLIGHT_PAGE_SIZE, totalItems);
+    const visibleCount = Math.min(totalPages, 5);
+    const pageNumbers = Array.from({ length: visibleCount }, (_, index) => {
+      if (totalPages <= 5) {
+        return index + 1;
+      }
+
+      if (currentPage <= 3) {
+        return index + 1;
+      }
+
+      if (currentPage >= totalPages - 2) {
+        return totalPages - 4 + index;
+      }
+
+      return currentPage - 2 + index;
+    });
+
+    return (
+      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+        <span className="text-xs font-medium text-slate-600">
+          {totalItems === 0 ? '0 items' : `${start}–${end} of ${totalItems}`}
+        </span>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={currentPage <= 1}
+            className="h-8 px-2 text-xs"
+            onClick={() =>
+              setSpotlightPages((current) => ({
+                ...current,
+                [panel]: Math.max(1, current[panel] - 1),
+              }))
+            }
+          >
+            Previous
+          </Button>
+          <div className="flex items-center gap-1">
+            {pageNumbers.map((pageNumber) => (
+              <button
+                key={`${panel}-${pageNumber}`}
+                type="button"
+                onClick={() =>
+                  setSpotlightPages((current) => ({
+                    ...current,
+                    [panel]: pageNumber,
+                  }))
+                }
+                className={cn(
+                  'h-8 rounded border px-2 py-1 text-xs font-medium transition-colors',
+                  currentPage === pageNumber
+                    ? 'border-blue-600 bg-blue-600 text-white'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                )}
+              >
+                {pageNumber}
+              </button>
+            ))}
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={currentPage >= totalPages}
+            className="h-8 px-2 text-xs"
+            onClick={() =>
+              setSpotlightPages((current) => ({
+                ...current,
+                [panel]: Math.min(totalPages, current[panel] + 1),
+              }))
+            }
+          >
+            Next
+          </Button>
+        </div>
+      </div>
+    );
+  };
 
   useEffect(() => {
     getAllBranches();
@@ -327,19 +769,24 @@ export default function EmployeeManagementReportPage() {
   }, [getAllBranches, getAllDepartments, getAllDivisions]);
 
   useEffect(() => {
+    if (!hasSearched && !selectedSummaryYear) {
+      return;
+    }
+
     let isMounted = true;
 
     const loadReport = async () => {
       setLoading(true);
 
       const response = await getEmployeeManagementReport({
-        branch_id: branchId === 'all' ? undefined : Number(branchId),
-        department_id: departmentId === 'all' ? undefined : Number(departmentId),
-        division_id: divisionId === 'all' ? undefined : Number(divisionId),
-        employee_status: employeeStatus,
+        branch_id: appliedBranchId === 'all' ? undefined : Number(appliedBranchId),
+        department_id:
+          appliedDepartmentId === 'all' ? undefined : Number(appliedDepartmentId),
+        division_id: appliedDivisionId === 'all' ? undefined : Number(appliedDivisionId),
+        employee_status: appliedEmployeeStatus,
         search: search || undefined,
-        page,
-        limit: itemsPerPage,
+        page: 1,
+        limit: DEFAULT_PAGE_SIZE,
       });
 
       if (!isMounted) {
@@ -363,7 +810,162 @@ export default function EmployeeManagementReportPage() {
     return () => {
       isMounted = false;
     };
-  }, [branchId, departmentId, divisionId, employeeStatus, search, page, itemsPerPage]);
+  }, [
+    appliedBranchId,
+    appliedDepartmentId,
+    appliedDivisionId,
+    appliedEmployeeStatus,
+    hasSearched,
+    search,
+    selectedSummaryYear,
+  ]);
+
+  useEffect(() => {
+    if (!selectedSummaryYear) {
+      setSummaryEmployees([]);
+      setSummaryEmployeesLoading(false);
+      return;
+    }
+
+    let isMounted = true;
+
+    const loadSummaryEmployees = async () => {
+      setSummaryEmployeesLoading(true);
+
+      try {
+        let nextPage = 1;
+        let totalPages = 1;
+        const mergedEmployees: EmployeeManagementEmployeeItem[] = [];
+
+        do {
+          const response = await getEmployeeManagementReport({
+            branch_id: appliedBranchId === 'all' ? undefined : Number(appliedBranchId),
+            department_id:
+              appliedDepartmentId === 'all' ? undefined : Number(appliedDepartmentId),
+            division_id:
+              appliedDivisionId === 'all' ? undefined : Number(appliedDivisionId),
+            employee_status: appliedEmployeeStatus,
+            search: search || undefined,
+            page: nextPage,
+            limit: 5000,
+            discipline_year: Number(selectedSummaryYear),
+          });
+
+          if (!response.ok || !response.data?.success || !response.data.data) {
+            throw new Error(
+              response.data?.message || 'Failed to load employee summary data.'
+            );
+          }
+
+          mergedEmployees.push(...(response.data.data.employees || []));
+          totalPages = response.data.data.pagination.total_pages || 1;
+          nextPage += 1;
+        } while (nextPage <= totalPages);
+
+        if (isMounted) {
+          setSummaryEmployees(mergedEmployees);
+        }
+      } catch (error) {
+        if (isMounted) {
+          setSummaryEmployees([]);
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : 'Failed to load branch summary metrics.'
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setSummaryEmployeesLoading(false);
+        }
+      }
+    };
+
+    loadSummaryEmployees();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [
+    appliedBranchId,
+    appliedDepartmentId,
+    appliedDivisionId,
+    appliedEmployeeStatus,
+    search,
+    selectedSummaryYear,
+  ]);
+
+  useEffect(() => {
+    if (!hasSearched) {
+      return;
+    }
+
+    let isMounted = true;
+
+    const loadListingEmployees = async () => {
+      setListingDataLoading(true);
+
+      try {
+        let nextPage = 1;
+        let totalPages = 1;
+        const mergedEmployees: EmployeeManagementEmployeeItem[] = [];
+
+        do {
+          const response = await getEmployeeManagementReport({
+            branch_id: appliedBranchId === 'all' ? undefined : Number(appliedBranchId),
+            department_id:
+              appliedDepartmentId === 'all' ? undefined : Number(appliedDepartmentId),
+            division_id:
+              appliedDivisionId === 'all' ? undefined : Number(appliedDivisionId),
+            employee_status: appliedEmployeeStatus,
+            search: search || undefined,
+            page: nextPage,
+            limit: 5000,
+          });
+
+          if (!response.ok || !response.data?.success || !response.data.data) {
+            throw new Error(
+              response.data?.message || 'Failed to load employee listing data.'
+            );
+          }
+
+          mergedEmployees.push(...(response.data.data.employees || []));
+          totalPages = response.data.data.pagination.total_pages || 1;
+          nextPage += 1;
+        } while (nextPage <= totalPages);
+
+        if (isMounted) {
+          setListingEmployeesData(mergedEmployees);
+        }
+      } catch (error) {
+        if (isMounted) {
+          setListingEmployeesData([]);
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : 'Failed to load employee listing data.'
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setListingDataLoading(false);
+        }
+      }
+    };
+
+    loadListingEmployees();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [
+    appliedBranchId,
+    appliedDepartmentId,
+    appliedDivisionId,
+    appliedEmployeeStatus,
+    hasSearched,
+    search,
+  ]);
 
   useEffect(() => {
     setShowColumnPanel(false);
@@ -386,6 +988,22 @@ export default function EmployeeManagementReportPage() {
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, []);
+
+  useEffect(() => {
+    setSpotlightPages({
+      joiners: 1,
+      probation: 1,
+    });
+  }, [currentMonthJoiners.length, probationEndingSoon.length]);
+
+  useEffect(() => {
+    if (
+      selectedSummaryYear &&
+      !summaryYearOptions.includes(Number(selectedSummaryYear))
+    ) {
+      setSelectedSummaryYear('');
+    }
+  }, [selectedSummaryYear, summaryYearOptions]);
 
   useEffect(() => {
     const handleMouseMove = (event: MouseEvent) => {
@@ -491,38 +1109,22 @@ export default function EmployeeManagementReportPage() {
   };
 
   const handleSearch = () => {
+    setHasSearched(true);
     setPage(1);
     setSearch(draftSearch.trim());
-  };
-
-  const handleExport = async () => {
-    setExporting(true);
-
-    try {
-      const response = await exportEmployeeManagementReport({
-        branch_id: branchId === 'all' ? undefined : Number(branchId),
-        department_id: departmentId === 'all' ? undefined : Number(departmentId),
-        division_id: divisionId === 'all' ? undefined : Number(divisionId),
-        employee_status: employeeStatus,
-        search: search || undefined,
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to export employee management report.');
-      }
-
-      const blob = await response.blob();
-      downloadBlob(blob, getExportFilename(response));
-      toast.success('Employee management report exported.');
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : 'Failed to export employee management report.'
-      );
-    } finally {
-      setExporting(false);
-    }
+    setAppliedBranchId(branchId);
+    setAppliedDepartmentId(departmentId);
+    setAppliedDivisionId(divisionId);
+    setAppliedEmployeeStatus(employeeStatus);
+    setAppliedListingDateField(listingDateField);
+    setAppliedListingDateRange(
+      listingDateRange
+        ? {
+            from: listingDateRange.from,
+            to: listingDateRange.to,
+          }
+        : undefined
+    );
   };
 
   const handleFilterChange = (
@@ -554,62 +1156,8 @@ export default function EmployeeManagementReportPage() {
     }
   };
 
-  const renderListingHeader = () => {
-    if (subTab === 'details') {
-      return (
-        <TableRow className="bg-slate-50 hover:bg-slate-50">
-          {DETAIL_COLUMNS.map((column:any) =>
-            currentVisibleColumns[column.key] ? (
-              <TableHead key={column.key}>{column.label}</TableHead>
-            ) : null
-          )}
-        </TableRow>
-      );
-    }
-
-    if (subTab === 'leave') {
-      return (
-        <TableRow className="bg-slate-50 hover:bg-slate-50">
-          {LEAVE_COLUMNS.map((column) =>
-            currentVisibleColumns[column.key] ? (
-              <TableHead key={column.key}>{column.label}</TableHead>
-            ) : null
-          )}
-        </TableRow>
-      );
-    }
-
-    if (subTab === 'tax') {
-      return (
-        <TableRow className="bg-slate-50 hover:bg-slate-50">
-          {TAX_COLUMNS.map((column) =>
-            currentVisibleColumns[column.key] ? (
-              <TableHead key={column.key}>{column.label}</TableHead>
-            ) : null
-          )}
-        </TableRow>
-      );
-    }
-
-    return (
-      <TableRow className="bg-slate-50 hover:bg-slate-50">
-        {DISCIPLINE_COLUMNS.map((column) =>
-          currentVisibleColumns[column.key] ? (
-            <TableHead
-              key={column.key}
-              className={cn(
-                column.key === 'total' ? 'text-center' : undefined
-              )}
-            >
-              {column.label}
-            </TableHead>
-          ) : null
-        )}
-      </TableRow>
-    );
-  };
-
-  const renderEmployeeRow = (
+  const getEmployeeCells = (
+    tab: SubTab,
     employee: EmployeeManagementEmployeeItem,
     index: number
   ) => {
@@ -617,8 +1165,8 @@ export default function EmployeeManagementReportPage() {
     const children = employee.children || [];
     const discipline = employee.discipline_summary?.monthly_data || {};
 
-    if (subTab === 'details') {
-      const cells = [
+    if (tab === 'details') {
+      return [
         { key: 'employee_no', content: employee.employee_no, className: 'font-medium' },
         { key: 'first_name', content: employee.first_name || '-' },
         { key: 'last_name', content: employee.last_name || '-' },
@@ -626,6 +1174,7 @@ export default function EmployeeManagementReportPage() {
         { key: 'religion', content: employee.religion || '-' },
         { key: 'dob', content: formatDate(employee.dob) },
         { key: 'job_title', content: employee.job_title || '-' },
+        { key: 'reporting_to', content: employee.manager_name || '-' },
         { key: 'branch_name', content: employee.branch_name || '-' },
         { key: 'department_name', content: employee.department_name || '-' },
         { key: 'division_name', content: employee.division_name || '-' },
@@ -648,22 +1197,10 @@ export default function EmployeeManagementReportPage() {
         { key: 'dependent_diploma_degree', content: childBreakdown.dependent_diploma_degree },
         { key: 'dependent_graduated', content: childBreakdown.dependent_graduated },
       ] as const;
-
-      return (
-        <TableRow key={employee.id}>
-          {cells.map((cell:any) =>
-            currentVisibleColumns[cell.key] ? (
-              <TableCell key={cell.key} className={cell.className}>
-                {cell.content}
-              </TableCell>
-            ) : null
-          )}
-        </TableRow>
-      );
     }
 
-    if (subTab === 'leave') {
-      const cells = [
+    if (tab === 'leave') {
+      return [
         { key: 'employee_no', content: employee.employee_no, className: 'font-medium' },
         { key: 'first_name', content: employee.first_name || '-' },
         { key: 'last_name', content: employee.last_name || '-' },
@@ -690,22 +1227,10 @@ export default function EmployeeManagementReportPage() {
         { key: 'maternity', content: getLeaveDisplay(employee.leave_summary?.maternity) },
         { key: 'meeting_seminar', content: getLeaveDisplay(employee.leave_summary?.meeting_seminar) },
       ] as const;
-
-      return (
-        <TableRow key={employee.id}>
-          {cells.map((cell:any) =>
-            currentVisibleColumns[cell.key] ? (
-              <TableCell key={cell.key} className={cell.className}>
-                {cell.content}
-              </TableCell>
-            ) : null
-          )}
-        </TableRow>
-      );
     }
 
-    if (subTab === 'tax') {
-      const cells = [
+    if (tab === 'tax') {
+      return [
         { key: 'row_no', content: index + 1, className: 'font-medium' },
         { key: 'employee_name', content: getEmployeeDisplayName(employee) },
         { key: 'marital_status', content: employee.marital_status || '-' },
@@ -724,21 +1249,9 @@ export default function EmployeeManagementReportPage() {
         { key: 'child_4_name', content: children[3]?.full_name || '-' },
         { key: 'child_4_nric', content: children[3]?.nric || '-' },
       ] as const;
-
-      return (
-        <TableRow key={employee.id}>
-          {cells.map((cell:any) =>
-            currentVisibleColumns[cell.key] ? (
-              <TableCell key={cell.key} className={cell.className}>
-                {cell.content}
-              </TableCell>
-            ) : null
-          )}
-        </TableRow>
-      );
     }
 
-    const disciplineCells = [
+    return [
       { key: 'employee_no', content: employee.employee_no, className: 'font-medium' },
       { key: 'employee_name', content: getEmployeeDisplayName(employee) },
       ...MONTH_KEYS.flatMap((month) => [
@@ -750,10 +1263,217 @@ export default function EmployeeManagementReportPage() {
       { key: 'total', content: employee.discipline_summary?.total ?? 0, className: 'text-center font-medium' },
       { key: 'summary', content: getDisciplineSummary(employee.discipline_summary?.monthly_data), className: 'text-xs' },
     ] as const;
+  };
+
+  const getVisibleDisciplineMonthGroups = () =>
+    MONTH_KEYS.map((month) => ({
+      month,
+      weekColumns: [1, 2, 3, 4]
+        .map((week) => `${month}_w${week}`)
+        .filter((key) => currentVisibleColumns[key]),
+    })).filter((group) => group.weekColumns.length > 0);
+
+  const handleExport = async () => {
+    if (!hasSearched || filteredListingEmployees.length === 0) {
+      toast.error('No employee records available to export.');
+      return;
+    }
+
+    setExporting(true);
+
+    try {
+      const workbook = XLSX.utils.book_new();
+
+      if (subTab === 'discipline') {
+        const monthGroups = getVisibleDisciplineMonthGroups();
+        const aoa: unknown[][] = [[], []];
+        const merges: XLSX.Range[] = [];
+        const orderedKeys: string[] = [];
+        let columnIndex = 0;
+
+        if (currentVisibleColumns.employee_no) {
+          aoa[0][columnIndex] = 'Emp ID';
+          aoa[1][columnIndex] = '';
+          merges.push({ s: { r: 0, c: columnIndex }, e: { r: 1, c: columnIndex } });
+          orderedKeys.push('employee_no');
+          columnIndex += 1;
+        }
+
+        if (currentVisibleColumns.employee_name) {
+          aoa[0][columnIndex] = 'Name';
+          aoa[1][columnIndex] = '';
+          merges.push({ s: { r: 0, c: columnIndex }, e: { r: 1, c: columnIndex } });
+          orderedKeys.push('employee_name');
+          columnIndex += 1;
+        }
+
+        monthGroups.forEach((group) => {
+          const startColumn = columnIndex;
+          aoa[0][startColumn] = group.month.slice(0, 3).toUpperCase();
+
+          group.weekColumns.forEach((weekKey, weekIndex) => {
+            aoa[0][startColumn + weekIndex] = weekIndex === 0 ? aoa[0][startColumn] : '';
+            aoa[1][startColumn + weekIndex] = `W${weekKey.slice(-1)}`;
+            orderedKeys.push(weekKey);
+          });
+
+          if (group.weekColumns.length > 1) {
+            merges.push({
+              s: { r: 0, c: startColumn },
+              e: { r: 0, c: startColumn + group.weekColumns.length - 1 },
+            });
+          }
+
+          columnIndex += group.weekColumns.length;
+        });
+
+        if (currentVisibleColumns.total) {
+          aoa[0][columnIndex] = 'Total';
+          aoa[1][columnIndex] = '';
+          merges.push({ s: { r: 0, c: columnIndex }, e: { r: 1, c: columnIndex } });
+          orderedKeys.push('total');
+          columnIndex += 1;
+        }
+
+        if (currentVisibleColumns.summary) {
+          aoa[0][columnIndex] = 'Summary';
+          aoa[1][columnIndex] = '';
+          merges.push({ s: { r: 0, c: columnIndex }, e: { r: 1, c: columnIndex } });
+          orderedKeys.push('summary');
+        }
+
+        filteredListingEmployees.forEach((employee, index) => {
+          const rowCellMap = Object.fromEntries(
+            getEmployeeCells('discipline', employee, index).map((cell) => [
+              cell.key,
+              cell.content,
+            ])
+          );
+
+          aoa.push(orderedKeys.map((key) => rowCellMap[key] ?? '-'));
+        });
+
+        const worksheet = XLSX.utils.aoa_to_sheet(aoa);
+        worksheet['!merges'] = merges;
+        worksheet['!cols'] = buildAoaColumnWidths(aoa);
+        XLSX.utils.book_append_sheet(workbook, worksheet, 'Discipline');
+      } else {
+        const visibleColumnsForTab = LISTING_COLUMN_LABELS[subTab].filter(
+          (column) => currentVisibleColumns[column.key]
+        );
+        const rows = filteredListingEmployees.map((employee, index) => {
+          const rowCellMap = Object.fromEntries(
+            getEmployeeCells(subTab, employee, index).map((cell) => [
+              cell.key,
+              cell.content,
+            ])
+          );
+          const row: Record<string, unknown> = {};
+
+          visibleColumnsForTab.forEach((column) => {
+            row[column.label] = rowCellMap[column.key] ?? '-';
+          });
+
+          return row;
+        });
+
+        const worksheet = XLSX.utils.json_to_sheet(rows);
+        worksheet['!cols'] = buildWorksheetColumnWidths(rows);
+        XLSX.utils.book_append_sheet(
+          workbook,
+          worksheet,
+          subTab === 'details'
+            ? 'Employee Details'
+            : subTab === 'leave'
+              ? 'Leave Entitlement'
+              : 'Income Tax'
+        );
+      }
+
+      XLSX.writeFile(workbook, `employee-management-${subTab}.xlsx`, {
+        compression: true,
+      });
+      toast.success('Employee management report exported.');
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'Failed to export employee management report.'
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const renderListingHeader = () => {
+    if (subTab !== 'discipline') {
+      return (
+        <TableRow className="bg-slate-50 hover:bg-slate-50">
+          {LISTING_COLUMN_LABELS[subTab].map((column:any) =>
+            currentVisibleColumns[column.key] ? (
+              <TableHead key={column.key}>{column.label}</TableHead>
+            ) : null
+          )}
+        </TableRow>
+      );
+    }
+
+    const monthGroups = getVisibleDisciplineMonthGroups();
+
+    return (
+      <>
+        <TableRow className="bg-slate-50 hover:bg-slate-50">
+          {currentVisibleColumns.employee_no ? (
+            <TableHead rowSpan={monthGroups.length ? 2 : 1}>Emp ID</TableHead>
+          ) : null}
+          {currentVisibleColumns.employee_name ? (
+            <TableHead rowSpan={monthGroups.length ? 2 : 1}>Name</TableHead>
+          ) : null}
+          {monthGroups.map((group) => (
+            <TableHead
+              key={group.month}
+              colSpan={group.weekColumns.length}
+              className="text-center"
+            >
+              {group.month.slice(0, 3).toUpperCase()}
+            </TableHead>
+          ))}
+          {currentVisibleColumns.total ? (
+            <TableHead
+              rowSpan={monthGroups.length ? 2 : 1}
+              className="text-center"
+            >
+              Total
+            </TableHead>
+          ) : null}
+          {currentVisibleColumns.summary ? (
+            <TableHead rowSpan={monthGroups.length ? 2 : 1}>Summary</TableHead>
+          ) : null}
+        </TableRow>
+        {monthGroups.length ? (
+          <TableRow className="bg-slate-50 hover:bg-slate-50">
+            {monthGroups.flatMap((group) =>
+              group.weekColumns.map((weekKey) => (
+                <TableHead key={weekKey} className="text-center">
+                  W{weekKey.slice(-1)}
+                </TableHead>
+              ))
+            )}
+          </TableRow>
+        ) : null}
+      </>
+    );
+  };
+
+  const renderEmployeeRow = (
+    employee: EmployeeManagementEmployeeItem,
+    index: number
+  ) => {
+    const cells = getEmployeeCells(subTab, employee, index);
 
     return (
       <TableRow key={employee.id}>
-        {disciplineCells.map((cell:any) =>
+        {cells.map((cell:any) =>
           currentVisibleColumns[cell.key] ? (
             <TableCell key={cell.key} className={cell.className}>
               {cell.content}
@@ -870,67 +1590,106 @@ export default function EmployeeManagementReportPage() {
             </div>
 
           <TabsContent value="summary" className="m-0 space-y-6 p-6">
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-              <Card className="border-slate-200 shadow-sm xl:col-span-5">
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+              <Card className="border-slate-200 shadow-sm">
                 <CardHeader>
-                  <CardTitle className="text-lg text-slate-800">
-                    Branch Breakdown
-                  </CardTitle>
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <CardTitle className="text-lg text-slate-800">
+                      Branch Breakdown
+                    </CardTitle>
+                    <div className="w-full lg:w-40">
+                      <Select
+                        value={selectedSummaryYear}
+                        onValueChange={setSelectedSummaryYear}
+                      >
+                        <SelectTrigger className="h-10">
+                          <SelectValue placeholder="Select year" />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-64 overflow-y-auto">
+                          {summaryYearOptions.map((year) => (
+                            <SelectItem key={year} value={year.toString()}>
+                              {year}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
                 </CardHeader>
                 <CardContent>
+                  <p className="mb-4 text-sm text-slate-500">
+                    {selectedSummaryYear
+                      ? `Branch metrics for ${selectedSummaryYear}`
+                      : 'Select year to view branch metrics.'}
+                  </p>
                   <div className="overflow-hidden rounded-md border border-slate-200">
                     <Table>
                       <TableHeader className="bg-[#006684]">
                         <TableRow className="hover:bg-[#006684]">
                           <TableHead className="text-white">Branch</TableHead>
                           <TableHead className="text-center text-white">
-                            Total
+                            Total Active
                           </TableHead>
                           <TableHead className="text-center text-white">
-                            Active
+                            Total Newly Join
                           </TableHead>
                           <TableHead className="text-center text-white">
-                            Inactive
+                            Total Resigned
                           </TableHead>
                           <TableHead className="text-center text-white">
-                            Share
+                            Turnover Rate
+                          </TableHead>
+                          <TableHead className="text-center text-white">
+                            Discipline Rate
                           </TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {loading ? (
+                        {!selectedSummaryYear ? (
                           <TableRow>
                             <TableCell
-                              colSpan={5}
+                              colSpan={6}
+                              className="py-10 text-center text-slate-400"
+                            >
+                              Select year to load branch data.
+                            </TableCell>
+                          </TableRow>
+                        ) : summaryEmployeesLoading ? (
+                          <TableRow>
+                            <TableCell
+                              colSpan={6}
                               className="py-10 text-center text-slate-400"
                             >
                               <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                             </TableCell>
                           </TableRow>
-                        ) : branchSummary.length ? (
-                          branchSummary.map((row) => (
-                            <TableRow key={`${row.id}-${row.name}`}>
+                        ) : branchBreakdownRows.length ? (
+                          branchBreakdownRows.map((row) => (
+                            <TableRow key={row.name}>
                               <TableCell className="font-medium">
                                 {row.name}
                               </TableCell>
                               <TableCell className="text-center">
-                                {formatNumber(row.total_employees)}
+                                {formatNumber(row.totalActive)}
                               </TableCell>
                               <TableCell className="text-center">
-                                {formatNumber(row.active_employees)}
+                                {formatNumber(row.totalNewlyJoin)}
                               </TableCell>
                               <TableCell className="text-center">
-                                {formatNumber(row.inactive_employees)}
+                                {formatNumber(row.totalResigned)}
                               </TableCell>
                               <TableCell className="text-center">
-                                {formatPercent(row.share_percentage)}
+                                {formatPercent(row.turnoverRate)}
+                              </TableCell>
+                              <TableCell className="text-center">
+                                {formatPercent(row.disciplineRate)}
                               </TableCell>
                             </TableRow>
                           ))
                         ) : (
                           <TableRow>
                             <TableCell
-                              colSpan={5}
+                              colSpan={6}
                               className="py-10 text-center text-slate-400"
                             >
                               No branch data available.
@@ -943,48 +1702,43 @@ export default function EmployeeManagementReportPage() {
                 </CardContent>
               </Card>
 
-              <Card className="border-slate-200 shadow-sm xl:col-span-7">
+              <Card className="border-slate-200 shadow-sm">
                 <CardHeader>
                   <CardTitle className="text-lg text-slate-800">
-                    Monthly Workforce Movement
+                    Monthly Employee Intake
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="h-[360px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <ComposedChart data={movementTrend}>
-                        <CartesianGrid
-                          stroke="#e2e8f0"
-                          strokeDasharray="3 3"
-                          vertical={false}
-                        />
-                        <XAxis dataKey="month_label" tickLine={false} axisLine={false} />
-                        <YAxis tickLine={false} axisLine={false} />
-                        <Tooltip />
-                        <Legend />
-                        <Bar
-                          dataKey="joiners"
-                          fill="#3b82f6"
-                          name="Joiners"
-                          radius={[4, 4, 0, 0]}
-                          barSize={24}
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="confirmations"
-                          stroke="#10b981"
-                          strokeWidth={2}
-                          name="Confirmations"
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="resignations"
-                          stroke="#f97316"
-                          strokeWidth={2}
-                          name="Resignations"
-                        />
-                      </ComposedChart>
-                    </ResponsiveContainer>
+                  <div className="h-[300px]">
+                    {selectedSummaryYear ? (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={intakeTrendData}>
+                          <CartesianGrid
+                            stroke="#e2e8f0"
+                            strokeDasharray="3 3"
+                            vertical={false}
+                          />
+                          <XAxis
+                            dataKey="month_label"
+                            tickLine={false}
+                            axisLine={false}
+                          />
+                          <YAxis tickLine={false} axisLine={false} />
+                          <Tooltip />
+                          <Bar
+                            dataKey="joiners"
+                            fill="#3b82f6"
+                            name="New Joiners"
+                            radius={[4, 4, 0, 0]}
+                            barSize={24}
+                          />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <div className="flex h-full items-center justify-center rounded-md border border-dashed border-slate-200 text-sm text-slate-400">
+                        Select year to load intake data.
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -994,41 +1748,84 @@ export default function EmployeeManagementReportPage() {
               <Card className="border-slate-200 shadow-sm">
                 <CardHeader>
                   <CardTitle className="text-lg text-slate-800">
-                    Recent Joiners
+                    New Joiner
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-3">
+                <CardContent className="space-y-4">
                   {loading ? (
                     <div className="py-10 text-center text-slate-400">
                       <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                     </div>
-                  ) : recentJoiners.length ? (
-                    recentJoiners.map((employee) => (
-                      <div
-                        key={employee.id}
-                        className="flex items-start justify-between rounded-xl border border-slate-200 bg-white p-4"
-                      >
-                        <div>
-                          <p className="font-semibold text-slate-800">
-                            {employee.employee_name}
-                          </p>
-                          <p className="text-sm text-slate-500">
-                            {employee.employee_no} • {employee.job_title || 'No Job Title'}
-                          </p>
-                          <p className="text-sm text-slate-500">
-                            {employee.branch_name || '-'} / {employee.department_name || '-'}
-                          </p>
-                        </div>
-                        <div className="text-right text-sm text-slate-500">
-                          <p>{formatDate(employee.joined_date)}</p>
-                          <p>{formatTenure(employee.tenure_years)}</p>
-                        </div>
-                      </div>
-                    ))
                   ) : (
-                    <p className="py-10 text-center text-slate-400">
-                      No recent joiners found.
-                    </p>
+                    <>
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
+                        <p className="text-sm text-slate-500">
+                          Current Month
+                        </p>
+                        <p className="mt-2 text-3xl font-bold text-slate-900">
+                          {currentMonthJoiners.length}
+                        </p>
+                        <p className="mt-1 text-sm text-slate-500">
+                          {currentMonthLabel}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full"
+                        disabled={currentMonthJoiners.length === 0}
+                        onClick={() =>
+                          setOpenSpotlightPanel((current) =>
+                            current === 'joiners' ? null : 'joiners'
+                          )
+                        }
+                      >
+                        {openSpotlightPanel === 'joiners'
+                          ? 'Hide Details'
+                          : 'View Details'}
+                      </Button>
+                      {openSpotlightPanel === 'joiners' ? (
+                        currentMonthJoiners.length ? (
+                          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                            {renderSpotlightPagination(
+                              'joiners',
+                              currentMonthJoiners.length,
+                              currentMonthJoinerPages
+                            )}
+                            <div className="space-y-3 p-4">
+                              {paginatedCurrentMonthJoiners.map((employee) => (
+                                <div
+                                  key={employee.id}
+                                  className="flex items-start justify-between rounded-xl border border-slate-200 bg-white p-4"
+                                >
+                                  <div>
+                                    <p className="font-semibold text-slate-800">
+                                      {employee.employee_name}
+                                    </p>
+                                    <p className="text-sm text-slate-500">
+                                      {employee.employee_no} •{' '}
+                                      {employee.job_title || 'No Job Title'}
+                                    </p>
+                                    <p className="text-sm text-slate-500">
+                                      {employee.branch_name || '-'} /{' '}
+                                      {employee.department_name || '-'}
+                                    </p>
+                                  </div>
+                                  <div className="text-right text-sm text-slate-500">
+                                    <p>{formatDate(employee.joined_date)}</p>
+                                    <p>{formatTenure(employee.tenure_years)}</p>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-slate-400">
+                            No new joiners found for {currentMonthLabel}.
+                          </p>
+                        )
+                      ) : null}
+                    </>
                   )}
                 </CardContent>
               </Card>
@@ -1039,42 +1836,84 @@ export default function EmployeeManagementReportPage() {
                     Probation Ending Soon
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-3">
+                <CardContent className="space-y-4">
                   {loading ? (
                     <div className="py-10 text-center text-slate-400">
                       <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                     </div>
-                  ) : probationEndingSoon.length ? (
-                    probationEndingSoon.map((employee) => (
-                      <div
-                        key={employee.id}
-                        className="flex items-start justify-between rounded-xl border border-slate-200 bg-white p-4"
-                      >
-                        <div>
-                          <p className="font-semibold text-slate-800">
-                            {employee.employee_name}
-                          </p>
-                          <p className="text-sm text-slate-500">
-                            {employee.employee_no} • Manager:{' '}
-                            {employee.manager_name || '-'}
-                          </p>
-                          <p className="text-sm text-slate-500">
-                            {employee.branch_name || '-'} / {employee.department_name || '-'}
-                          </p>
-                        </div>
-                        <div className="text-right text-sm text-slate-500">
-                          <p>{formatDate(employee.probation_end_date)}</p>
-                          <p>
-                            {employee.days_to_probation_end ?? '-'} day
-                            {employee.days_to_probation_end === 1 ? '' : 's'}
-                          </p>
-                        </div>
-                      </div>
-                    ))
                   ) : (
-                    <p className="py-10 text-center text-slate-400">
-                      No probation alerts found.
-                    </p>
+                    <>
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
+                        <p className="text-sm text-slate-500">Employees</p>
+                        <p className="mt-2 text-3xl font-bold text-slate-900">
+                          {probationEndingSoon.length}
+                        </p>
+                        <p className="mt-1 text-sm text-slate-500">
+                          Ending soon
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full"
+                        disabled={probationEndingSoon.length === 0}
+                        onClick={() =>
+                          setOpenSpotlightPanel((current) =>
+                            current === 'probation' ? null : 'probation'
+                          )
+                        }
+                      >
+                        {openSpotlightPanel === 'probation'
+                          ? 'Hide Details'
+                          : 'View Details'}
+                      </Button>
+                      {openSpotlightPanel === 'probation' ? (
+                        probationEndingSoon.length ? (
+                          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                            {renderSpotlightPagination(
+                              'probation',
+                              probationEndingSoon.length,
+                              probationPages
+                            )}
+                            <div className="space-y-3 p-4">
+                              {paginatedProbationEndingSoon.map((employee) => (
+                                <div
+                                  key={employee.id}
+                                  className="flex items-start justify-between rounded-xl border border-slate-200 bg-white p-4"
+                                >
+                                  <div>
+                                    <p className="font-semibold text-slate-800">
+                                      {employee.employee_name}
+                                    </p>
+                                    <p className="text-sm text-slate-500">
+                                      {employee.employee_no} • Manager:{' '}
+                                      {employee.manager_name || '-'}
+                                    </p>
+                                    <p className="text-sm text-slate-500">
+                                      {employee.branch_name || '-'} /{' '}
+                                      {employee.department_name || '-'}
+                                    </p>
+                                  </div>
+                                  <div className="text-right text-sm text-slate-500">
+                                    <p>{formatDate(employee.probation_end_date)}</p>
+                                    <p>
+                                      {employee.days_to_probation_end ?? '-'} day
+                                      {employee.days_to_probation_end === 1
+                                        ? ''
+                                        : 's'}
+                                    </p>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-slate-400">
+                            No probation alerts found.
+                          </p>
+                        )
+                      ) : null}
+                    </>
                   )}
                 </CardContent>
               </Card>
@@ -1091,10 +1930,10 @@ export default function EmployeeManagementReportPage() {
 
               <div className="sticky top-14 z-40 bg-white shadow-sm">
                 <div className="border-b border-slate-200 p-6">
-                  <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-2 xl:grid-cols-8">
-                    <div className="xl:col-span-2">
-                      <Label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">
-                        Search Employee
+                  <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-2 xl:grid-cols-4">
+                    <div>
+                      <Label className="mb-1.5 block text-sm font-medium text-slate-700">
+                        Employee No
                       </Label>
                       <div className="relative">
                         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -1106,14 +1945,14 @@ export default function EmployeeManagementReportPage() {
                               handleSearch();
                             }
                           }}
-                          placeholder="Name, employee no, email, branch, department..."
+                          placeholder="Employee no, name, email..."
                           className="pl-9"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <Label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">
+                      <Label className="mb-1.5 block text-sm font-medium text-slate-700">
                         Status
                       </Label>
                       <Select
@@ -1135,7 +1974,82 @@ export default function EmployeeManagementReportPage() {
                     </div>
 
                     <div>
-                      <Label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">
+                      <Label className="mb-1.5 block text-sm font-medium text-slate-700">
+                        Date Filter
+                      </Label>
+                      <Select
+                        value={listingDateField}
+                        onValueChange={(value) => {
+                          setListingDateField(value as ListingDateField);
+                          setPage(1);
+                        }}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {LISTING_DATE_FIELD_OPTIONS.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div>
+                      <Label className="mb-1.5 block text-sm font-medium text-slate-700">
+                        Select Date Range
+                      </Label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className={cn(
+                              'h-10 w-full justify-start text-left font-normal',
+                              !listingDateRange?.from && 'text-muted-foreground'
+                            )}
+                          >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {listingDateRange?.from ? (
+                              listingDateRange.to ? (
+                                `${formatPickerDate(listingDateRange.from)} - ${formatPickerDate(listingDateRange.to)}`
+                              ) : (
+                                `${formatPickerDate(listingDateRange.from)} - Select end date`
+                              )
+                            ) : (
+                              'Select date range'
+                            )}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <div className="border-b px-4 py-3">
+                            <p className="text-sm font-medium">
+                              Select {LISTING_DATE_FIELD_OPTIONS.find((option) => option.value === listingDateField)?.label.toLowerCase()} range
+                            </p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {listingDateRange?.from
+                                ? listingDateRange.to
+                                  ? `${formatPickerDate(listingDateRange.from)} - ${formatPickerDate(listingDateRange.to)}`
+                                  : `${formatPickerDate(listingDateRange.from)} - Select end date`
+                                : 'Choose start and end dates'}
+                            </p>
+                          </div>
+                          <CalendarComponent
+                            mode="range"
+                            selected={listingDateRange}
+                            onSelect={setListingDateRange}
+                            numberOfMonths={2}
+                            initialFocus
+                            className="w-[640px] max-w-full"
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+
+                    <div>
+                      <Label className="mb-1.5 block text-sm font-medium text-slate-700">
                         Branch
                       </Label>
                       <Select
@@ -1159,34 +2073,7 @@ export default function EmployeeManagementReportPage() {
                     </div>
 
                     <div>
-                      <Label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">
-                        Department
-                      </Label>
-                      <Select
-                        value={departmentId}
-                        onValueChange={(value) =>
-                          handleFilterChange(setDepartmentId, value)
-                        }
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="All Department" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All Department</SelectItem>
-                          {departments.map((department) => (
-                            <SelectItem
-                              key={department.id}
-                              value={String(department.id)}
-                            >
-                              {department.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <div>
-                      <Label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">
+                      <Label className="mb-1.5 block text-sm font-medium text-slate-700">
                         Division
                       </Label>
                       <Select
@@ -1212,26 +2099,55 @@ export default function EmployeeManagementReportPage() {
                       </Select>
                     </div>
 
-                    <Button
-                      onClick={handleSearch}
-                      className="bg-black text-white hover:bg-slate-800 xl:self-end"
-                    >
-                      Search
-                    </Button>
-                    <Button
-                      onClick={handleExport}
-                      disabled={exporting}
-                      className="bg-[#006684] px-3 text-white hover:bg-[#00506a] xl:self-end"
-                      title="Download to Excel"
-                      aria-label="Download to Excel"
-                    >
-                      {exporting ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      ) : (
-                        <Download className="mr-2 h-4 w-4" />
-                      )}
-                      Excel
-                    </Button>
+                    <div>
+                      <Label className="mb-1.5 block text-sm font-medium text-slate-700">
+                        Department
+                      </Label>
+                      <Select
+                        value={departmentId}
+                        onValueChange={(value) =>
+                          handleFilterChange(setDepartmentId, value)
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="All Department" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Department</SelectItem>
+                          {departments.map((department) => (
+                            <SelectItem
+                              key={department.id}
+                              value={String(department.id)}
+                            >
+                              {department.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="flex flex-wrap items-end gap-3 xl:justify-end">
+                      <Button
+                        onClick={handleSearch}
+                        className="bg-black text-white hover:bg-slate-800"
+                      >
+                        Search
+                      </Button>
+                      <Button
+                        onClick={handleExport}
+                        disabled={exporting}
+                        className="bg-[#006684] px-3 text-white hover:bg-[#00506a]"
+                        title="Export to Excel"
+                        aria-label="Export to Excel"
+                      >
+                        {exporting ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                          <Download className="mr-2 h-4 w-4" />
+                        )}
+                        Export to Excel
+                      </Button>
+                    </div>
                   </div>
                 </div>
 
@@ -1267,12 +2183,14 @@ export default function EmployeeManagementReportPage() {
                 <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-medium text-slate-600">
-                      {pagination
-                        ? `${((pagination.page - 1) * (pagination.limit || itemsPerPage)) + 1}–${Math.min(
-                            pagination.page * (pagination.limit || itemsPerPage),
-                            pagination.total_records
-                          )} of ${pagination.total_records}`
-                        : '0 items'}
+                      {!hasSearched
+                        ? '0 items'
+                        : filteredListingEmployees.length === 0
+                          ? '0 items'
+                          : `${(page - 1) * itemsPerPage + 1}–${Math.min(
+                              page * itemsPerPage,
+                              filteredListingEmployees.length
+                            )} of ${filteredListingEmployees.length}`}
                     </span>
                     <select
                       value={itemsPerPage}
@@ -1292,16 +2210,16 @@ export default function EmployeeManagementReportPage() {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setPage((current) => Math.max(1, current - 1))}
-                      disabled={loading || page <= 1}
+                      disabled={listingDataLoading || page <= 1}
                       className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Previous
                     </button>
                     <div className="flex items-center gap-1">
                       {Array.from(
-                        { length: Math.min(pagination?.total_pages || 1, 5) },
+                        { length: Math.min(listingTotalPages, 5) },
                         (_, i) => {
-                          const totalPages = pagination?.total_pages || 1;
+                          const totalPages = listingTotalPages;
                           let pageNum;
 
                           if (totalPages <= 5) {
@@ -1334,14 +2252,12 @@ export default function EmployeeManagementReportPage() {
                     <button
                       onClick={() =>
                         setPage((current) =>
-                          pagination?.total_pages
-                            ? Math.min(pagination.total_pages, current + 1)
-                            : current + 1
+                          Math.min(listingTotalPages, current + 1)
                         )
                       }
                       disabled={
-                        loading ||
-                        (!!pagination?.total_pages && page >= pagination.total_pages)
+                        listingDataLoading ||
+                        page >= listingTotalPages
                       }
                       className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                     >
@@ -1399,9 +2315,9 @@ export default function EmployeeManagementReportPage() {
                       List of Employees
                     </h3>
                     <p className="text-sm text-slate-500">
-                      {pagination
-                        ? `Showing ${pagination.returned_records} of ${pagination.total_records} employees`
-                        : 'Loading records...'}
+                      {!hasSearched
+                        ? 'Use Search to load records.'
+                        : `Showing ${paginatedListingEmployees.length} of ${filteredListingEmployees.length} employees`}
                     </p>
                   </div>
 
@@ -1427,7 +2343,16 @@ export default function EmployeeManagementReportPage() {
                         {renderListingHeader()}
                       </TableHeader>
                       <TableBody>
-                        {loading ? (
+                        {!hasSearched ? (
+                          <TableRow>
+                            <TableCell
+                              colSpan={Math.max(getListingColumnCount(), 1)}
+                              className="py-10 text-center text-slate-400"
+                            >
+                              {buildListingInitialMessage(subTab)}
+                            </TableCell>
+                          </TableRow>
+                        ) : listingDataLoading ? (
                           <TableRow>
                             <TableCell
                               colSpan={Math.max(getListingColumnCount(), 1)}
@@ -1436,9 +2361,12 @@ export default function EmployeeManagementReportPage() {
                               <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                             </TableCell>
                           </TableRow>
-                        ) : employees.length ? (
-                          employees.map((employee, index) =>
-                            renderEmployeeRow(employee, index)
+                        ) : paginatedListingEmployees.length ? (
+                          paginatedListingEmployees.map((employee, index) =>
+                            renderEmployeeRow(
+                              employee,
+                              (page - 1) * itemsPerPage + index
+                            )
                           )
                         ) : (
                           <TableRow>
@@ -1458,91 +2386,6 @@ export default function EmployeeManagementReportPage() {
             </Card>
           </TabsContent>
         </Tabs>
-        </div>
-
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <Card className="border-slate-200 shadow-sm">
-            <CardHeader>
-              <CardTitle className="text-base">Lifecycle Status</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[240px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={report?.distributions.by_lifecycle_status || []}>
-                    <CartesianGrid
-                      stroke="#e2e8f0"
-                      strokeDasharray="3 3"
-                      vertical={false}
-                    />
-                    <XAxis dataKey="label" tickLine={false} axisLine={false} />
-                    <YAxis tickLine={false} axisLine={false} />
-                    <Tooltip />
-                    <Bar
-                      dataKey="total_employees"
-                      fill="#0f766e"
-                      radius={[6, 6, 0, 0]}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-slate-200 shadow-sm">
-            <CardHeader>
-              <CardTitle className="text-base">Gender Snapshot</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm text-slate-600">
-              <div className="flex items-center justify-between rounded-lg bg-slate-50 px-4 py-3">
-                <span>Male Employees</span>
-                <span className="font-semibold text-slate-900">
-                  {loading ? '-' : formatNumber(summary?.male_employees)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between rounded-lg bg-slate-50 px-4 py-3">
-                <span>Female Employees</span>
-                <span className="font-semibold text-slate-900">
-                  {loading ? '-' : formatNumber(summary?.female_employees)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between rounded-lg bg-slate-50 px-4 py-3">
-                <span>Unspecified</span>
-                <span className="font-semibold text-slate-900">
-                  {loading
-                    ? '-'
-                    : formatNumber(summary?.unspecified_gender_employees)}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-slate-200 shadow-sm">
-            <CardHeader>
-              <CardTitle className="text-base">Workforce Snapshot</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm text-slate-600">
-              <div className="flex items-center justify-between rounded-lg bg-slate-50 px-4 py-3">
-                <span>Confirmed Employees</span>
-                <span className="font-semibold text-slate-900">
-                  {loading ? '-' : formatNumber(summary?.confirmed_employees)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between rounded-lg bg-slate-50 px-4 py-3">
-                <span>On Probation</span>
-                <span className="font-semibold text-slate-900">
-                  {loading ? '-' : formatNumber(summary?.on_probation_employees)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between rounded-lg bg-slate-50 px-4 py-3">
-                <span>Serving Notice</span>
-                <span className="font-semibold text-slate-900">
-                  {loading
-                    ? '-'
-                    : formatNumber(summary?.serving_notice_employees)}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
         </div>
       </div>
     </div>
