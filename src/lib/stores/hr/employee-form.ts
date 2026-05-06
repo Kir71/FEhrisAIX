@@ -642,6 +642,8 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
 
         get().resetCurrentEmployee();
         set({ isSubmitting: false });
+      } else {
+        set({ isSubmitting: false });
       }
       return response;
     } catch (error) {

@@ -847,7 +847,8 @@ export default function AddEmployeePage() {
         toast.success('Success', { description: 'Employee and associated documents have been added successfully.' });
         router.push(`/${urlPrefix}/employee/${newEmployeeId}`);
       } else {
-        toast.error('Error', { description: 'Failed to save employee. Please try again.' });
+        const errMsg = (response.data as any)?.message || 'Failed to save employee. Please try again.';
+        toast.error('Error', { description: errMsg });
       }
     } catch {
       toast.error('Error', { description: 'Failed to save employee. Please try again.' });
@@ -1435,14 +1436,7 @@ export default function AddEmployeePage() {
                     </label>
                   </div>
 
-                  {ocrError && (
-                    <div className="flex items-start gap-3 p-3 bg-red-50 border border-red-200 rounded-lg">
-                      <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
-                      <div><p className="text-sm font-medium text-red-900">Error</p><p className="text-sm text-red-700">{ocrError}</p></div>
-                    </div>
-                  )}
-
-                  {ocrFile && !ocrError && (
+                  {ocrFile && (
                     <div className="flex items-center justify-between p-3 bg-blue-50 border border-blue-200 rounded-lg">
                       <div className="flex items-center gap-2">
                         <CheckCircle2 className="h-5 w-5 text-blue-600" />
@@ -1452,6 +1446,21 @@ export default function AddEmployeePage() {
                         </div>
                       </div>
                       <Button variant="outline" size="sm" onClick={() => { setOcrFile(null); setOcrExtractedData(null); setOcrMeta(null); setOcrSectionIssues(new Set()); resetCurrentEmployee(); }}>Remove</Button>
+                    </div>
+                  )}
+
+                  {ocrError && (
+                    <div className="flex items-start gap-3 p-3 bg-red-50 border border-red-200 rounded-lg">
+                      <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-red-900">OCR Failed</p>
+                        <p className="text-sm text-red-700">{ocrError}</p>
+                      </div>
+                      {ocrFile && (
+                        <Button size="sm" variant="outline" className="border-red-300 text-red-700 hover:bg-red-100 flex-shrink-0" onClick={() => handleProcessOcr()}>
+                          Retry
+                        </Button>
+                      )}
                     </div>
                   )}
 
