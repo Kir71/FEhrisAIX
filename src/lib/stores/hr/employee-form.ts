@@ -102,6 +102,7 @@ export interface EmployeeFormData {
   family: FamilyMember[];
 
   applicationFormFile?: File | null;
+  applicationFormExpiry?: string;
 
   leaveEntitlement?: {
     year: number;
@@ -183,6 +184,8 @@ const initialEmployeeData: EmployeeFormData = {
   taxNumber: '',
   tabungHajiNumber: '',
   asnbNumber: '',
+  applicationFormFile: null,
+  applicationFormExpiry: undefined,
 };
 
 export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
@@ -440,6 +443,7 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
           religion_id: findReligionId(employeeData.religion),
           marital_status_id: findMaritalStatusId(employeeData.maritalStatus),
           nationality_id: findNationalityId(employeeData.nationality),
+          place_of_birth: employeeData.placeOfBirth || null,
         },
         employmentInfo: {
           employment_type_id: findEmploymentTypeId(employeeData.employmentType),
@@ -450,17 +454,86 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
           region_id: findRegionId(employeeData.region),
           qualification_id:
             findQualificationId(employeeData.qualification) || null,
+          epf_no: employeeData.epfNumber || null,
+          socso_no: employeeData.socsoNumber || null,
+          tax_no: employeeData.taxNumber || null,
+          tabung_haji_no: employeeData.tabungHajiNumber || null,
+          asnb_no: employeeData.asnbNumber || null,
         },
         emergencyContacts,
-        documents: [],
       };
+
+      // Add document metadata if OCR file exists
+      // const ocrFile = (employeeData as any).applicationFormFile as File | undefined;
+      // const ocrFileExpiry = (employeeData as any).applicationFormExpiry as string | undefined;
+
+      // if (ocrFile) {
+      //   payload.documents = [
+      //     {
+      //       document_type: 'EMPLOYMENT_APPLICATION',
+      //       document_no: employeeData.employeeId || 'N/A',
+      //       issue_date: new Date().toISOString().split('T')[0],
+      //       expiry_date: ocrFileExpiry || null,
+      //       document_url: ocrFile.name,
+      //       notes: 'Uploaded from OCR interview form',
+      //     },
+      //   ];
+      //   console.log('[Employee Form] Documents added to payload:', payload.documents);
+      // } else {
+      //   console.log('[Employee Form] No OCR file found in form state');
+      // }
 
       if (employeeData.leaveEntitlement) {
         payload.leaveEntitlement = employeeData.leaveEntitlement;
       }
 
-      //console.log(' Payload being sent:', JSON.stringify(payload, null, 2));
+      // ── Data Completeness Validation ────────────────────────────────────────
+      const dataValidation = {
+        basicInfo: {
+          first_name: !!employeeData.first_name,
+          last_name: !!employeeData.last_name,
+          employeeId: !!employeeData.employeeId,
+          company: !!employeeData.company,
+          joined_date: !!employeeData.joined_date,
+        },
+        personalInfo: {
+          nric: !!employeeData.nric,
+          birthDate: !!employeeData.birthDate,
+          gender: !!employeeData.gender,
+          phone: !!employeeData.phone,
+          address: !!employeeData.address,
+          placeOfBirth: !!employeeData.placeOfBirth,
+        },
+        employmentInfo: {
+          region: !!employeeData.region,
+          branch: !!employeeData.branch,
+          department: !!employeeData.department,
+          jobTitle: !!employeeData.jobTitle,
+        },
+        demographicInfo: {
+          race: !!employeeData.race,
+          religion: !!employeeData.religion,
+          maritalStatus: !!employeeData.maritalStatus,
+        },
+        financialIds: {
+          epfNumber: !!employeeData.epfNumber,
+          socsoNumber: !!employeeData.socsoNumber,
+          taxNumber: !!employeeData.taxNumber,
+          tabungHajiNumber: !!employeeData.tabungHajiNumber,
+          asnbNumber: !!employeeData.asnbNumber,
+        },
+        relatedRecords: {
+          education: employeeData.education?.length > 0,
+          careerHistory: employeeData.careerHistory?.length > 0,
+          family: employeeData.family?.length > 0,
+          emergencyContact: !!employeeData.emergencyContactName,
+        },
+      };
 
+      console.log('[Employee Form] Data Completeness Check:', dataValidation);
+      console.log('[Employee Form] Payload being sent:', JSON.stringify(payload, null, 2));
+
+      // Just send JSON, no file
       const response = await createEmployeeCompleteProfile(payload);
 
       if (response.ok && response.data) {
@@ -548,14 +621,23 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
           try { await createFamilyMemberApi(employeeId, familyPayload); } catch { /* non-fatal */ }
         }
 
-        // ── Post-creation: application form document upload ───────────────────
+        // ── Post-creation: application form document upload ──────────────────
         if (employeeData.applicationFormFile) {
           try {
             const docFormData = new FormData();
             docFormData.append('document', employeeData.applicationFormFile);
             docFormData.append('document_type', 'EMPLOYMENT_APPLICATION');
+            docFormData.append('document_no', employeeData.employeeId || '');
+            docFormData.append('issue_date', new Date().toISOString().split('T')[0]);
+            if (employeeData.applicationFormExpiry) {
+              docFormData.append('expiry_date', employeeData.applicationFormExpiry);
+            }
+            docFormData.append('notes', 'Uploaded from OCR interview form');
             await uploadEmployeeDocumentApi(employeeId, docFormData);
-          } catch { /* non-fatal */ }
+          } catch {
+            // non-fatal — employee is created, document upload failure shouldn't roll back
+            console.warn('[saveEmployee] Document upload failed, but employee was created successfully');
+          }
         }
 
         get().resetCurrentEmployee();

@@ -55,7 +55,6 @@ import { useBranchStore } from '@/lib/stores/hr/branch';
 import { PhoneInput } from '@/components/custom/phone-input';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import { useLeaveTypeStore } from '@/lib/stores/hr/leave-types';
-import { useDocumentStore } from '@/lib/stores/hr/document';
 import {
   getInterviewForm,
   processInterviewOcr,
@@ -118,7 +117,6 @@ export default function AddEmployeePage() {
   const { branches, getAllBranches, loading: branchesLoading } = useBranchStore();
   const { managers, getManagersList, loading: managersLoading } = useEmployeeStore();
   const { leaveTypes, getAllLeaveTypes, loading: leaveTypesLoading } = useLeaveTypeStore();
-  const { uploadEmployeeDocument } = useDocumentStore();
 
   // ── Tab / section state ───────────────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState<'ocr' | 'manual'>('ocr');
@@ -443,6 +441,14 @@ export default function AddEmployeePage() {
 
       resetCurrentEmployee();
       populateFormFromOcr(response.data.extractedFields);
+
+      // Store the file NOW — the user goes straight to manual tab and never
+      // sees Step 3 / handleApplyOcrData, so we must persist it here.
+      updateCurrentEmployee({
+        applicationFormFile: ocrFile,
+        applicationFormExpiry: defaultDocExpiryStr,
+      } as any);
+
       setActiveTab('manual');
 
       const firstIssueSection = Array.from(issues)[0] || 'employment';
@@ -833,27 +839,8 @@ export default function AddEmployeePage() {
       if (response.ok) {
         const newEmployeeId: number = response.data.data.employee.basicInfo.id;
 
-        const appFile = (f as any).applicationFormFile as File | undefined;
-        if (appFile) {
-          try {
-            const docResponse = await uploadEmployeeDocument(newEmployeeId, {
-              document: appFile,
-              document_type: 'EMPLOYMENT_APPLICATION',
-              expiry_date: (f as any).applicationFormExpiry || defaultDocExpiryStr,
-              notes: 'Uploaded automatically from OCR interview form',
-            });
-
-            if (docResponse.ok) {
-              toast.success('Document uploaded', { description: 'Interview application form has been attached to the employee record.' });
-            } else {
-              toast.warning('Document upload failed', { description: 'Employee was saved but the interview form could not be attached. Please upload it manually from the Documents tab.' });
-            }
-          } catch {
-            toast.warning('Document upload failed', { description: 'Employee was saved but the interview form could not be attached. Please upload it manually from the Documents tab.' });
-          }
-        }
-
-        toast.success('Success', { description: 'Employee has been added successfully.' });
+        // Document is uploaded separately after employee creation via uploadEmployeeDocumentAp
+        toast.success('Success', { description: 'Employee and associated documents have been added successfully.' });
         router.push(`/${urlPrefix}/employee/${newEmployeeId}`);
       } else {
         toast.error('Error', { description: 'Failed to save employee. Please try again.' });
