@@ -1102,9 +1102,9 @@ export default function AttendanceManagementPage() {
     [employeeIdLookup, employeeNoLookup, summaryReport.detailItems]
   );
 
-  const listingPunchRows = useMemo(
+  const listingPunchRows = useMemo<ListingPunchRow[]>(
     () =>
-      listingRecords.flatMap((record, recordIndex) => {
+      listingRecords.flatMap<ListingPunchRow>((record, recordIndex) => {
         const totalPunches = getTotalPunchCount(record);
 
         if (record.allPunches.length === 0) {
@@ -1114,7 +1114,7 @@ export default function AttendanceManagementPage() {
               rawPunch: null,
               totalPunches,
               record,
-            } satisfies ListingPunchRow,
+            },
           ];
         }
 
@@ -1123,7 +1123,7 @@ export default function AttendanceManagementPage() {
           rawPunch: punch,
           totalPunches,
           record,
-        })) satisfies ListingPunchRow[];
+        }));
       }),
     [listingRecords]
   );
