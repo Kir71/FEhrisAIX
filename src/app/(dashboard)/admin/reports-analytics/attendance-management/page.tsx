@@ -80,13 +80,6 @@ interface AttendanceRecord {
   allPunches: string[];
 }
 
-interface ListingPunchRow {
-  key: string;
-  rawPunch: string | null;
-  totalPunches: number;
-  record: AttendanceRecord;
-}
-
 interface SummaryNode {
   key: string;
   label: string;
@@ -208,7 +201,15 @@ const synthesizeRecordsForDateRange = (
   });
 };
 
-const getTotalPunchCount = (record: AttendanceRecord) => {
+const getSlotPunchesForRecord = (
+  record: AttendanceRecord,
+  slotKey: string
+) =>
+  record.allPunches.filter(
+    (punch) => getSlotKeyForMinutes(parseTimeStringToMinutes(punch)) === slotKey
+  );
+
+const getPunchCountForRecord = (record: AttendanceRecord) => {
   if (record.status === 'Absent' || record.status === 'On Leave') {
     return 0;
   }
@@ -1102,32 +1103,6 @@ export default function AttendanceManagementPage() {
     [employeeIdLookup, employeeNoLookup, summaryReport.detailItems]
   );
 
-  const listingPunchRows = useMemo<ListingPunchRow[]>(
-    () =>
-      listingRecords.flatMap<ListingPunchRow>((record, recordIndex) => {
-        const totalPunches = getTotalPunchCount(record);
-
-        if (record.allPunches.length === 0) {
-          return [
-            {
-              key: `${record.employeeId}-${record.workDate}-empty-${recordIndex}`,
-              rawPunch: null,
-              totalPunches,
-              record,
-            },
-          ];
-        }
-
-        return record.allPunches.map((punch, punchIndex) => ({
-          key: `${record.employeeId}-${record.workDate}-${punch}-${punchIndex}`,
-          rawPunch: punch,
-          totalPunches,
-          record,
-        }));
-      }),
-    [listingRecords]
-  );
-
   const summaryMetrics = useMemo(() => {
     const cards = summaryReport.summaryCards;
     const total = summaryRecords.length || cards?.total_records || 1;
@@ -1275,32 +1250,43 @@ export default function AttendanceManagementPage() {
   };
 
   const handleExportListing = () => {
-    if (listingPunchRows.length === 0) {
+    if (listingRecords.length === 0) {
       toast.error('No attendance records available to export');
       return;
     }
 
     const workbook = XLSX.utils.book_new();
-    const rows = listingPunchRows.map((row) => ({
-      'Employee No': row.record.employeeNo,
-      Date: formatDisplayDate(row.record.workDate),
-      Day: formatDayName(row.record.workDate),
-      Status: row.record.status,
-      'Raw Punches': row.rawPunch ? formatPunchDisplay(row.rawPunch) : '-',
-      Hours:
-        row.record.status === 'Absent' || row.record.status === 'On Leave'
+    const rows = listingRecords.map((record) => {
+      const row: Record<string, string | number> = {
+        'Employee No': record.employeeNo,
+        Date: formatDisplayDate(record.workDate),
+        Day: formatDayName(record.workDate),
+        Branch: record.branchName,
+        Division: record.divisionName,
+        Department: record.departmentName,
+      };
+
+      SLOT_DEFINITIONS.forEach((slot) => {
+        const slotPunches = getSlotPunchesForRecord(record, slot.key);
+        row[slot.label] =
+          slotPunches.length > 0
+            ? slotPunches.map((punch) => formatPunchDisplay(punch)).join(', ')
+            : '-';
+      });
+
+      row.Hours =
+        record.status === 'Absent' || record.status === 'On Leave'
           ? '-'
-          : formatDuration(row.record.workMinutes),
-      'Hours Short':
-        row.record.status === 'On Leave'
+          : formatDuration(record.workMinutes);
+      row['Hours Short'] =
+        record.status === 'On Leave'
           ? '-'
-          : formatDuration(row.record.hoursShortMinutes),
-      OT:
-        row.record.status === 'Absent' || row.record.status === 'On Leave'
-          ? '-'
-          : formatDuration(row.record.otMinutes),
-      'Suggest Action': row.record.suggestAction,
-    }));
+          : formatDuration(record.hoursShortMinutes);
+      row['Total Punches'] = getPunchCountForRecord(record);
+      row['Suggest Action'] = record.suggestAction;
+
+      return row;
+    });
 
     const worksheet = XLSX.utils.json_to_sheet(rows);
     worksheet['!cols'] = buildWorksheetColumnWidths(rows);
@@ -2045,7 +2031,7 @@ export default function AttendanceManagementPage() {
                               Loading attendance records…
                             </td>
                           </tr>
-                        ) : listingPunchRows.length === 0 ? (
+                        ) : listingRecords.length === 0 ? (
                           <tr>
                             <td
                               colSpan={5 + SLOT_DEFINITIONS.length + 4}
@@ -2055,17 +2041,14 @@ export default function AttendanceManagementPage() {
                             </td>
                           </tr>
                         ) : (
-                          listingPunchRows.map((row, index) => {
-                            const { record, rawPunch, totalPunches } = row;
+                          listingRecords.map((record, index) => {
                             const isAbsentOrLeave =
                               record.status === 'Absent' || record.status === 'On Leave';
-                            const rawPunchSlotKey = getSlotKeyForMinutes(
-                              parseTimeStringToMinutes(rawPunch)
-                            );
+                            const totalPunches = getPunchCountForRecord(record);
 
                             return (
                               <tr
-                                key={row.key}
+                                key={`${record.employeeId}-${record.workDate}`}
                                 className={cn(
                                   'border-b border-slate-100 transition-colors hover:bg-slate-50/60',
                                   index % 2 === 0 ? 'bg-white' : 'bg-slate-50/30'
@@ -2121,7 +2104,8 @@ export default function AttendanceManagementPage() {
 
                                 {/* Time-slot columns */}
                                 {SLOT_DEFINITIONS.map((slot) => {
-                                  const hasPunch = rawPunchSlotKey === slot.key && !!rawPunch;
+                                  const slotPunches = getSlotPunchesForRecord(record, slot.key);
+                                  const hasPunch = slotPunches.length > 0;
 
                                   return (
                                     <td
@@ -2134,8 +2118,12 @@ export default function AttendanceManagementPage() {
                                       )}
                                     >
                                       {hasPunch ? (
-                                        <div className="text-[10px] leading-tight">
-                                          {formatPunchDisplay(rawPunch)}
+                                        <div className="space-y-1 text-[10px] leading-tight">
+                                          {slotPunches.map((punch, punchIndex) => (
+                                            <div key={`${slot.key}-${punch}-${punchIndex}`}>
+                                              {formatPunchDisplay(punch)}
+                                            </div>
+                                          ))}
                                         </div>
                                       ) : (
                                         <span className="text-[10px]">-</span>
