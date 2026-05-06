@@ -558,7 +558,7 @@ export default function StaffStatusPage() {
                         <TableHead>Total Days</TableHead>
                       )}
                       {visibleColumns.leaveDurations && (
-                        <TableHead>Durations</TableHead>
+                        <TableHead>Duration</TableHead>
                       )}
                       {visibleColumns.startDate && (
                         <TableHead>Start Date</TableHead>

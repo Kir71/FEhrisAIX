@@ -2,6 +2,7 @@
 
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   ChevronLeft,
   ChevronRight,
@@ -87,6 +88,7 @@ const emptyStateForm = { name: '', code: '', country_id: '', is_active: true };
 const emptyCityForm = { name: '', code: '', state_id: '', is_active: true };
 
 export default function LocationPage() {
+  const searchParams = useSearchParams();
   const { countries, states, cities, isLoading, getFnCountries, getFnStates, getFnCities } = useRefStore();
 
   const [activeTab, setActiveTab] = useState<TabType>('country');
@@ -110,6 +112,13 @@ export default function LocationPage() {
   const [countryFormData, setCountryFormData] = useState({ ...emptyCountryForm });
   const [stateFormData, setStateFormData] = useState({ ...emptyStateForm });
   const [cityFormData, setCityFormData] = useState({ ...emptyCityForm });
+
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab === 'country' || tab === 'state' || tab === 'cities') {
+      setActiveTab(tab);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     getFnCountries();

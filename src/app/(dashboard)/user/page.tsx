@@ -545,8 +545,8 @@ export default function HRISHomepage() {
                           <p className="text-xs text-muted-foreground">
                             {formatDate(request.start_date)} -{' '}
                             {formatDate(request.end_date)} (
-                            {Number(request.total_days)}{' '}
-                            {Number(request.total_days) === 1 ? 'day' : 'days'})
+                            {(request.total_days)} Days{' '}
+                            ({formatDayType(request.days?.[0]?.day_type)})
                           </p>
                           <p className="text-xs text-muted-foreground">
                             Submitted: {formatDate(request.applied_at)}
