@@ -8,8 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useCityModal } from "@/hooks/useCityModal";
-import { CityModal } from "@/components/ui/citymodal";
 import {
   Popover,
   PopoverContent,
@@ -23,7 +21,7 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command';
-import { ArrowLeft, Loader2, Check, ChevronsUpDown,Plus } from 'lucide-react';
+import { ArrowLeft, Loader2, Check, ChevronsUpDown, Plus } from 'lucide-react';
 import { useEmployeeStore } from '@/lib/stores/employee/employee-store';
 import { useRefStore } from '@/lib/stores/ref';
 import { toast } from 'sonner';
@@ -40,8 +38,6 @@ export default function EditAddressPage() {
     completeProfile,
     loading,
   } = useEmployeeStore();
-
-  const cityModal = useCityModal();
 
   const {
     countries,
@@ -328,16 +324,18 @@ export default function EditAddressPage() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label>City</Label>
-                    {/* <Button
+                    <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={cityModal.open}
+                      onClick={() =>
+                        router.push(`${urlPrefix}/hr-configuration/location?tab=cities`)
+                      }
                       className="h-4 px-2 text-xs gap-1"
                     >
                       <Plus className="h-5 w-4" />
                       Add
-                    </Button> */}
+                    </Button>
                   </div>
                   <ComboBox
                     items={getFilteredCities()}
@@ -355,20 +353,6 @@ export default function EditAddressPage() {
                   />
                 </div>
               </div>
-              {/* <CityModal
-                isOpen={cityModal.isOpen}
-                onClose={cityModal.close}
-                form={cityModal.form}
-                setForm={cityModal.setForm}
-                cityList={cityModal.cityList}
-                editIndex={cityModal.editIndex}
-                onSave={cityModal.handleSave}
-                onEdit={cityModal.handleEdit}
-                onDelete={cityModal.handleDelete}
-                stateList={states}
-                onSuccess={async () => await getFnCities()}
-              /> */}
-
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="postcode">Postcode</Label>
