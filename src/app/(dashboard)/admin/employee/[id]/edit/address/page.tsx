@@ -149,7 +149,7 @@ export default function EditAddressPage() {
     fetchCountries();
     getFnStates();
     getFnCities();
-  }, []);
+  }, [fetchCountries, getFnStates, getFnCities]);
 
   useEffect(() => {
     if (params.id) {
@@ -222,7 +222,7 @@ export default function EditAddressPage() {
             response.data?.message || 'Failed to update address information.',
         });
       }
-    } catch (error) {
+    } catch {
       toast.error('Error', {
         description: 'An unexpected error occurred.',
       });
@@ -324,7 +324,7 @@ export default function EditAddressPage() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label>City</Label>
-                    <Button
+                    {/* <Button
                       type="button"
                       variant="outline"
                       size="sm"
@@ -335,7 +335,7 @@ export default function EditAddressPage() {
                     >
                       <Plus className="h-5 w-4" />
                       Add
-                    </Button>
+                    </Button> */}
                   </div>
                   <ComboBox
                     items={getFilteredCities()}

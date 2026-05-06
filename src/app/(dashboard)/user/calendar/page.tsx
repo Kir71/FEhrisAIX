@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -17,7 +16,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CalendarIcon,
-  ArrowLeft,
   User,
 } from 'lucide-react';
 import { useCalendarMaintenanceStore } from '@/lib/stores/hr/calendar-maintenance';
@@ -44,7 +42,7 @@ interface CalendarEvent {
   date: string;
   time: string;
   type: EventType;
-  holidayType?: string;
+  holidayType?: string | number;
   description?: string;
   leaveData?: {
     leave_application_id: number;
@@ -75,7 +73,6 @@ interface CalendarEvent {
 }
 
 export default function CalendarPage() {
-  const router = useRouter();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(
     null
@@ -86,13 +83,9 @@ export default function CalendarPage() {
 
   const { employeeRole } = useRoleStore();
 
-  const { holidays, selectedHoliday, getAllHolidays, getHolidayById, loading } =
+  const { holidays, selectedHoliday, getAllHolidays, getHolidayById } =
     useCalendarMaintenanceStore();
-  const {
-    staffStatus,
-    getStaffStatus,
-    loading: staffLoading,
-  } = useStaffStatusStore();
+  const { staffStatus, getStaffStatus } = useStaffStatusStore();
   const { completeProfile, getEmployeeCompleteProfile } = useEmployeeStore();
   const { userDetails } = useAuthStore();
   const { celebrations, getCelebrationsByBranch } = useCelebrationsStore();
@@ -128,7 +121,7 @@ export default function CalendarPage() {
     }
   }, [selectedBranchId, getStaffStatus, getCelebrationsByBranch]);
 
-  const holidayEvents: any[] = holidays.map((holiday) => ({
+  const holidayEvents: CalendarEvent[] = holidays.map((holiday) => ({
     id: holiday.id,
     title: holiday.holiday_name,
     date: holiday.holiday_date,
@@ -339,10 +332,6 @@ export default function CalendarPage() {
     }
   };
 
-  const handleBack = () => {
-    router.push('/user');
-  };
-
   useEffect(() => {
     if (
       employeeRole?.role_code === 'HR' ||
@@ -495,7 +484,9 @@ export default function CalendarPage() {
                           {event.title}
                         </div>
                         <div className="truncate text-[10px] opacity-75">
-                          {event.time}
+                          {event.type === 'leave' && event.leaveData
+                            ? `${event.time} (${event.leaveData.total_leave_days} Days)(${formatDayType(event.leaveData.day_types)})`
+                            : event.time}
                         </div>
                       </button>
                     ))}

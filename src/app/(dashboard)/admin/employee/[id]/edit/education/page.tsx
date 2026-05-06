@@ -125,7 +125,7 @@ export default function EditEducationPage() {
             response.data?.message || 'Failed to update education history.',
         });
       }
-    } catch (error) {
+    } catch {
       toast.error('Error', {
         description: 'An unexpected error occurred.',
       });
