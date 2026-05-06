@@ -485,7 +485,7 @@ export default function CalendarPage() {
                         </div>
                         <div className="truncate text-[10px] opacity-75">
                           {event.type === 'leave' && event.leaveData
-                            ? `${event.time} (${event.leaveData.total_leave_days} Days)(${formatDayType(event.leaveData.day_types)})`
+                            ? `${event.time} (${formatDayType(event.leaveData.day_types)})`
                             : event.time}
                         </div>
                       </button>

@@ -2,7 +2,7 @@
 
 import type React from 'react';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -27,6 +27,8 @@ export default function NewEducationPage() {
   const { countries, qualifications, getFnCountries, getFnQualifications } =
     useRefStore();
   const [submitting, setSubmitting] = useState(false);
+  const qualificationRef = useRef<HTMLSelectElement>(null);
+  const countryRequiredRef = useRef<HTMLInputElement>(null);
 
   const [formData, setFormData] = useState({
     institution_name: '',
@@ -48,6 +50,18 @@ export default function NewEducationPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const form = e.currentTarget as HTMLFormElement;
+
+    if (qualificationRef.current) {
+      qualificationRef.current.setCustomValidity(
+        formData.qualification_id ? '' : 'Please fill out this field.'
+      );
+    }
+    if (countryRequiredRef.current) {
+      countryRequiredRef.current.setCustomValidity(
+        formData.country_id ? '' : 'Please fill out this field.'
+      );
+    }
+
     if (!form.checkValidity()) {
       form.reportValidity();
       return;
@@ -155,28 +169,37 @@ export default function NewEducationPage() {
                       ))}
                     </SelectContent>
                   </Select>
+                  <input
+                    ref={countryRequiredRef}
+                    tabIndex={-1}
+                    autoComplete="off"
+                    className="sr-only pointer-events-none absolute"
+                    value={formData.country_id}
+                    onChange={() => {}}
+                    required
+                    aria-hidden="true"
+                  />
                 </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="qualification_id">Qualification <span className="text-red-500">*</span></Label>
-                  <Select
+                  <select
+                    id="qualification_id"
+                    ref={qualificationRef}
                     value={formData.qualification_id}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, qualification_id: value })
+                    onChange={(e) =>
+                      setFormData({ ...formData, qualification_id: e.target.value })
                     }
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                     required
                   >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select qualification" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {qualifications.map((qual) => (
-                        <SelectItem key={qual.id} value={qual.id.toString()}>
-                          {qual.description}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    <option value="">Select qualification</option>
+                    {qualifications.map((qual) => (
+                      <option key={qual.id} value={qual.id.toString()}>
+                        {qual.description}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="space-y-2">
