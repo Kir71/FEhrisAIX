@@ -13,6 +13,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useRefStore } from '@/lib/stores/ref';
 import { toast } from 'sonner';
@@ -207,25 +214,24 @@ export default function EditEducationPage() {
 
                 <div className="space-y-2">
                   <Label htmlFor="qualification_id">Qualification <span className="text-red-500">*</span></Label>
-                  <select
-                    id="qualification_id"
+                  <Select
                     value={formData.qualification_id}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        qualification_id: e.target.value,
-                      })
+                    onValueChange={(value) =>
+                      setFormData({ ...formData, qualification_id: value })
                     }
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                     required
                   >
-                    <option value="">Select a qualification</option>
-                    {qualifications.map((qualification) => (
-                      <option key={qualification.id} value={qualification.id}>
-                        {qualification.description} ({qualification.level})
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select qualification" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {qualifications.map((qual) => (
+                        <SelectItem key={qual.id} value={qual.id.toString()}>
+                          {qual.description}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="space-y-2">

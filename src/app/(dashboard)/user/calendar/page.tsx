@@ -60,7 +60,7 @@ interface CalendarEvent {
     leave_status_type: string;
     backup_person_name: string | null;
     backup_person_no: string | null;
-    day_type: string;
+    day_types: string;
   };
   celebrationData?: {
     employee_no: string;
@@ -174,7 +174,7 @@ export default function CalendarPage() {
             leave_status_type: leave.leave_status_type,
             backup_person_name: leave.backup_person_name,
             backup_person_no: leave.backup_person_no,
-            day_type: leave.day_type,
+            day_types: leave.day_types,
           },
         });
       }
@@ -536,7 +536,7 @@ export default function CalendarPage() {
                     day: 'numeric',
                     year: 'numeric',
                   })}
-                  {''} ({formatDayType(selectedEvent.leaveData.day_type)})
+                  {''} ({formatDayType(selectedEvent.leaveData.day_types)})
                 </span>
               ) : (
                 selectedEvent?.date &&

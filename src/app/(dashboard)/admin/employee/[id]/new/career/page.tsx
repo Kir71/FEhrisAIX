@@ -360,7 +360,7 @@ export default function NewCareerHistoryPage() {
                     <div className="space-y-2">
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1">
-                          <Label htmlFor="start_salary">Start Salary</Label>
+                          <Label htmlFor="start_salary">Start Salary (When Joined)</Label>
                           <Input
                             id="start_salary"
                             value={formData.start_salary}
@@ -373,7 +373,7 @@ export default function NewCareerHistoryPage() {
 
                         {/* End Salary */}
                         <div className="space-y-1">
-                          <Label htmlFor="end_salary">End Salary</Label>
+                          <Label htmlFor="end_salary">End Salary (When Resigned)</Label>
                           <Input
                             id="end_salary"
                             value={formData.end_salary}
@@ -455,7 +455,7 @@ export default function NewCareerHistoryPage() {
                         onChange={(e) =>
                           setFormData({ ...formData, branch_external: e.target.value, branch_id: "" }) // clear the other
                         }
-                        placeholder="Enter department"
+                        placeholder="Enter branch"
                       />
                     </div>
 
@@ -481,7 +481,7 @@ export default function NewCareerHistoryPage() {
                               }) : '';
                               setFormData({ ...formData, start_salary: formatted });
                             }}
-                            placeholder="0.00"
+                            placeholder="Enter your start salary"
                           />
                         </div>
                         <div className="space-y-1">
@@ -503,7 +503,7 @@ export default function NewCareerHistoryPage() {
                               }) : '';
                               setFormData({ ...formData, end_salary: formatted });
                             }}
-                            placeholder="0.00"
+                            placeholder="Enter your end salary"
                           />
                         </div>
                       </div>

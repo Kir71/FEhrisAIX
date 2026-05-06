@@ -434,7 +434,7 @@ export default function EditCareerHistoryPage() {
                               }) : '';
                               setFormData({ ...formData, start_salary: formatted });
                             }}
-                            placeholder="0.00"
+                            placeholder="Enter your start salary"
                           />
                         </div>
                         <div className="space-y-1">
@@ -456,7 +456,7 @@ export default function EditCareerHistoryPage() {
                               }) : '';
                               setFormData({ ...formData, end_salary: formatted });
                             }}
-                            placeholder="0.00"
+                            placeholder="Enter your end salary"
                           />
                         </div>
                       </div>
@@ -531,7 +531,7 @@ export default function EditCareerHistoryPage() {
                         onChange={(e) =>
                           setFormData({ ...formData, branch_external: e.target.value, branch_id: "" }) // clear the other
                         }
-                        placeholder="Enter department"
+                        placeholder="Enter branch"
                       />
                     </div>
 
@@ -557,7 +557,7 @@ export default function EditCareerHistoryPage() {
                               }) : '';
                               setFormData({ ...formData, start_salary: formatted });
                             }}
-                            placeholder="0.00"
+                            placeholder="Enter your start salary"
                           />
                         </div>
                         <div className="space-y-1">
@@ -579,7 +579,7 @@ export default function EditCareerHistoryPage() {
                               }) : '';
                               setFormData({ ...formData, end_salary: formatted });
                             }}
-                            placeholder="0.00"
+                            placeholder="Enter your end salary"
                           />
                         </div>
                       </div>

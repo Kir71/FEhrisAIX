@@ -111,6 +111,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useDocumentStore } from '@/lib/stores/hr/document';
 import { formatDateTime } from '@/components/utils/formatDateTime';
+import { formatDayType } from '@/components/utils/dayTypeFormat';
 
 // Constants
 const DOCUMENTS_PER_PAGE = 10;
@@ -2025,6 +2026,8 @@ export default function EmployeeDetailPage() {
                           <TableRow>
                             <TableHead>Status</TableHead>
                             <TableHead>Leave Type</TableHead>
+                            <TableHead>Total Days</TableHead>
+                            <TableHead>Duration</TableHead>
                             <TableHead>
                               <Button
                                 variant="ghost"
@@ -2060,6 +2063,12 @@ export default function EmployeeDetailPage() {
                                 </TableCell>
                                 <TableCell className="font-medium">
                                   {leave.leave_type_name}
+                                </TableCell>
+                                <TableCell>
+                                  {(leave.total_days)} Days
+                                </TableCell>
+                                <TableCell>
+                                  {formatDayType(leave.days?.[0]?.day_type)}
                                 </TableCell>
                                 <TableCell>
                                   {formatDate(leave.start_date)}

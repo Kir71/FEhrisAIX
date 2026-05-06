@@ -591,6 +591,9 @@ export default function LeaveStatusPage() {
                       <TableHead>Leave Type</TableHead>
                     )}
                     {visibleColumns.duration && (
+                      <TableHead>Total Days</TableHead>
+                    )}
+                    {visibleColumns.duration && (
                       <TableHead>Duration</TableHead>
                     )}
                     {visibleColumns.startDate && (
@@ -649,7 +652,12 @@ export default function LeaveStatusPage() {
                         )}
                         {visibleColumns.duration && (
                           <TableCell className="font-medium">
-                            {request.total_days} Days ({formatDayType(request.days[0]?.day_type)})
+                            {request.total_days} Days 
+                          </TableCell>
+                        )}
+                        {visibleColumns.duration && (
+                          <TableCell className="font-medium">
+                            {formatDayType(request.days?.[0]?.day_type)}
                           </TableCell>
                         )}
                         {visibleColumns.startDate && (

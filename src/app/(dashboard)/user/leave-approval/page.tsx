@@ -979,7 +979,10 @@ export default function LeaveApprovalPage() {
                     <TableHead>Leave Type</TableHead>
                   )}
                   {visibleColumns.duration && (
-                    <TableHead>Leave Duration</TableHead>
+                    <TableHead>Total Days</TableHead>
+                  )}
+                  {visibleColumns.duration && (
+                    <TableHead>Duration</TableHead>
                   )}
                   {visibleColumns.startDate && (
                     <TableHead>
@@ -1052,6 +1055,9 @@ export default function LeaveApprovalPage() {
                       </TableCell>
                       {visibleColumns.leaveType && (
                         <TableCell>{request.leave_type_name}</TableCell>
+                      )}
+                      {visibleColumns.duration && (
+                        <TableCell>{request.total_days} Days </TableCell>
                       )}
                       {visibleColumns.duration && (
                         <TableCell>{formatDayType(request.days[0]?.day_type)}</TableCell>

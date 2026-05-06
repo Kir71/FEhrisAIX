@@ -555,7 +555,10 @@ export default function StaffStatusPage() {
                         <TableHead>Leave Type</TableHead>
                       )}
                       {visibleColumns.leaveDurations && (
-                        <TableHead>Leave Durations</TableHead>
+                        <TableHead>Total Days</TableHead>
+                      )}
+                      {visibleColumns.leaveDurations && (
+                        <TableHead>Durations</TableHead>
                       )}
                       {visibleColumns.startDate && (
                         <TableHead>Start Date</TableHead>
@@ -618,7 +621,10 @@ export default function StaffStatusPage() {
                             </TableCell>
                           )}
                           {visibleColumns.leaveDurations && (
-                            <TableCell>{staff.total_leave_days} Days ({formatDayType(staff.day_type)})</TableCell>
+                            <TableCell>{staff.total_leave_days} Days</TableCell>
+                          )}
+                          {visibleColumns.leaveDurations && (
+                            <TableCell>{formatDayType(staff.day_types)}</TableCell>
                           )}
                           {visibleColumns.startDate && (
                             <TableCell>{formatDate(staff.start_date)}</TableCell>

@@ -1,5 +1,7 @@
 export const formatDayType = (dayType: string) => {
-  switch (dayType) {
+  if (!dayType) return '-';
+  const baseType = dayType.split(',')[0].trim();
+  switch (baseType) {
     case 'full_day':
       return 'Full Day';
     case 'half_day_am':
@@ -7,6 +9,6 @@ export const formatDayType = (dayType: string) => {
     case 'half_day_pm':
       return 'Half Day (PM)';
     default:
-      return dayType;
+      return baseType;
   }
 };

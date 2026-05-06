@@ -24,7 +24,7 @@ export interface LeaveRecord {
   leave_status_description: string;
   total_leave_days: string;
   img_url: string;
-  day_type: string;
+  day_types: string;
   leave_status_type: string;
   
 }

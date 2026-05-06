@@ -43,7 +43,17 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useRefStore } from '@/lib/stores/ref/index';
-import { createCity, deleteCity } from '@/services/api/city';
+import {
+  createCity,
+  createCountry,
+  createState,
+  deleteCity,
+  deleteCountry,
+  deleteState,
+  updateCity,
+  updateCountry,
+  updateState,
+} from '@/services/api/city';
 
 interface CountryItem {
   id: number;
@@ -234,20 +244,71 @@ export default function LocationPage() {
 
   const handleCountrySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast.info('Info', {
-      description: editingCountry
-        ? 'Country update API is not available yet.'
-        : 'Country create API is not available yet.',
-    });
+
+    try {
+      const payload = {
+        name: countryFormData.name,
+        code: countryFormData.code || undefined,
+        phone_code: countryFormData.phone_code || undefined,
+        is_active: countryFormData.is_active,
+      };
+
+      const response = editingCountry
+        ? await updateCountry(editingCountry.id, payload)
+        : await createCountry(payload);
+
+      if (!response.ok) {
+        toast.error('Error', {
+          description: `Failed to ${editingCountry ? 'update' : 'create'} country.`,
+        });
+        return;
+      }
+
+      await getFnCountries();
+      toast.success('Success', {
+        description: `Country ${editingCountry ? 'updated' : 'created'} successfully.`,
+      });
+      resetCountryForm();
+    } catch {
+      toast.error('Error', { description: 'An error occurred. Please try again.' });
+    }
   };
 
   const handleStateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast.info('Info', {
-      description: editingState
-        ? 'State update API is not available yet.'
-        : 'State create API is not available yet.',
-    });
+
+    if (!stateFormData.country_id) {
+      toast.error('Error', { description: 'Please select country first.' });
+      return;
+    }
+
+    try {
+      const payload = {
+        name: stateFormData.name,
+        code: stateFormData.code || undefined,
+        country_id: Number.parseInt(stateFormData.country_id),
+        is_active: stateFormData.is_active,
+      };
+
+      const response = editingState
+        ? await updateState(editingState.id, payload)
+        : await createState(payload);
+
+      if (!response.ok) {
+        toast.error('Error', {
+          description: `Failed to ${editingState ? 'update' : 'create'} state.`,
+        });
+        return;
+      }
+
+      await getFnStates();
+      toast.success('Success', {
+        description: `State ${editingState ? 'updated' : 'created'} successfully.`,
+      });
+      resetStateForm();
+    } catch {
+      toast.error('Error', { description: 'An error occurred. Please try again.' });
+    }
   };
 
   const handleCitySubmit = async (e: React.FormEvent) => {
@@ -258,28 +319,30 @@ export default function LocationPage() {
       return;
     }
 
-    if (editingCity) {
-      toast.info('Info', {
-        description: 'City update API is not available yet. Please create a new city entry.',
-      });
-      return;
-    }
-
     try {
-      const response = await createCity({
+      const payload = {
         state_id: Number.parseInt(cityFormData.state_id),
         name: cityFormData.name,
         code: cityFormData.code || undefined,
+        city_code: cityFormData.code || undefined,
         is_active: cityFormData.is_active,
-      });
+      };
+
+      const response = editingCity
+        ? await updateCity(editingCity.id, payload)
+        : await createCity(payload);
 
       if (!response.ok) {
-        toast.error('Error', { description: 'Failed to create city. Please try again.' });
+        toast.error('Error', {
+          description: `Failed to ${editingCity ? 'update' : 'create'} city. Please try again.`,
+        });
         return;
       }
 
       await getFnCities();
-      toast.success('Success', { description: 'City created successfully.' });
+      toast.success('Success', {
+        description: `City ${editingCity ? 'updated' : 'created'} successfully.`,
+      });
       resetCityForm();
     } catch {
       toast.error('Error', { description: 'An error occurred. Please try again.' });
@@ -287,16 +350,6 @@ export default function LocationPage() {
   };
 
   const handleDelete = async (id: number) => {
-    if (activeTab === 'country') {
-      toast.info('Info', { description: 'Country delete API is not available yet.' });
-      return;
-    }
-
-    if (activeTab === 'state') {
-      toast.info('Info', { description: 'State delete API is not available yet.' });
-      return;
-    }
-
     setDeleteId(id);
   };
 
@@ -304,16 +357,29 @@ export default function LocationPage() {
     if (!deleteId) return;
 
     try {
-      const response = await deleteCity(deleteId);
+      const response =
+        activeTab === 'country'
+          ? await deleteCountry(deleteId)
+          : activeTab === 'state'
+            ? await deleteState(deleteId)
+            : await deleteCity(deleteId);
       if (!response.ok) {
-        toast.error('Error', { description: 'Failed to delete city.' });
+        toast.error('Error', { description: `Failed to delete ${label.toLowerCase()}.` });
         return;
       }
-      await getFnCities();
-      toast.success('Success', { description: 'City deleted successfully.' });
+
+      if (activeTab === 'country') {
+        await getFnCountries();
+      } else if (activeTab === 'state') {
+        await getFnStates();
+      } else {
+        await getFnCities();
+      }
+
+      toast.success('Success', { description: `${label} deleted successfully.` });
       setDeleteId(null);
     } catch {
-      toast.error('Error', { description: 'Failed to delete city. Please try again.' });
+      toast.error('Error', { description: 'Failed to delete item. Please try again.' });
     }
   };
 
@@ -546,7 +612,7 @@ export default function LocationPage() {
           <form id="country-form" onSubmit={handleCountrySubmit} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="country-name">Country *</Label>
+                <Label htmlFor="country-name">Country <span className="text-red-500">*</span></Label>
                 <Input
                   id="country-name"
                   required
@@ -555,7 +621,7 @@ export default function LocationPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="country-code">Code</Label>
+                <Label htmlFor="country-code">Code <span className="text-red-500">*</span></Label>
                 <Input
                   id="country-code"
                   value={countryFormData.code}
@@ -596,7 +662,7 @@ export default function LocationPage() {
           <form id="state-form" onSubmit={handleStateSubmit} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="state-name">State *</Label>
+                <Label htmlFor="state-name">State <span className="text-red-500">*</span></Label>
                 <Input
                   id="state-name"
                   required
@@ -605,7 +671,7 @@ export default function LocationPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="state-code">Code</Label>
+                <Label htmlFor="state-code">Code <span className="text-red-500">*</span></Label>
                 <Input
                   id="state-code"
                   value={stateFormData.code}
@@ -658,7 +724,7 @@ export default function LocationPage() {
           <form id="cities-form" onSubmit={handleCitySubmit} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="city-name">Cities *</Label>
+                <Label htmlFor="city-name">Cities <span className="text-red-500">*</span></Label>
                 <Input
                   id="city-name"
                   type="text"
@@ -669,7 +735,7 @@ export default function LocationPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="city-code">Code</Label>
+                <Label htmlFor="city-code">Code </Label>
                 <Input
                   id="city-code"
                   type="text"
@@ -721,9 +787,9 @@ export default function LocationPage() {
       <AlertDialog open={deleteId !== null} onOpenChange={(open) => !open && setDeleteId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete city?</AlertDialogTitle>
+            <AlertDialogTitle>Delete {label.toLowerCase()}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action will remove the selected city. This cannot be undone.
+              This action will remove the selected {label.toLowerCase()}. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
