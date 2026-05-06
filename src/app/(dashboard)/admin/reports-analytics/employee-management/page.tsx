@@ -19,6 +19,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -149,6 +150,9 @@ const parseEmployeeDate = (value?: string | null) => {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 };
 
+const getMonthEndDate = (year: number, monthIndex: number) =>
+  new Date(year, monthIndex + 1, 0, 23, 59, 59, 999);
+
 const getEmployeeDateForField = (
   employee: EmployeeManagementEmployeeItem,
   field: ListingDateField
@@ -205,13 +209,13 @@ const LISTING_DATE_FIELD_OPTIONS: Array<{
 
 const DETAIL_COLUMNS = [
   { key: 'employee_no', label: 'Emp Id/Initial' },
+  { key: 'reporting_to', label: 'Reporting To' },
   { key: 'first_name', label: 'First Name' },
   { key: 'last_name', label: 'Last Name' },
   { key: 'nric_no', label: 'NRIC' },
   { key: 'religion', label: 'Religion' },
   { key: 'dob', label: 'DOB' },
   { key: 'job_title', label: 'Job Title' },
-  { key: 'reporting_to', label: 'Reporting To' },
   { key: 'branch_name', label: 'Branch' },
   { key: 'department_name', label: 'Department' },
   { key: 'division_name', label: 'Division' },
@@ -398,7 +402,9 @@ export default function EmployeeManagementReportPage() {
   const [exporting, setExporting] = useState(false);
   const [isTableDragging, setIsTableDragging] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-  const [selectedSummaryYear, setSelectedSummaryYear] = useState('');
+  const [selectedSummaryYear, setSelectedSummaryYear] = useState(() =>
+    new Date().getFullYear().toString()
+  );
   const [summaryEmployees, setSummaryEmployees] = useState<
     EmployeeManagementEmployeeItem[]
   >([]);
@@ -456,10 +462,6 @@ export default function EmployeeManagementReportPage() {
     () => report?.distributions.by_branch || [],
     [report?.distributions.by_branch]
   );
-  const movementTrend = useMemo(
-    () => report?.trends.monthly_workforce_movements || [],
-    [report?.trends.monthly_workforce_movements]
-  );
   const probationEndingSoon = useMemo(
     () => report?.spotlight.probation_ending_soon || [],
     [report?.spotlight.probation_ending_soon]
@@ -498,6 +500,7 @@ export default function EmployeeManagementReportPage() {
     return probationEndingSoon.slice(start, start + SPOTLIGHT_PAGE_SIZE);
   }, [probationEndingSoon, spotlightPages.probation]);
   const filteredListingEmployees = useMemo(() => {
+    const normalizedSearch = search.trim().toLowerCase();
     const fromDate = appliedListingDateRange?.from
       ? new Date(
           appliedListingDateRange.from.getFullYear(),
@@ -515,6 +518,31 @@ export default function EmployeeManagementReportPage() {
       : null;
 
     return listingEmployeesData.filter((employee) => {
+      if (normalizedSearch) {
+        const searchableValues = [
+          employee.employee_no,
+          employee.employee_name,
+          employee.first_name,
+          employee.last_name,
+          employee.email,
+          employee.branch_name,
+          employee.department_name,
+          employee.division_name,
+          employee.job_title,
+          employee.manager_name,
+        ]
+          .filter(Boolean)
+          .map((value) => String(value).toLowerCase());
+
+        const matchesSearch = searchableValues.some((value) =>
+          value.includes(normalizedSearch)
+        );
+
+        if (!matchesSearch) {
+          return false;
+        }
+      }
+
       if (!fromDate) {
         return true;
       }
@@ -543,7 +571,7 @@ export default function EmployeeManagementReportPage() {
 
       return true;
     });
-  }, [appliedListingDateField, appliedListingDateRange, listingEmployeesData]);
+  }, [appliedListingDateField, appliedListingDateRange, listingEmployeesData, search]);
   const listingTotalPages = Math.max(
     1,
     Math.ceil(filteredListingEmployees.length / itemsPerPage)
@@ -640,36 +668,33 @@ export default function EmployeeManagementReportPage() {
     }
 
     const selectedYear = Number(selectedSummaryYear);
-    const trendMap = new Map(
-      movementTrend
-        .filter((item) => {
-          const parsedYear = Number(item.month_key?.slice(0, 4));
-          return Number.isFinite(parsedYear) ? parsedYear === selectedYear : false;
-        })
-        .map((item) => {
-          const parsedMonth = Number(item.month_key?.slice(5, 7));
-          return [parsedMonth, item] as const;
-        })
-    );
+    const previousYear = selectedYear - 1;
 
-    return Array.from({ length: 12 }, (_, index) => {
-      const month = index + 1;
-      const existing = trendMap.get(month);
+    const getHeadcountForMonth = (year: number, monthIndex: number) => {
+      const monthEnd = getMonthEndDate(year, monthIndex);
 
-      return (
-        existing || {
-          month_key: `${selectedYear}-${String(month).padStart(2, '0')}`,
-          month_label: SHORT_MONTH_LABELS[index],
-          joiners: 0,
-          confirmations: 0,
-          resignations: 0,
+      return summaryEmployees.filter((employee) => {
+        const joinedDate = parseEmployeeDate(employee.joined_date);
+        const resignedDate = parseEmployeeDate(employee.resigned_date);
+
+        if (!joinedDate || joinedDate > monthEnd) {
+          return false;
         }
-      );
-    }).map((item, index) => ({
-      ...item,
-      month_label: SHORT_MONTH_LABELS[index],
+
+        if (resignedDate && resignedDate < monthEnd) {
+          return false;
+        }
+
+        return true;
+      }).length;
+    };
+
+    return SHORT_MONTH_LABELS.map((monthLabel, index) => ({
+      month_label: monthLabel,
+      current_year_total: getHeadcountForMonth(selectedYear, index),
+      previous_year_total: getHeadcountForMonth(previousYear, index),
     }));
-  }, [movementTrend, selectedSummaryYear]);
+  }, [selectedSummaryYear, summaryEmployees]);
 
   const renderSpotlightPagination = (
     panel: 'joiners' | 'probation',
@@ -1168,13 +1193,13 @@ export default function EmployeeManagementReportPage() {
     if (tab === 'details') {
       return [
         { key: 'employee_no', content: employee.employee_no, className: 'font-medium' },
+        { key: 'reporting_to', content: employee.manager_name || '-' },
         { key: 'first_name', content: employee.first_name || '-' },
         { key: 'last_name', content: employee.last_name || '-' },
         { key: 'nric_no', content: employee.nric_no || '-' },
         { key: 'religion', content: employee.religion || '-' },
         { key: 'dob', content: formatDate(employee.dob) },
         { key: 'job_title', content: employee.job_title || '-' },
-        { key: 'reporting_to', content: employee.manager_name || '-' },
         { key: 'branch_name', content: employee.branch_name || '-' },
         { key: 'department_name', content: employee.department_name || '-' },
         { key: 'division_name', content: employee.division_name || '-' },
@@ -1557,7 +1582,7 @@ export default function EmployeeManagementReportPage() {
                 <Clock3 className="h-5 w-5" />
               </div>
               <div>
-                <p className="text-sm text-slate-500">Avg Tenure</p>
+                <p className="text-sm text-slate-500">Avg Year of Service</p>
                 <p className="text-2xl font-bold text-slate-900">
                   {loading ? '-' : formatTenure(summary?.average_tenure_years)}
                 </p>
@@ -1725,12 +1750,20 @@ export default function EmployeeManagementReportPage() {
                           />
                           <YAxis tickLine={false} axisLine={false} />
                           <Tooltip />
+                          <Legend />
                           <Bar
-                            dataKey="joiners"
+                            dataKey="current_year_total"
                             fill="#3b82f6"
-                            name="New Joiners"
+                            name={`${selectedSummaryYear} Total Employees`}
                             radius={[4, 4, 0, 0]}
-                            barSize={24}
+                            barSize={18}
+                          />
+                          <Bar
+                            dataKey="previous_year_total"
+                            fill="#94a3b8"
+                            name={`${Number(selectedSummaryYear) - 1} Total Employees`}
+                            radius={[4, 4, 0, 0]}
+                            barSize={18}
                           />
                         </BarChart>
                       </ResponsiveContainer>

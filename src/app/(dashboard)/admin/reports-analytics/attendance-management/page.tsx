@@ -75,26 +75,16 @@ interface AttendanceRecord {
   workMinutes: number;
   hoursShortMinutes: number;
   otMinutes: number;
+  leaveType: string | null;
   suggestAction: string;
+  allPunches: string[];
 }
 
-interface ListingEmployeeGroup {
+interface ListingPunchRow {
   key: string;
-  employeeId: number;
-  employeeNo: string;
-  employeeName: string;
-  initials: string;
-  branchName: string;
-  divisionName: string;
-  departmentName: string;
-  appliedPolicyId: string;
-  totalDays: number;
-  presentCount: number;
-  lateCount: number;
-  absentCount: number;
-  onLeaveCount: number;
-  averageWorkMinutes: number;
-  records: AttendanceRecord[];
+  rawPunch: string | null;
+  totalPunches: number;
+  record: AttendanceRecord;
 }
 
 interface SummaryNode {
@@ -216,6 +206,14 @@ const synthesizeRecordsForDateRange = (
         return normalizeAttendanceRecord(item, syntheticPunch, employeeIdLookup, employeeNoLookup);
       });
   });
+};
+
+const getTotalPunchCount = (record: AttendanceRecord) => {
+  if (record.status === 'Absent' || record.status === 'On Leave') {
+    return 0;
+  }
+
+  return record.allPunches.length;
 };
 
 const buildAttendanceRequestKey = (body: AttendanceReportRequest) =>
@@ -407,9 +405,15 @@ const deriveSuggestAction = (
   status: AttendanceStatus,
   hoursShortMinutes: number,
   firstPunchMinutes: number | null,
-  lastPunchMinutes: number | null
+  lastPunchMinutes: number | null,
+  leaveType?: string | null
 ) => {
-  if (status === 'On Leave') return 'On Approved Leave';
+  if (status === 'On Leave') {
+    if (leaveType === 'full_day') return 'On Leave - Full Day';
+    if (leaveType === 'half_day_am') return 'On Leave - Half Day AM';
+    if (leaveType === 'half_day_pm') return 'On Leave - Half Day PM';
+    return 'On Leave';
+  }
   if (status === 'Absent') return 'Absent / Verify with OIC';
   if (hoursShortMinutes >= 300) return 'Take Time Off';
   if (hoursShortMinutes >= 120) return 'Take Half Day';
@@ -462,6 +466,7 @@ const normalizeAttendanceRecord = (
   const firstPunchMinutes = parseTimeStringToMinutes(firstPunch);
   const lastPunchMinutes = parseTimeStringToMinutes(lastPunch);
   const status = derivePunchStatus(punchItem);
+  const leaveType = punchItem.leave_info?.leaveType || null;
   const workMinutes = Math.max(punchItem.working_minutes || 0, 0);
   const hoursShortMinutes =
     status === 'On Leave'
@@ -500,12 +505,15 @@ const normalizeAttendanceRecord = (
     workMinutes,
     hoursShortMinutes,
     otMinutes,
+    leaveType,
     suggestAction: deriveSuggestAction(
       status,
       hoursShortMinutes,
       firstPunchMinutes,
-      lastPunchMinutes
+      lastPunchMinutes,
+      leaveType
     ),
+    allPunches: punchItem.all_punches || [],
   };
 };
 
@@ -552,34 +560,6 @@ const getSlotKeyForMinutes = (minutes: number | null) => {
   );
 
   return matchedSlot?.key || null;
-};
-
-const getSlotPunchText = (
-  record: AttendanceRecord,
-  slotKey: (typeof SLOT_DEFINITIONS)[number]['key']
-) => {
-  if (record.status === 'Absent' || record.status === 'On Leave') {
-    return '-';
-  }
-
-  const firstSlotKey = getSlotKeyForMinutes(record.firstPunchMinutes);
-  const lastSlotKey = getSlotKeyForMinutes(record.lastPunchMinutes);
-  const firstInSlot = firstSlotKey === slotKey;
-  const lastInSlot = lastSlotKey === slotKey;
-
-  if (firstInSlot && lastInSlot) {
-    return `In ${formatPunchDisplay(record.firstPunch)} / Out ${formatPunchDisplay(record.lastPunch)}`;
-  }
-
-  if (firstInSlot) {
-    return `In ${formatPunchDisplay(record.firstPunch)}`;
-  }
-
-  if (lastInSlot) {
-    return `Out ${formatPunchDisplay(record.lastPunch)}`;
-  }
-
-  return '-';
 };
 
 const buildNodeStats = (
@@ -962,7 +942,7 @@ export default function AttendanceManagementPage() {
         employee.employee_no.toLowerCase() === appliedListingEmployeeNo.toLowerCase()
     );
     let ignore = false;
-  
+
     const run = async () => {
       setListingLoading(true);
       try {
@@ -1070,42 +1050,42 @@ export default function AttendanceManagementPage() {
     [summaryRange.end, summaryRange.start]
   );
 
-const listingEffectiveRange = useMemo(() => {
-  if (appliedListingDateFilter === 'specific_month') {
-    return getMonthRange(appliedListingSpecificMonth);
-  }
-  return listingRange;
-}, [appliedListingDateFilter, appliedListingSpecificMonth, listingRange]);
+  const listingEffectiveRange = useMemo(() => {
+    if (appliedListingDateFilter === 'specific_month') {
+      return getMonthRange(appliedListingSpecificMonth);
+    }
+    return listingRange;
+  }, [appliedListingDateFilter, appliedListingSpecificMonth, listingRange]);
 
-const listingRecords = useMemo(() => {
-  const filtered = listingReport.detailItems.filter((item) =>
-    appliedListingEmployeeNo
-      ? (item.employee_no || '').toLowerCase().includes(appliedListingEmployeeNo.toLowerCase())
-      : true
-  );
+  const listingRecords = useMemo(() => {
+    const filtered = listingReport.detailItems.filter((item) =>
+      appliedListingEmployeeNo
+        ? (item.employee_no || '').toLowerCase().includes(appliedListingEmployeeNo.toLowerCase())
+        : true
+    );
 
-  const { start, end } = listingEffectiveRange;
-  if (!start || !end) return [];
+    const { start, end } = listingEffectiveRange;
+    if (!start || !end) return [];
 
-  return synthesizeRecordsForDateRange(
-    filtered,
-    start,
-    end,
-    listingReport.policies,
+    return synthesizeRecordsForDateRange(
+      filtered,
+      start,
+      end,
+      listingReport.policies,
+      employeeIdLookup,
+      employeeNoLookup
+    ).sort((left, right) => {
+      if (right.workDate !== left.workDate) return right.workDate.localeCompare(left.workDate);
+      return (left.employeeNo || '').localeCompare(right.employeeNo || '');
+    });
+  }, [
+    appliedListingEmployeeNo,
     employeeIdLookup,
-    employeeNoLookup
-  ).sort((left, right) => {
-    if (right.workDate !== left.workDate) return right.workDate.localeCompare(left.workDate);
-    return (left.employeeNo || '').localeCompare(right.employeeNo || '');
-  });
-}, [
-  appliedListingEmployeeNo,
-  employeeIdLookup,
-  employeeNoLookup,
-  listingEffectiveRange,
-  listingReport.detailItems,
-  listingReport.policies,
-]);
+    employeeNoLookup,
+    listingEffectiveRange,
+    listingReport.detailItems,
+    listingReport.policies,
+  ]);
 
   const summaryRecords = useMemo(
     () =>
@@ -1122,83 +1102,30 @@ const listingRecords = useMemo(() => {
     [employeeIdLookup, employeeNoLookup, summaryReport.detailItems]
   );
 
-  const listingEmployees = useMemo(
+  const listingPunchRows = useMemo(
     () =>
-      listingReport.detailItems
-        .filter((item) =>
-          appliedListingEmployeeNo
-            ? (item.employee_no || '')
-              .toLowerCase()
-              .includes(appliedListingEmployeeNo.toLowerCase())
-            : true
-        )
-        .map((item) => {
-          const records = (item.punch_items || [])
-            .map((punchItem) =>
-              normalizeAttendanceRecord(
-                item,
-                punchItem,
-                employeeIdLookup,
-                employeeNoLookup
-              )
-            )
-            .sort((left, right) => left.workDate.localeCompare(right.workDate));
+      listingRecords.flatMap((record, recordIndex) => {
+        const totalPunches = getTotalPunchCount(record);
 
-          const presentCount = records.filter(
-            (record) => record.status === 'On Time'
-          ).length;
-          const lateCount = records.filter(
-            (record) => record.status === 'Late'
-          ).length;
-          const absentCount = records.filter(
-            (record) => record.status === 'Absent'
-          ).length;
-          const onLeaveCount = records.filter(
-            (record) => record.status === 'On Leave'
-          ).length;
-          const averageWorkMinutes =
-            records.length === 0
-              ? 0
-              : Math.round(
-                records.reduce((total, record) => total + record.workMinutes, 0) /
-                records.length
-              );
+        if (record.allPunches.length === 0) {
+          return [
+            {
+              key: `${record.employeeId}-${record.workDate}-empty-${recordIndex}`,
+              rawPunch: null,
+              totalPunches,
+              record,
+            } satisfies ListingPunchRow,
+          ];
+        }
 
-          return {
-            key: `${item.employee_id}-${item.employee_no}`,
-            employeeId: item.employee_id,
-            employeeNo: records[0]?.employeeNo || item.employee_no,
-            employeeName: records[0]?.employeeName || item.employee_name,
-            initials:
-              records[0]?.initials ||
-              item.employee_name
-                .split(' ')
-                .filter(Boolean)
-                .map((part) => part[0]?.toUpperCase() || '')
-                .join('')
-                .slice(0, 2),
-            branchName: records[0]?.branchName || item.branch_name || 'Unassigned',
-            divisionName:
-              records[0]?.divisionName || item.division_name || 'Unassigned',
-            departmentName:
-              records[0]?.departmentName || item.department_name || 'Unassigned',
-            appliedPolicyId: item.applied_policy_id || 'default',
-            totalDays: records.length,
-            presentCount,
-            lateCount,
-            absentCount,
-            onLeaveCount,
-            averageWorkMinutes,
-            records,
-          } satisfies ListingEmployeeGroup;
-        })
-        .sort((left, right) => left.employeeName.localeCompare(right.employeeName)),
-    [
-      appliedListingEmployeeNo,
-      employeeIdLookup,
-      employeeNoLookup,
-      listingReport.detailItems,
-    ]
+        return record.allPunches.map((punch, punchIndex) => ({
+          key: `${record.employeeId}-${record.workDate}-${punch}-${punchIndex}`,
+          rawPunch: punch,
+          totalPunches,
+          record,
+        })) satisfies ListingPunchRow[];
+      }),
+    [listingRecords]
   );
 
   const summaryMetrics = useMemo(() => {
@@ -1348,51 +1275,32 @@ const listingRecords = useMemo(() => {
   };
 
   const handleExportListing = () => {
-    if (listingEmployees.length === 0) {
+    if (listingPunchRows.length === 0) {
       toast.error('No attendance records available to export');
       return;
     }
 
     const workbook = XLSX.utils.book_new();
-    const rows = listingEmployees.flatMap((employee) => {
-      const employeeRows = employee.records.map((record) => ({
-        'Employee No': employee.employeeNo,
-        Date: formatDisplayDate(record.workDate),
-        Day: formatDayName(record.workDate),
-        Status: record.status,
-        'First In': record.firstPunch || '-',
-        'Last Out': record.lastPunch || '-',
-        Hours:
-          record.status === 'Absent' || record.status === 'On Leave'
-            ? '-'
-            : formatDuration(record.workMinutes),
-        'Hours Short':
-          record.status === 'On Leave'
-            ? '-'
-            : formatDuration(record.hoursShortMinutes),
-        OT:
-          record.status === 'Absent' || record.status === 'On Leave'
-            ? '-'
-            : formatDuration(record.otMinutes),
-        'Suggest Action': record.suggestAction,
-      }));
-
-      return [
-        ...employeeRows,
-        {
-          'Employee No': '',
-          Date: '',
-          Day: '',
-          Status: '',
-          'First In': '',
-          'Last Out': '',
-          Hours: '',
-          'Hours Short': '',
-          OT: '',
-          'Suggest Action': '',
-        },
-      ];
-    });
+    const rows = listingPunchRows.map((row) => ({
+      'Employee No': row.record.employeeNo,
+      Date: formatDisplayDate(row.record.workDate),
+      Day: formatDayName(row.record.workDate),
+      Status: row.record.status,
+      'Raw Punches': row.rawPunch ? formatPunchDisplay(row.rawPunch) : '-',
+      Hours:
+        row.record.status === 'Absent' || row.record.status === 'On Leave'
+          ? '-'
+          : formatDuration(row.record.workMinutes),
+      'Hours Short':
+        row.record.status === 'On Leave'
+          ? '-'
+          : formatDuration(row.record.hoursShortMinutes),
+      OT:
+        row.record.status === 'Absent' || row.record.status === 'On Leave'
+          ? '-'
+          : formatDuration(row.record.otMinutes),
+      'Suggest Action': row.record.suggestAction,
+    }));
 
     const worksheet = XLSX.utils.json_to_sheet(rows);
     worksheet['!cols'] = buildWorksheetColumnWidths(rows);
@@ -1919,20 +1827,20 @@ const listingRecords = useMemo(() => {
                       )}
 
                       <div className="flex items-end gap-2">
-                      <Button
-                        onClick={handleListingSearch}
-                        disabled={listingLoading}
-                        className="h-10 min-w-[110px] bg-slate-950 text-white hover:bg-slate-800"
-                      >
+                        <Button
+                          onClick={handleListingSearch}
+                          disabled={listingLoading}
+                          className="h-10 min-w-[110px] bg-slate-950 text-white hover:bg-slate-800"
+                        >
                           <Search className="mr-2 h-4 w-4" />
                           {listingLoading ? 'Loading...' : 'Search'}
                         </Button>
-                      <Button
-                        variant="outline"
-                        onClick={handleExportListing}
-                        disabled={listingLoading || listingRecords.length === 0}
-                        className="h-10 min-w-[150px]"
-                      >
+                        <Button
+                          variant="outline"
+                          onClick={handleExportListing}
+                          disabled={listingLoading || listingRecords.length === 0}
+                          className="h-10 min-w-[150px]"
+                        >
                           <Download className="mr-2 h-4 w-4" />
                           Download to Excel
                         </Button>
@@ -2101,11 +2009,12 @@ const listingRecords = useMemo(() => {
                           <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">
                             Department
                           </th>
+                        
                           {/* Time-slot columns */}
                           {SLOT_DEFINITIONS.map((slot) => (
                             <th
                               key={slot.key}
-                              className="border-b border-r border-slate-200 bg-blue-50 px-3 py-3 text-center font-semibold text-blue-800 whitespace-nowrap"
+                              className="border-b border-r border-slate-200 px-3 py-3 text-center font-semibold whitespace-nowrap"
                             >
                               {slot.label}
                             </th>
@@ -2136,7 +2045,7 @@ const listingRecords = useMemo(() => {
                               Loading attendance records…
                             </td>
                           </tr>
-                        ) : listingRecords.length === 0 ? (
+                        ) : listingPunchRows.length === 0 ? (
                           <tr>
                             <td
                               colSpan={5 + SLOT_DEFINITIONS.length + 4}
@@ -2146,24 +2055,17 @@ const listingRecords = useMemo(() => {
                             </td>
                           </tr>
                         ) : (
-                          listingRecords.map((record, index) => {
-                            /*
-                             * Count total punches for this record:
-                             * each slot that has an "In …" or "Out …" value counts as one punch.
-                             */
-                            const totalPunches = SLOT_DEFINITIONS.reduce((count, slot) => {
-                              const text = getSlotPunchText(record, slot.key);
-                              if (text === '-') return count;
-                              // "In X / Out Y" counts as 2, "In X" or "Out Y" counts as 1
-                              return count + (text.includes('/') ? 2 : 1);
-                            }, 0);
-
+                          listingPunchRows.map((row, index) => {
+                            const { record, rawPunch, totalPunches } = row;
                             const isAbsentOrLeave =
                               record.status === 'Absent' || record.status === 'On Leave';
+                            const rawPunchSlotKey = getSlotKeyForMinutes(
+                              parseTimeStringToMinutes(rawPunch)
+                            );
 
                             return (
                               <tr
-                                key={`${record.employeeId}-${record.workDate}-${index}`}
+                                key={row.key}
                                 className={cn(
                                   'border-b border-slate-100 transition-colors hover:bg-slate-50/60',
                                   index % 2 === 0 ? 'bg-white' : 'bg-slate-50/30'
@@ -2219,8 +2121,8 @@ const listingRecords = useMemo(() => {
 
                                 {/* Time-slot columns */}
                                 {SLOT_DEFINITIONS.map((slot) => {
-                                  const punchText = getSlotPunchText(record, slot.key);
-                                  const hasPunch = punchText !== '-';
+                                  const hasPunch = rawPunchSlotKey === slot.key && !!rawPunch;
+
                                   return (
                                     <td
                                       key={slot.key}
@@ -2232,12 +2134,8 @@ const listingRecords = useMemo(() => {
                                       )}
                                     >
                                       {hasPunch ? (
-                                        <div className="space-y-0.5">
-                                          {punchText.split(' / ').map((part, partIndex) => (
-                                            <div key={partIndex} className="text-[10px] leading-tight">
-                                              {part}
-                                            </div>
-                                          ))}
+                                        <div className="text-[10px] leading-tight">
+                                          {formatPunchDisplay(rawPunch)}
                                         </div>
                                       ) : (
                                         <span className="text-[10px]">-</span>
@@ -2295,7 +2193,7 @@ const listingRecords = useMemo(() => {
                                       'inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium',
                                       record.suggestAction === 'No Action'
                                         ? 'bg-slate-100 text-slate-600'
-                                        : record.suggestAction === 'On Approved Leave'
+                                        : record.suggestAction.startsWith('On Leave')
                                           ? 'bg-violet-50 text-violet-700'
                                           : record.suggestAction === 'Absent / Verify with OIC'
                                             ? 'bg-rose-50 text-rose-700'

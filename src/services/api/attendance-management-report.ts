@@ -64,6 +64,10 @@ export interface AttendanceManagementPunchItem {
   late_minutes: number | null;
   status?: string | null;
   time_band?: string | null;
+  all_punches?: string[];
+  leave_info?: {
+    leaveType?: string | null;
+  } | null;
 }
 
 export interface AttendanceManagementDetailItem {
