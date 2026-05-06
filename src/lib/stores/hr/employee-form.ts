@@ -80,6 +80,12 @@ export interface EmployeeFormData {
   qualification: string;
   nationality: string;
 
+  epfNumber: string;
+  socsoNumber: string;
+  taxNumber: string;
+  tabungHajiNumber: string;
+  asnbNumber: string;
+
   emergencyContactName: string;
   emergencyContactRelationship: string;
   emergencyContactPhone: string;
@@ -172,6 +178,11 @@ const initialEmployeeData: EmployeeFormData = {
   education: [],
   careerHistory: [],
   family: [],
+  epfNumber: '',
+  socsoNumber: '',
+  taxNumber: '',
+  tabungHajiNumber: '',
+  asnbNumber: '',
 };
 
 export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
@@ -391,16 +402,16 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
 
       const emergencyContacts =
         employeeData.emergencyContactName &&
-        employeeData.emergencyContactName.trim() !== ''
+          employeeData.emergencyContactName.trim() !== ''
           ? [
-              {
-                contact_name: employeeData.emergencyContactName,
-                relationship: employeeData.emergencyContactRelationship,
-                contact_no: employeeData.emergencyContactPhone,
-                is_primary: true,
-                priority_order: 1,
-              },
-            ]
+            {
+              contact_name: employeeData.emergencyContactName,
+              relationship: employeeData.emergencyContactRelationship,
+              contact_no: employeeData.emergencyContactPhone,
+              is_primary: true,
+              priority_order: 1,
+            },
+          ]
           : [];
 
       const payload: any = {
@@ -459,8 +470,8 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
         for (const career of employeeData.careerHistory) {
           const empTypeId = career.employment_type
             ? refData.employmentTypes?.find(
-                (et: any) => et.description === career.employment_type
-              )?.id || null
+              (et: any) => et.description === career.employment_type
+            )?.id || null
             : null;
 
           const parseSalary = (val: string) => {

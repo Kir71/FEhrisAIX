@@ -526,6 +526,12 @@ export default function AddEmployeePage() {
       state: data.state || '',
       city: data.city || '',
       postcode: data.postcode || '',
+      // Financial IDs
+      epfNumber: data.epf_number || '',
+      socsoNumber: data.socso_number || '',
+      taxNumber: data.tax_number || '',
+      tabungHajiNumber: data.tabung_haji_no || '',
+      asnbNumber: data.asnb_number || '',
     });
 
     // Employment history — dates come as YYYY-MM from BE, pad to YYYY-MM-01
@@ -648,6 +654,12 @@ export default function AddEmployeePage() {
       state: ocrExtractedData.state || currentEmployee.state || '',
       city: ocrExtractedData.city || currentEmployee.city || '',
       postcode: ocrExtractedData.postcode || currentEmployee.postcode || '',
+      // Financial IDs
+      epfNumber: ocrExtractedData.epf_number || currentEmployee.epfNumber || '',
+      socsoNumber: ocrExtractedData.socso_number || currentEmployee.socsoNumber || '',
+      taxNumber: ocrExtractedData.tax_number || currentEmployee.taxNumber || '',
+      tabungHajiNumber: ocrExtractedData.tabung_haji_no || currentEmployee.tabungHajiNumber || '',
+      asnbNumber: ocrExtractedData.asnb_number || currentEmployee.asnbNumber || '',
     });
 
     // Employment history — dates come as YYYY-MM from BE, pad to YYYY-MM-01
@@ -962,6 +974,16 @@ export default function AddEmployeePage() {
                       <div className="space-y-2"><Label>Employment Type</Label><ComboBox items={employmentTypes} value={currentEmployee.employmentType || ''} onValueChange={(v) => updateCurrentEmployee({ employmentType: v })} placeholder="Select employment type" displayKey="description" valueKey="code" popoverKey="employmentType" /></div>
                       <div className="space-y-2"><Label htmlFor="joinedDate">Join Date <span className="text-red-500">*</span></Label><Input id="joinedDate" type="date" className="w-full h-8 text-sm px-3" value={currentEmployee.joined_date || ''} onChange={(e) => updateCurrentEmployee({ joined_date: e.target.value })} /></div>
                       <div className="space-y-2"><Label>Reporting To</Label><ComboBox items={managers} value={currentEmployee.current_reporting_to || ''} onValueChange={(v) => updateCurrentEmployee({ current_reporting_to: v })} placeholder={!currentEmployee.company ? 'Select company first' : managersLoading ? 'Loading...' : 'Select manager'} displayKey="full_name" valueKey="id" popoverKey="reportingTo" disabled={!currentEmployee.company || managersLoading} /></div>
+                    </div>
+                  </div>
+                  <div className="space-y-4">
+                    <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wide border-b pb-2">Statutory & Financial IDs</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2"><Label htmlFor="epfNumber">EPF Number</Label><Input id="epfNumber" className="w-full h-8 text-sm px-3" value={currentEmployee.epfNumber || ''} onChange={(e) => updateCurrentEmployee({ epfNumber: e.target.value })} placeholder="e.g. 123456789" /></div>
+                      <div className="space-y-2"><Label htmlFor="socsoNumber">SOCSO Number</Label><Input id="socsoNumber" className="w-full h-8 text-sm px-3" value={currentEmployee.socsoNumber || ''} onChange={(e) => updateCurrentEmployee({ socsoNumber: e.target.value })} placeholder="e.g. 123456789" /></div>
+                      <div className="space-y-2"><Label htmlFor="taxNumber">Income Tax Number</Label><Input id="taxNumber" className="w-full h-8 text-sm px-3" value={currentEmployee.taxNumber || ''} onChange={(e) => updateCurrentEmployee({ taxNumber: e.target.value })} placeholder="e.g. KA1234567Z" /></div>
+                      <div className="space-y-2"><Label htmlFor="tabungHajiNumber">Tabung Haji Number</Label><Input id="tabungHajiNumber" className="w-full h-8 text-sm px-3" value={currentEmployee.tabungHajiNumber || ''} onChange={(e) => updateCurrentEmployee({ tabungHajiNumber: e.target.value })} placeholder="e.g. THJ123456789" /></div>
+                      <div className="space-y-2"><Label htmlFor="asnbNumber">ASNB Number</Label><Input id="asnbNumber" className="w-full h-8 text-sm px-3" value={currentEmployee.asnbNumber || ''} onChange={(e) => updateCurrentEmployee({ asnbNumber: e.target.value })} placeholder="e.g. 123456789" /></div>
                     </div>
                   </div>
                 </div>
