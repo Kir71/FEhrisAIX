@@ -558,13 +558,32 @@ export default function ProfilePage() {
                     <div key={index} className="rounded-lg border p-4 bg-slate-50">
                       <div className="flex items-start justify-between mb-3">
                         <div>
-                          <h3 className="font-semibold text-slate-900">{career.job_title}</h3>
-                          <p className="text-sm text-slate-600">{career.company_name}</p>
+                          <h3 className="font-semibold text-slate-900">
+                            {career.job_title || career.custom_job_title || '—'}
+                          </h3>
+                          <p className="text-sm text-slate-600">
+                            {career.company_name || career.external_company_name || '—'}
+                          </p>
                         </div>
-                        <Badge variant="outline">{career.employment_type}</Badge>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <Badge variant={career.is_internal ? 'default' : 'secondary'}>
+                            {career.is_internal ? 'Internal' : 'External'}
+                          </Badge>
+                          {career.employment_type && (
+                            <Badge variant="outline">{career.employment_type}</Badge>
+                          )}
+                        </div>
                       </div>
+                      {career.is_internal && (career.department_name || career.division_name || career.branch_name) && (
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 mb-2 text-xs text-slate-500">
+                          {career.department_name && <span>Dept: {career.department_name}</span>}
+                          {career.division_name && <span>Division: {career.division_name}</span>}
+                          {career.branch_name && <span>Branch: {career.branch_name}</span>}
+                        </div>
+                      )}
                       <div className="text-xs text-slate-500">
-                        {formatDate(career.start_date)} - {formatDate(career.end_date) === 'N/A' ? 'Present' : formatDate(career.end_date)}
+                        {formatDate(career.start_date)} –{' '}
+                        {career.is_current || !career.end_date ? 'Present' : formatDate(career.end_date)}
                       </div>
                     </div>
                   ))}

@@ -313,8 +313,12 @@ api.addResponseTransform((response) => {
 
 // ── API functions ─────────────────────────────────────────────────────────────
 
-export const createEmployeeCompleteProfile = async (data: CreateEmployeePayload) => {
+export const createEmployeeCompleteProfile = async (
+  data: CreateEmployeePayload,
+
+) => {
   const authToken = storage.getItem('sso_token');
+  // No file - use standard JSON API call
   api.setHeader('Authorization', `Bearer ${authToken}`);
   return await api.post('/hr/employee/complete-profile', data);
 };
