@@ -607,7 +607,7 @@ export const useEmployeeFormStore = create<EmployeeFormState>((set, get) => ({
             )?.id || null;
 
           const familyPayload: any = {
-            nric: member.nric_no || undefined,
+            nric: member.nric_no ? member.nric_no.replace(/-/g, '') : undefined,
             relationship_id: relId,
             full_name: member.full_name || '',
             phone_number: member.contact_number || undefined,
