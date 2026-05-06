@@ -794,7 +794,7 @@ export default function EmployeeManagementReportPage() {
   }, [getAllBranches, getAllDepartments, getAllDivisions]);
 
   useEffect(() => {
-    if (!hasSearched && !selectedSummaryYear) {
+    if (!selectedSummaryYear) {
       return;
     }
 
@@ -804,12 +804,6 @@ export default function EmployeeManagementReportPage() {
       setLoading(true);
 
       const response = await getEmployeeManagementReport({
-        branch_id: appliedBranchId === 'all' ? undefined : Number(appliedBranchId),
-        department_id:
-          appliedDepartmentId === 'all' ? undefined : Number(appliedDepartmentId),
-        division_id: appliedDivisionId === 'all' ? undefined : Number(appliedDivisionId),
-        employee_status: appliedEmployeeStatus,
-        search: search || undefined,
         page: 1,
         limit: DEFAULT_PAGE_SIZE,
       });
@@ -836,12 +830,6 @@ export default function EmployeeManagementReportPage() {
       isMounted = false;
     };
   }, [
-    appliedBranchId,
-    appliedDepartmentId,
-    appliedDivisionId,
-    appliedEmployeeStatus,
-    hasSearched,
-    search,
     selectedSummaryYear,
   ]);
 
@@ -864,13 +852,6 @@ export default function EmployeeManagementReportPage() {
 
         do {
           const response = await getEmployeeManagementReport({
-            branch_id: appliedBranchId === 'all' ? undefined : Number(appliedBranchId),
-            department_id:
-              appliedDepartmentId === 'all' ? undefined : Number(appliedDepartmentId),
-            division_id:
-              appliedDivisionId === 'all' ? undefined : Number(appliedDivisionId),
-            employee_status: appliedEmployeeStatus,
-            search: search || undefined,
             page: nextPage,
             limit: 5000,
             discipline_year: Number(selectedSummaryYear),
@@ -912,11 +893,6 @@ export default function EmployeeManagementReportPage() {
       isMounted = false;
     };
   }, [
-    appliedBranchId,
-    appliedDepartmentId,
-    appliedDivisionId,
-    appliedEmployeeStatus,
-    search,
     selectedSummaryYear,
   ]);
 
@@ -1866,7 +1842,7 @@ export default function EmployeeManagementReportPage() {
               <Card className="border-slate-200 shadow-sm">
                 <CardHeader>
                   <CardTitle className="text-lg text-slate-800">
-                    Probation Ending Soon
+                    Probation Ending Within 30 Days
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -1882,7 +1858,7 @@ export default function EmployeeManagementReportPage() {
                           {probationEndingSoon.length}
                         </p>
                         <p className="mt-1 text-sm text-slate-500">
-                          Ending soon
+                          Probation ending within 30 days
                         </p>
                       </div>
                       <Button
@@ -1942,7 +1918,7 @@ export default function EmployeeManagementReportPage() {
                           </div>
                         ) : (
                           <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-slate-400">
-                            No probation alerts found.
+                            No probation endings found within 30 days.
                           </p>
                         )
                       ) : null}
