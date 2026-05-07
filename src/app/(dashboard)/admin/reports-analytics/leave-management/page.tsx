@@ -6,6 +6,8 @@ import {
   Search,
   Filter,
   Download,
+  FileSpreadsheet,
+  Loader2,
   Calendar,
   Users,
   FileText,
@@ -323,6 +325,10 @@ export default function LeaveManagementReportPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [statusCurrentPage, setStatusCurrentPage] = useState(1);
+  const [statusPageSize, setStatusPageSize] = useState(10);
+  const [leaveTypeCurrentPage, setLeaveTypeCurrentPage] = useState(1);
+  const [leaveTypePageSize, setLeaveTypePageSize] = useState(10);
   const [employeeCurrentPage, setEmployeeCurrentPage] = useState(1);
   const [employeePageSize, setEmployeePageSize] = useState(10);
   const [employeeSearchTerm, setEmployeeSearchTerm] = useState('');
@@ -336,6 +342,7 @@ export default function LeaveManagementReportPage() {
   const [branchCurrentPage, setBranchCurrentPage] = useState(1);
   const [branchPageSize, setBranchPageSize] = useState(10);
   const [showColumnPanel, setShowColumnPanel] = useState(false);
+  const [showStatusColumnPanel, setShowStatusColumnPanel] = useState(false);
   const [showEmployeeColumnPanel, setShowEmployeeColumnPanel] = useState(false);
   const [showDepartmentColumnPanel, setShowDepartmentColumnPanel] = useState(false);
   const [showDivisionColumnPanel, setShowDivisionColumnPanel] = useState(false);
@@ -346,6 +353,7 @@ export default function LeaveManagementReportPage() {
   const [isEmployeeTableDragging, setIsEmployeeTableDragging] = useState(false);
   const [isStatusTableDragging, setIsStatusTableDragging] = useState(false);
   const columnRef = useRef<HTMLDivElement>(null);
+  const statusColumnRef = useRef<HTMLDivElement>(null);
   const employeeColumnRef = useRef<HTMLDivElement>(null);
   const departmentColumnRef = useRef<HTMLDivElement>(null);
   const divisionColumnRef = useRef<HTMLDivElement>(null);
@@ -390,6 +398,14 @@ export default function LeaveManagementReportPage() {
     applications: true,
     totalDays: true,
   });
+  const [visibleStatusColumns, setVisibleStatusColumns] = useState({
+    status: true,
+    applications: true,
+    totalDays: true,
+  });
+  const [hiddenStatusEntitlementColumns, setHiddenStatusEntitlementColumns] = useState<
+    Record<string, boolean>
+  >({});
   const [hiddenEmployeeEntitlementColumns, setHiddenEmployeeEntitlementColumns] = useState<
     Record<string, boolean>
   >({});
@@ -447,6 +463,7 @@ export default function LeaveManagementReportPage() {
 
   useEffect(() => {
     setShowColumnPanel(false);
+    setShowStatusColumnPanel(false);
     setShowEmployeeColumnPanel(false);
     setShowDepartmentColumnPanel(false);
     setShowDivisionColumnPanel(false);
@@ -461,6 +478,14 @@ export default function LeaveManagementReportPage() {
         !columnRef.current.contains(event.target)
       ) {
         setShowColumnPanel(false);
+      }
+
+      if (
+        statusColumnRef.current &&
+        event.target instanceof Node &&
+        !statusColumnRef.current.contains(event.target)
+      ) {
+        setShowStatusColumnPanel(false);
       }
 
       if (
@@ -853,6 +878,8 @@ export default function LeaveManagementReportPage() {
     });
 
     setCurrentPage(1);
+    setStatusCurrentPage(1);
+    setLeaveTypeCurrentPage(1);
     setEmployeeCurrentPage(1);
     setDepartmentCurrentPage(1);
     setDivisionCurrentPage(1);
@@ -1466,6 +1493,12 @@ export default function LeaveManagementReportPage() {
     [entitlementColumns, hiddenEmployeeEntitlementColumns]
   );
 
+  const visibleStatusEntitlementColumns = useMemo(
+    () =>
+      entitlementColumns.filter((column) => !hiddenStatusEntitlementColumns[column.key]),
+    [entitlementColumns, hiddenStatusEntitlementColumns]
+  );
+
   const visibleDepartmentEntitlementColumns = useMemo(
     () =>
       entitlementColumns.filter((column) => !hiddenDepartmentEntitlementColumns[column.key]),
@@ -1539,6 +1572,18 @@ export default function LeaveManagementReportPage() {
     employeeCurrentPage * employeePageSize
   );
 
+  const totalStatusPages = Math.ceil(statusRows.length / statusPageSize);
+  const paginatedStatusRows = statusRows.slice(
+    (statusCurrentPage - 1) * statusPageSize,
+    statusCurrentPage * statusPageSize
+  );
+
+  const totalLeaveTypePages = Math.ceil(leaveTypeRows.length / leaveTypePageSize);
+  const paginatedLeaveTypeRows = leaveTypeRows.slice(
+    (leaveTypeCurrentPage - 1) * leaveTypePageSize,
+    leaveTypeCurrentPage * leaveTypePageSize
+  );
+
   const totalDepartmentPages = Math.ceil(filteredDepartmentRows.length / departmentPageSize);
   const paginatedDepartmentRows = filteredDepartmentRows.slice(
     (departmentCurrentPage - 1) * departmentPageSize,
@@ -1556,6 +1601,32 @@ export default function LeaveManagementReportPage() {
     (branchCurrentPage - 1) * branchPageSize,
     branchCurrentPage * branchPageSize
   );
+
+  useEffect(() => {
+    if (statusRows.length === 0) {
+      if (statusCurrentPage !== 1) {
+        setStatusCurrentPage(1);
+      }
+      return;
+    }
+
+    if (statusCurrentPage > totalStatusPages) {
+      setStatusCurrentPage(totalStatusPages);
+    }
+  }, [statusCurrentPage, statusRows.length, totalStatusPages]);
+
+  useEffect(() => {
+    if (leaveTypeRows.length === 0) {
+      if (leaveTypeCurrentPage !== 1) {
+        setLeaveTypeCurrentPage(1);
+      }
+      return;
+    }
+
+    if (leaveTypeCurrentPage > totalLeaveTypePages) {
+      setLeaveTypeCurrentPage(totalLeaveTypePages);
+    }
+  }, [leaveTypeCurrentPage, leaveTypeRows.length, totalLeaveTypePages]);
 
   useEffect(() => {
     if (filteredEmployeeRows.length === 0) {
@@ -2093,7 +2164,7 @@ export default function LeaveManagementReportPage() {
                       </p>
                     </div>
                   </CardHeader>
-                  <div className="sticky top-14 z-30 bg-white shadow-sm">
+                  <div className="sticky top-[7rem] z-30 bg-white shadow-sm">
                     <div className="border-b border-slate-200 px-6 py-4">
                       <div className="relative w-full lg:w-80">
                         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -2133,6 +2204,22 @@ export default function LeaveManagementReportPage() {
                           <option value={50}>50 per page</option>
                           <option value={100}>100 per page</option>
                         </select>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={handleExport}
+                          disabled={!reportData || exportingWorkbook || employeeLeaveMetricsLoading}
+                          className="h-8 w-8 border-slate-200 text-slate-600 hover:bg-slate-50"
+                          title="Export to Excel"
+                          aria-label="Export to Excel"
+                        >
+                          {exportingWorkbook ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <FileSpreadsheet className="h-4 w-4" />
+                          )}
+                        </Button>
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -2345,27 +2432,27 @@ export default function LeaveManagementReportPage() {
                                 <td className="w-12 min-w-12 border-b border-slate-200 p-2 align-middle text-muted-foreground">
                                   {(currentPage - 1) * pageSize + index + 1}
                                 </td>
-                                <td className="min-w-[220px] border-b border-slate-200 p-2 align-middle">
+                                <td className="min-w-[220px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
                                   <div>
                                     <p className="font-medium">{item.employee_name}</p>
                                     <p className="text-xs text-muted-foreground">{item.employee_no}</p>
                                   </div>
                                 </td>
                                 {visibleColumns.department && (
-                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle">
+                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
                                     <span className="text-sm">{item.department_name || '-'}</span>
                                   </td>
                                 )}
                                 {visibleColumns.division && (
-                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle">
+                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
                                     <span className="text-sm">{item.division_name || '-'}</span>
                                   </td>
                                 )}
                                 {visibleColumns.leaveType && (
-                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle">{item.leave_type}</td>
+                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words">{item.leave_type}</td>
                                 )}
                                 {visibleColumns.duration && (
-                                  <td className="min-w-[150px] border-b border-slate-200 p-2 align-middle">
+                                  <td className="min-w-[150px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
                                     <div>
                                       <p className="text-sm">{formatDate(item.start_date)}</p>
                                       <p className="text-xs text-muted-foreground">to {formatDate(item.end_date)}</p>
@@ -2373,22 +2460,22 @@ export default function LeaveManagementReportPage() {
                                   </td>
                                 )}
                                 {visibleColumns.leaveDuration && (
-                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle">
+                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
                                     {item.total_days} Days ({formatDayType(item.day_type)})
                                   </td>
                                 )}
                                 {visibleColumns.status && (
-                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle">
+                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
                                     {getStatusBadge(item.status_code, item.status)}
                                   </td>
                                 )}
                                 {visibleColumns.applied && (
-                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle text-sm">
+                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words text-sm">
                                     {formatDateTime(item.applied_at)}
                                   </td>
                                 )}
                                 {visibleColumns.approvedBy && (
-                                  <td className="min-w-[220px] border-b border-slate-200 p-2 align-middle whitespace-normal">
+                                  <td className="min-w-[220px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
                                     {item.approved_by_name ? (
                                       <div className="max-w-full">
                                         <p className="text-sm break-words">{item.approved_by_name}</p>
@@ -2415,8 +2502,192 @@ export default function LeaveManagementReportPage() {
               <TabsContent value="by-status" className="m-0">
                 <Card className={REPORT_INNER_CARD_CLASS}>
                   <CardHeader>
-                    <CardTitle className="text-base font-semibold text-slate-900">Summary by Status</CardTitle>
+                    <CardTitle className="text-base font-semibold text-slate-900">
+                      Summary by Status
+                    </CardTitle>
                   </CardHeader>
+                  <div className="sticky top-14 z-30 bg-white shadow-sm">
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-6 py-3">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium text-slate-600">
+                          {statusRows.length === 0
+                            ? '0 items'
+                            : `${(statusCurrentPage - 1) * statusPageSize + 1}–${Math.min(
+                                statusCurrentPage * statusPageSize,
+                                statusRows.length
+                              )} of ${statusRows.length}`}
+                        </span>
+                        <select
+                          value={statusPageSize}
+                          onChange={(e) => {
+                            setStatusPageSize(Number(e.target.value));
+                            setStatusCurrentPage(1);
+                          }}
+                          className="h-8 rounded border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
+                        >
+                          <option value={10}>10 per page</option>
+                          <option value={20}>20 per page</option>
+                          <option value={50}>50 per page</option>
+                          <option value={100}>100 per page</option>
+                        </select>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={handleExport}
+                          disabled={!reportData || exportingWorkbook || employeeLeaveMetricsLoading}
+                          className="h-8 w-8 border-slate-200 text-slate-600 hover:bg-slate-50"
+                          title="Export to Excel"
+                          aria-label="Export to Excel"
+                        >
+                          {exportingWorkbook ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <FileSpreadsheet className="h-4 w-4" />
+                          )}
+                        </Button>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() =>
+                            setStatusCurrentPage(Math.max(1, statusCurrentPage - 1))
+                          }
+                          disabled={statusCurrentPage === 1}
+                          className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <ChevronLeft className="h-3 w-3" />
+                        </button>
+                        <div className="flex items-center gap-1">
+                          {getVisiblePageNumbers(
+                            statusCurrentPage,
+                            totalStatusPages
+                          ).map((pageNum) => (
+                            <button
+                              key={pageNum}
+                              onClick={() => setStatusCurrentPage(pageNum)}
+                              className={cn(
+                                'h-8 rounded border px-2 py-1 text-xs font-medium transition-colors',
+                                statusCurrentPage === pageNum
+                                  ? 'border-blue-600 bg-blue-600 text-white'
+                                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                              )}
+                            >
+                              {pageNum}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          onClick={() =>
+                            setStatusCurrentPage(
+                              Math.min(totalStatusPages, statusCurrentPage + 1)
+                            )
+                          }
+                          disabled={
+                            statusCurrentPage === totalStatusPages ||
+                            totalStatusPages === 0
+                          }
+                          className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <ChevronRight className="h-3 w-3" />
+                        </button>
+                        <div className="relative" ref={statusColumnRef}>
+                          <button
+                            onClick={() =>
+                              setShowStatusColumnPanel((open) => !open)
+                            }
+                            className="h-8 w-8 rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                            title="Column settings"
+                          >
+                            <Columns3 className="h-4 w-4" />
+                          </button>
+
+                          {showStatusColumnPanel && (
+                            <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-lg border border-slate-200 bg-white shadow-lg">
+                              <div className="border-b border-slate-200 px-4 py-3">
+                                <p className="text-xs font-semibold text-slate-700">
+                                  Visible Columns
+                                </p>
+                              </div>
+                              <div className="max-h-80 space-y-3 overflow-y-auto px-4 py-3">
+                                <div className="space-y-2">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                    Fixed Columns
+                                  </p>
+                                  {Object.entries(visibleStatusColumns).map(
+                                    ([column, visible]) => (
+                                      <label
+                                        key={column}
+                                        className="flex cursor-pointer items-center gap-2"
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={visible}
+                                          onChange={() => {
+                                            setVisibleStatusColumns((prev) => ({
+                                              ...prev,
+                                              [column]:
+                                                !prev[
+                                                  column as keyof typeof visibleStatusColumns
+                                                ],
+                                            }));
+                                          }}
+                                          className="h-4 w-4 rounded border-slate-300"
+                                        />
+                                        <span className="text-xs text-slate-700">
+                                          {column
+                                            .replace(/([A-Z])/g, ' $1')
+                                            .replace(/^./, (value) => value.toUpperCase())}
+                                        </span>
+                                      </label>
+                                    )
+                                  )}
+                                </div>
+
+                                <div className="space-y-2">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                    Leave Type Columns
+                                  </p>
+                                  {entitlementColumns.length === 0 ? (
+                                    <p className="text-xs text-slate-500">
+                                      No leave type columns available
+                                    </p>
+                                  ) : (
+                                    entitlementColumns.map((column) => (
+                                      <label
+                                        key={column.key}
+                                        className="flex cursor-pointer items-center gap-2"
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={!hiddenStatusEntitlementColumns[column.key]}
+                                          onChange={() => {
+                                            setHiddenStatusEntitlementColumns((prev) => {
+                                              const next = { ...prev };
+                                              if (next[column.key]) {
+                                                delete next[column.key];
+                                              } else {
+                                                next[column.key] = true;
+                                              }
+                                              return next;
+                                            });
+                                          }}
+                                          className="h-4 w-4 rounded border-slate-300"
+                                        />
+                                        <span className="text-xs text-slate-700">
+                                          {formatLeaveColumnLabel(column.name)}
+                                        </span>
+                                      </label>
+                                    ))
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                   <CardContent>
                     <div
                       ref={statusTableScrollRef}
@@ -2434,10 +2705,14 @@ export default function LeaveManagementReportPage() {
                       <table className="min-w-max caption-bottom text-sm">
                         <TableHeader>
                           <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
-                            <TableHead>Status</TableHead>
-                            <TableHead className="text-center">Applications</TableHead>
-                            <TableHead className="text-center">Total Days</TableHead>
-                            {entitlementColumns.map((column) => (
+                            {visibleStatusColumns.status && <TableHead>Status</TableHead>}
+                            {visibleStatusColumns.applications && (
+                              <TableHead className="text-center">Applications</TableHead>
+                            )}
+                            {visibleStatusColumns.totalDays && (
+                              <TableHead className="text-center">Total Days</TableHead>
+                            )}
+                            {visibleStatusEntitlementColumns.map((column) => (
                               <TableHead key={column.key} className="text-center">
                                 {formatLeaveColumnLabel(column.name)}
                               </TableHead>
@@ -2445,16 +2720,22 @@ export default function LeaveManagementReportPage() {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {statusRows.map((item) => (
+                          {paginatedStatusRows.map((item) => (
                             <TableRow key={item.status_id}>
-                              <TableCell>
-                                {getStatusBadge(item.status_code, item.status)}
-                              </TableCell>
-                              <TableCell className="text-center font-medium">
-                                {item.count}
-                              </TableCell>
-                              <TableCell className="text-center">{item.total_days}</TableCell>
-                              {entitlementColumns.map((column) => (
+                              {visibleStatusColumns.status && (
+                                <TableCell>
+                                  {getStatusBadge(item.status_code, item.status)}
+                                </TableCell>
+                              )}
+                              {visibleStatusColumns.applications && (
+                                <TableCell className="text-center font-medium">
+                                  {item.count}
+                                </TableCell>
+                              )}
+                              {visibleStatusColumns.totalDays && (
+                                <TableCell className="text-center">{item.total_days}</TableCell>
+                              )}
+                              {visibleStatusEntitlementColumns.map((column) => (
                                 <TableCell key={column.key} className="text-center">
                                   {item.entitlementCounts[column.key] || 0}
                                 </TableCell>
@@ -2473,8 +2754,100 @@ export default function LeaveManagementReportPage() {
                 <div className="space-y-6">
                   <Card className={REPORT_INNER_CARD_CLASS}>
                     <CardHeader>
-                      <CardTitle className="text-base font-semibold text-slate-900">Summary by Leave Type</CardTitle>
+                      <CardTitle className="text-base font-semibold text-slate-900">
+                        Summary by Leave Type
+                      </CardTitle>
                     </CardHeader>
+                    <div className="sticky top-14 z-30 bg-white shadow-sm">
+                      <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-6 py-3">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-medium text-slate-600">
+                            {leaveTypeRows.length === 0
+                              ? '0 items'
+                              : `${(leaveTypeCurrentPage - 1) * leaveTypePageSize + 1}–${Math.min(
+                                  leaveTypeCurrentPage * leaveTypePageSize,
+                                  leaveTypeRows.length
+                                )} of ${leaveTypeRows.length}`}
+                          </span>
+                          <select
+                            value={leaveTypePageSize}
+                            onChange={(e) => {
+                              setLeaveTypePageSize(Number(e.target.value));
+                              setLeaveTypeCurrentPage(1);
+                            }}
+                            className="h-8 rounded border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
+                          >
+                            <option value={10}>10 per page</option>
+                            <option value={20}>20 per page</option>
+                            <option value={50}>50 per page</option>
+                            <option value={100}>100 per page</option>
+                          </select>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={handleExport}
+                            disabled={!reportData || exportingWorkbook || employeeLeaveMetricsLoading}
+                            className="h-8 w-8 border-slate-200 text-slate-600 hover:bg-slate-50"
+                            title="Export to Excel"
+                            aria-label="Export to Excel"
+                          >
+                            {exportingWorkbook ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <FileSpreadsheet className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() =>
+                              setLeaveTypeCurrentPage(
+                                Math.max(1, leaveTypeCurrentPage - 1)
+                              )
+                            }
+                            disabled={leaveTypeCurrentPage === 1}
+                            className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <ChevronLeft className="h-3 w-3" />
+                          </button>
+                          <div className="flex items-center gap-1">
+                            {getVisiblePageNumbers(
+                              leaveTypeCurrentPage,
+                              totalLeaveTypePages
+                            ).map((pageNum) => (
+                              <button
+                                key={pageNum}
+                                onClick={() => setLeaveTypeCurrentPage(pageNum)}
+                                className={cn(
+                                  'h-8 rounded border px-2 py-1 text-xs font-medium transition-colors',
+                                  leaveTypeCurrentPage === pageNum
+                                    ? 'border-blue-600 bg-blue-600 text-white'
+                                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                                )}
+                              >
+                                {pageNum}
+                              </button>
+                            ))}
+                          </div>
+                          <button
+                            onClick={() =>
+                              setLeaveTypeCurrentPage(
+                                Math.min(totalLeaveTypePages, leaveTypeCurrentPage + 1)
+                              )
+                            }
+                            disabled={
+                              leaveTypeCurrentPage === totalLeaveTypePages ||
+                              totalLeaveTypePages === 0
+                            }
+                            className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <ChevronRight className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                     <CardContent>
                       <div className={REPORT_TABLE_WRAPPER_CLASS}>
                         <Table>
@@ -2487,7 +2860,7 @@ export default function LeaveManagementReportPage() {
                             </TableRow>
                           </TableHeader>
                           <TableBody>
-                            {leaveTypeRows.map((item) => (
+                            {paginatedLeaveTypeRows.map((item) => (
                               <TableRow key={item.leave_type_id}>
                                 <TableCell className="font-medium">{item.leave_type}</TableCell>
                                 <TableCell className="text-center">{item.count}</TableCell>
@@ -2606,6 +2979,22 @@ export default function LeaveManagementReportPage() {
                           <option value={50}>50 per page</option>
                           <option value={100}>100 per page</option>
                         </select>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={handleExport}
+                          disabled={!reportData || exportingWorkbook || employeeLeaveMetricsLoading}
+                          className="h-8 w-8 border-slate-200 text-slate-600 hover:bg-slate-50"
+                          title="Export to Excel"
+                          aria-label="Export to Excel"
+                        >
+                          {exportingWorkbook ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <FileSpreadsheet className="h-4 w-4" />
+                          )}
+                        </Button>
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -2859,6 +3248,22 @@ export default function LeaveManagementReportPage() {
                           <option value={50}>50 per page</option>
                           <option value={100}>100 per page</option>
                         </select>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={handleExport}
+                          disabled={!reportData || exportingWorkbook || employeeLeaveMetricsLoading}
+                          className="h-8 w-8 border-slate-200 text-slate-600 hover:bg-slate-50"
+                          title="Export to Excel"
+                          aria-label="Export to Excel"
+                        >
+                          {exportingWorkbook ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <FileSpreadsheet className="h-4 w-4" />
+                          )}
+                        </Button>
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -3117,6 +3522,22 @@ export default function LeaveManagementReportPage() {
                           <option value={50}>50 per page</option>
                           <option value={100}>100 per page</option>
                         </select>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={handleExport}
+                          disabled={!reportData || exportingWorkbook || employeeLeaveMetricsLoading}
+                          className="h-8 w-8 border-slate-200 text-slate-600 hover:bg-slate-50"
+                          title="Export to Excel"
+                          aria-label="Export to Excel"
+                        >
+                          {exportingWorkbook ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <FileSpreadsheet className="h-4 w-4" />
+                          )}
+                        </Button>
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -3489,6 +3910,22 @@ export default function LeaveManagementReportPage() {
                           <option value={50}>50 per page</option>
                           <option value={100}>100 per page</option>
                         </select>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={handleExport}
+                          disabled={!reportData || exportingWorkbook || employeeLeaveMetricsLoading}
+                          className="h-8 w-8 border-slate-200 text-slate-600 hover:bg-slate-50"
+                          title="Export to Excel"
+                          aria-label="Export to Excel"
+                        >
+                          {exportingWorkbook ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <FileSpreadsheet className="h-4 w-4" />
+                          )}
+                        </Button>
                       </div>
 
                       <div className="flex items-center gap-2">

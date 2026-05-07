@@ -57,6 +57,25 @@ export interface AttendanceManagementPolicy {
 }
 
 export interface AttendanceManagementPunchItem {
+  all_punches?: Array<
+    | string
+    | {
+      id?: number | string | null;
+      emp_code?: string | null;
+      punch_time?: string | null;
+      punch_state?: string | number | null;
+      punch_state_display?: string | null;
+      verify_type?: string | number | null;
+      verify_type_display?: string | null;
+      terminal_alias?: string | null;
+      terminal_sn?: string | null;
+      area_alias?: string | null;
+      department?: string | null;
+      work_code?: string | null;
+      upload_time?: string | null;
+      synced_at?: string | null;
+    }
+  >;
   work_date: string;
   first_punch: string | null;
   last_punch: string | null;
@@ -64,7 +83,6 @@ export interface AttendanceManagementPunchItem {
   late_minutes: number | null;
   status?: string | null;
   time_band?: string | null;
-  all_punches?: string[];
   leave_info?: {
     leaveType?: string | null;
   } | null;

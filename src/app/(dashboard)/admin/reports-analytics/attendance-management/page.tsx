@@ -1,11 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DateRange } from 'react-day-picker';
 import {
   CalendarIcon,
   ChevronRight,
   Download,
+  FileSpreadsheet,
+  Loader2,
   RefreshCw,
   Search,
 } from 'lucide-react';
@@ -52,6 +53,12 @@ import {
 import { cn } from '@/lib/utils';
 
 type AttendanceStatus = 'On Time' | 'Late' | 'Absent' | 'On Leave';
+type PunchStateCode = 'CI' | 'CO';
+
+interface AttendancePunchEntry {
+  time: string;
+  stateCode: PunchStateCode | null;
+}
 
 interface AttendanceRecord {
   employeeId: number;
@@ -73,7 +80,7 @@ interface AttendanceRecord {
   otMinutes: number;
   leaveType: string | null;
   suggestAction: string;
-  allPunches: string[];
+  allPunches: AttendancePunchEntry[];
 }
 
 interface SummaryNode {
@@ -226,20 +233,35 @@ const getSlotPunchesForRecord = (
   slotKey: string
 ) =>
   record.allPunches.filter(
-    (punch) => getSlotKeyForMinutes(parseTimeStringToMinutes(punch)) === slotKey
+    (punch) => getSlotKeyForMinutes(parseTimeStringToMinutes(punch.time)) === slotKey
   );
 
-const groupPunchesByDisplayMinute = (punches: string[]) => {
-  const grouped = new Map<string, number>();
+const groupPunchesByDisplayMinute = (punches: AttendancePunchEntry[]) => {
+  const grouped = new Map<
+    string,
+    { timeLabel: string; stateCode: PunchStateCode | null; count: number }
+  >();
 
   punches.forEach((punch) => {
-    const label = formatPunchDisplay(punch);
-    grouped.set(label, (grouped.get(label) || 0) + 1);
+    const timeLabel = formatPunchDisplay(punch.time);
+    const key = `${timeLabel}|${punch.stateCode ?? ''}`;
+    const existing = grouped.get(key);
+
+    if (existing) {
+      existing.count += 1;
+      return;
+    }
+
+    grouped.set(key, {
+      timeLabel,
+      stateCode: punch.stateCode,
+      count: 1,
+    });
   });
 
-  return Array.from(grouped.entries()).map(([label, count]) => ({
-    label,
-    count,
+  return Array.from(grouped.entries()).map(([key, value]) => ({
+    key,
+    ...value,
   }));
 };
 
@@ -366,9 +388,9 @@ const getDatesInRange = (startKey: string, endKey: string) => {
   return dates;
 };
 
-const getListingRange = (customRange?: DateRange) => ({
-  start: customRange?.from ? formatDateKeyFromDate(customRange.from) : '',
-  end: customRange?.to ? formatDateKeyFromDate(customRange.to) : '',
+const getListingRange = (startDate?: Date, endDate?: Date) => ({
+  start: startDate ? formatDateKeyFromDate(startDate) : '',
+  end: startDate ? formatDateKeyFromDate(endDate ?? new Date()) : '',
 });
 
 const parseTimeStringToMinutes = (value: string | null | undefined) => {
@@ -416,11 +438,11 @@ const getLeaveDurationIndicator = (leaveType?: string | null) => {
 const IMPROPER_TIME_PUNCHED_MESSAGE =
   'Abnormal time punched:';
 
-const getDistinctPunchSlotKeys = (allPunches: string[]): SlotKey[] =>
+const getDistinctPunchSlotKeys = (allPunches: AttendancePunchEntry[]): SlotKey[] =>
   Array.from(
     new Set(
       allPunches
-        .map((punch) => getSlotKeyForMinutes(parseTimeStringToMinutes(punch)))
+        .map((punch) => getSlotKeyForMinutes(parseTimeStringToMinutes(punch.time)))
         .filter((slotKey): slotKey is SlotKey => slotKey !== null)
     )
   );
@@ -443,7 +465,7 @@ const deriveSuggestAction = (
   firstPunchMinutes: number | null,
   lastPunchMinutes: number | null,
   leaveType?: string | null,
-  allPunches: string[] = []
+  allPunches: AttendancePunchEntry[] = []
 ) => {
   if (leaveType === 'full_day') return getLeaveDurationIndicator(leaveType);
 
@@ -505,6 +527,38 @@ const sanitizePunchValue = (value: string | null | undefined) => {
   return trimmed === '-' ? null : trimmed;
 };
 
+const getPunchStateCode = (
+  value?: string | null
+): PunchStateCode | null => {
+  const normalized = value?.trim().toLowerCase().replace(/\s+/g, '_');
+
+  if (normalized === 'check_in') return 'CI';
+  if (normalized === 'check_out') return 'CO';
+  return null;
+};
+
+const normalizePunchEntries = (
+  punches?: AttendanceManagementPunchItem['all_punches']
+): AttendancePunchEntry[] =>
+  (punches || []).flatMap((punch) => {
+    if (typeof punch === 'string') {
+      const time = sanitizePunchValue(punch);
+      return time ? [{ time, stateCode: null }] : [];
+    }
+
+    const time = sanitizePunchValue(punch?.punch_time);
+    if (!time) {
+      return [];
+    }
+
+    return [
+      {
+        time,
+        stateCode: getPunchStateCode(punch?.punch_state_display),
+      },
+    ];
+  });
+
 const derivePunchStatus = (item: AttendanceManagementPunchItem): AttendanceStatus => {
   const explicitStatus = item.status?.trim();
   if (explicitStatus) {
@@ -538,6 +592,7 @@ const normalizeAttendanceRecord = (
   const lastPunchMinutes = parseTimeStringToMinutes(lastPunch);
   const status = derivePunchStatus(punchItem);
   const leaveType = punchItem.leave_info?.leaveType || null;
+  const allPunches = normalizePunchEntries(punchItem.all_punches);
   const workMinutes = Math.max(punchItem.working_minutes || 0, 0);
   const hoursShortMinutes =
     leaveType === 'full_day'
@@ -583,9 +638,9 @@ const normalizeAttendanceRecord = (
       firstPunchMinutes,
       lastPunchMinutes,
       leaveType,
-      punchItem.all_punches || []
+      allPunches
     ),
-    allPunches: punchItem.all_punches || [],
+    allPunches,
   };
 };
 
@@ -596,6 +651,20 @@ const formatPunchDisplay = (value: string | null) => {
     return `${parts[0]}:${parts[1]}`;
   }
   return value;
+};
+
+const formatPunchEntryLabel = (
+  punch: AttendancePunchEntry,
+  options?: { includeState?: boolean }
+) => {
+  const includeState = options?.includeState ?? true;
+  const timeLabel = formatPunchDisplay(punch.time);
+
+  if (!includeState || !punch.stateCode) {
+    return timeLabel;
+  }
+
+  return `${timeLabel} (${punch.stateCode})`;
 };
 
 const getDailyTone = (day: {
@@ -702,10 +771,6 @@ export default function AttendanceManagementPage() {
     new Date().getMonth() + 1
   ).padStart(2, '0')}`;
   const today = new Date();
-  const defaultListingRange = {
-    from: today,
-    to: today,
-  } satisfies DateRange;
 
   const { employees, getAllEmployees } = useEmployeeStore();
   const { branches, getAllBranches } = useBranchStore();
@@ -724,21 +789,21 @@ export default function AttendanceManagementPage() {
   const [appliedSummaryDepartmentId, setAppliedSummaryDepartmentId] = useState('');
 
   const [listingEmployeeNo, setListingEmployeeNo] = useState('');
-  const [listingCustomRange, setListingCustomRange] =
-    useState<DateRange | undefined>(defaultListingRange);
+  const [listingStartDate, setListingStartDate] = useState<Date | undefined>(today);
+  const [listingEndDate, setListingEndDate] = useState<Date | undefined>();
   const [listingBranchId, setListingBranchId] = useState('');
   const [listingDivisionId, setListingDivisionId] = useState('');
   const [listingDepartmentId, setListingDepartmentId] = useState('');
 
   const [appliedListingEmployeeNo, setAppliedListingEmployeeNo] = useState('');
-  const [appliedListingCustomRange, setAppliedListingCustomRange] = useState<
-    DateRange | undefined
-  >(defaultListingRange);
+  const [appliedListingStartDate, setAppliedListingStartDate] = useState<Date | undefined>(
+    today
+  );
+  const [appliedListingEndDate, setAppliedListingEndDate] = useState<Date | undefined>();
   const [appliedListingPage, setAppliedListingPage] = useState(1);
   const [appliedListingBranchId, setAppliedListingBranchId] = useState('');
   const [appliedListingDivisionId, setAppliedListingDivisionId] = useState('');
   const [appliedListingDepartmentId, setAppliedListingDepartmentId] = useState('');
-  const [listingRangePopoverOpen, setListingRangePopoverOpen] = useState(false);
   const [summaryReport, setSummaryReport] = useState<AttendanceReportState>({
     detailItems: [],
   });
@@ -749,6 +814,7 @@ export default function AttendanceManagementPage() {
   const [hasListingSearched, setHasListingSearched] = useState(true);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [listingLoading, setListingLoading] = useState(false);
+  const [listingExporting, setListingExporting] = useState(false);
   const [syncingAttendance, setSyncingAttendance] = useState(false);
   const [reportRefreshNonce, setReportRefreshNonce] = useState(0);
 
@@ -1015,8 +1081,8 @@ export default function AttendanceManagementPage() {
   ]);
 
   const listingRange = useMemo(
-    () => getListingRange(appliedListingCustomRange),
-    [appliedListingCustomRange]
+    () => getListingRange(appliedListingStartDate, appliedListingEndDate),
+    [appliedListingEndDate, appliedListingStartDate]
   );
 
   useEffect(() => {
@@ -1288,9 +1354,19 @@ export default function AttendanceManagementPage() {
   };
 
   const handleListingSearch = () => {
+    if (
+      listingStartDate &&
+      listingEndDate &&
+      formatDateKeyFromDate(listingStartDate) > formatDateKeyFromDate(listingEndDate)
+    ) {
+      toast.error('End date cannot be earlier than start date');
+      return;
+    }
+
     setHasListingSearched(true);
     setAppliedListingEmployeeNo(listingEmployeeNo.trim());
-    setAppliedListingCustomRange(listingCustomRange);
+    setAppliedListingStartDate(listingStartDate);
+    setAppliedListingEndDate(listingEndDate);
     setAppliedListingPage(1);
     setAppliedListingBranchId(listingBranchId);
     setAppliedListingDivisionId(listingDivisionId);
@@ -1302,54 +1378,60 @@ export default function AttendanceManagementPage() {
     setAppliedListingPage(nextPage);
   };
 
-  const handleExportListing = () => {
+  const handleExportListing = async () => {
     if (listingRecords.length === 0) {
       toast.error('No attendance records available to export');
       return;
     }
 
-    const workbook = XLSX.utils.book_new();
-    const rows = listingRecords.map((record) => {
-      const row: Record<string, string | number> = {
-        'Employee No': record.employeeNo,
-        Date: formatDisplayDate(record.workDate),
-        Day: formatDayName(record.workDate),
-        Branch: record.branchName,
-        Division: record.divisionName,
-        Department: record.departmentName,
-      };
+    setListingExporting(true);
 
-      SLOT_DEFINITIONS.forEach((slot) => {
-        const slotPunches = getSlotPunchesForRecord(record, slot.key);
-        row[slot.label] =
-          slotPunches.length > 0
-            ? slotPunches.map((punch) => formatPunchDisplay(punch)).join(', ')
-            : '-';
+    try {
+      const workbook = XLSX.utils.book_new();
+      const rows = listingRecords.map((record) => {
+        const row: Record<string, string | number> = {
+          'Employee No': record.employeeNo,
+          Date: formatDisplayDate(record.workDate),
+          Day: formatDayName(record.workDate),
+          Branch: record.branchName,
+          Division: record.divisionName,
+          Department: record.departmentName,
+        };
+
+        SLOT_DEFINITIONS.forEach((slot) => {
+          const slotPunches = getSlotPunchesForRecord(record, slot.key);
+          row[slot.label] =
+            slotPunches.length > 0
+              ? slotPunches.map((punch) => formatPunchEntryLabel(punch)).join(', ')
+              : '-';
+        });
+
+        row.Hours =
+          record.status === 'Absent' || record.leaveType === 'full_day'
+            ? '-'
+            : formatDuration(record.workMinutes);
+        row['Hours Short'] =
+          record.leaveType === 'full_day'
+            ? '-'
+            : formatDurationWithMinutes(record.hoursShortMinutes);
+        row['Total Punches'] = getPunchCountForRecord(record);
+        row['Suggest Action'] = record.suggestAction;
+
+        return row;
       });
 
-      row.Hours =
-        record.status === 'Absent' || record.leaveType === 'full_day'
-          ? '-'
-          : formatDuration(record.workMinutes);
-      row['Hours Short'] =
-        record.leaveType === 'full_day'
-          ? '-'
-          : formatDurationWithMinutes(record.hoursShortMinutes);
-      row['Total Punches'] = getPunchCountForRecord(record);
-      row['Suggest Action'] = record.suggestAction;
-
-      return row;
-    });
-
-    const worksheet = XLSX.utils.json_to_sheet(rows);
-    worksheet['!cols'] = buildWorksheetColumnWidths(rows);
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Attendance Listing');
-    XLSX.writeFile(
-      workbook,
-      `attendance-listing-${listingRange.start || 'start'}-to-${listingRange.end || 'end'}.xlsx`,
-      { compression: true }
-    );
-    toast.success('Attendance listing exported successfully');
+      const worksheet = XLSX.utils.json_to_sheet(rows);
+      worksheet['!cols'] = buildWorksheetColumnWidths(rows);
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Attendance Listing');
+      XLSX.writeFile(
+        workbook,
+        `attendance-listing-${listingRange.start || 'start'}-to-${listingRange.end || 'end'}.xlsx`,
+        { compression: true }
+      );
+      toast.success('Attendance listing exported successfully');
+    } finally {
+      setListingExporting(false);
+    }
   };
 
   const handleSyncAttendance = async () => {
@@ -1377,13 +1459,6 @@ export default function AttendanceManagementPage() {
     } finally {
       setSyncingAttendance(false);
     }
-  };
-
-  const handleListingPopoverChange = (open: boolean) => {
-    if (!open && listingCustomRange?.from && !listingCustomRange?.to) {
-      return;
-    }
-    setListingRangePopoverOpen(open);
   };
 
   const listingPagination = listingReport.pagination;
@@ -1775,7 +1850,7 @@ export default function AttendanceManagementPage() {
                 {/* ── Sticky filter bar ───────────────────────────────────────── */}
                 <div className="sticky top-14 z-30 bg-white shadow-sm">
                   <div className="space-y-4 border-b border-slate-200 px-6 py-6">
-                    <div className="grid gap-4 xl:grid-cols-[1.1fr_1fr_auto]">
+                    <div className="grid gap-4 xl:grid-cols-[1.1fr_1fr_1fr_auto]">
                       <div className="space-y-2">
                         <Label>Employee No</Label>
                         <Input
@@ -1786,56 +1861,74 @@ export default function AttendanceManagementPage() {
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label>Select Date Range</Label>
-                        <Popover
-                          open={listingRangePopoverOpen}
-                          onOpenChange={handleListingPopoverChange}
-                        >
+                        <Label>Start Date</Label>
+                        <Popover>
                           <PopoverTrigger asChild>
                             <Button
+                              type="button"
                               variant="outline"
                               className={cn(
                                 'h-10 w-full justify-start text-left font-normal',
-                                !listingCustomRange?.from && 'text-muted-foreground'
+                                !listingStartDate && 'text-muted-foreground'
                               )}
                             >
                               <CalendarIcon className="mr-2 h-4 w-4" />
-                              {listingCustomRange?.from
-                                ? listingCustomRange.to
-                                  ? `${formatPickerDate(listingCustomRange.from)} - ${formatPickerDate(listingCustomRange.to)}`
-                                  : `${formatPickerDate(listingCustomRange.from)} - Select end date`
-                                : 'Select Date Range'}
+                              {listingStartDate
+                                ? formatPickerDate(listingStartDate)
+                                : 'Select start date'}
                             </Button>
                           </PopoverTrigger>
-                          <PopoverContent className="w-auto p-0" align="start">
-                            <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
-                              <div>
-                                <p className="text-sm font-medium">Select custom date range</p>
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                  {listingCustomRange?.from
-                                    ? listingCustomRange?.to
-                                      ? `${formatPickerDate(listingCustomRange.from)} - ${formatPickerDate(listingCustomRange.to)}`
-                                      : `${formatPickerDate(listingCustomRange.from)} - Select end date`
-                                    : 'Choose start and end dates'}
-                                </p>
-                              </div>
-                              <Button
+                          <PopoverContent className="w-[340px] p-0" align="start">
+                            <CalendarComponent
+                              mode="single"
+                              selected={listingStartDate}
+                              onSelect={setListingStartDate}
+                              captionLayout="dropdown"
+                              startMonth={new Date(1980, 0)}
+                              endMonth={new Date(2100, 11)}
+                              initialFocus
+                              className="w-full p-3"
+                            />
+                          </PopoverContent>
+                        </Popover>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>End Date (Optional)</Label>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className={cn(
+                                'h-10 w-full justify-start text-left font-normal',
+                                !listingEndDate && 'text-muted-foreground'
+                              )}
+                            >
+                              <CalendarIcon className="mr-2 h-4 w-4" />
+                              {listingEndDate
+                                ? formatPickerDate(listingEndDate)
+                                : 'Until current date'}
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[340px] p-0" align="start">
+                            <div className="border-b px-4 py-2">
+                              <button
                                 type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 px-2"
-                                onClick={() => setListingRangePopoverOpen(false)}
+                                onClick={() => setListingEndDate(undefined)}
+                                className="text-xs font-medium text-blue-600 hover:text-blue-700"
                               >
-                                Close
-                              </Button>
+                                Clear end date (use current date)
+                              </button>
                             </div>
                             <CalendarComponent
-                              mode="range"
-                              selected={listingCustomRange}
-                              onSelect={setListingCustomRange}
-                              numberOfMonths={2}
+                              mode="single"
+                              selected={listingEndDate}
+                              onSelect={setListingEndDate}
+                              captionLayout="dropdown"
+                              startMonth={new Date(1980, 0)}
+                              endMonth={new Date(2100, 11)}
                               initialFocus
-                              className="w-[640px] max-w-full"
+                              className="w-full p-3"
                             />
                           </PopoverContent>
                         </Popover>
@@ -1865,12 +1958,19 @@ export default function AttendanceManagementPage() {
                           variant="outline"
                           onClick={handleExportListing}
                           disabled={
-                            syncingAttendance || listingLoading || listingRecords.length === 0
+                            syncingAttendance ||
+                            listingLoading ||
+                            listingExporting ||
+                            listingRecords.length === 0
                           }
                           className="h-10 min-w-[150px]"
                         >
-                          <Download className="mr-2 h-4 w-4" />
-                          Download to Excel
+                          {listingExporting ? (
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          ) : (
+                            <Download className="mr-2 h-4 w-4" />
+                          )}
+                          {listingExporting ? 'Exporting...' : 'Download to Excel'}
                         </Button>
                       </div>
                     </div>
@@ -1944,8 +2044,31 @@ export default function AttendanceManagementPage() {
 
                   {/* Pagination bar */}
                   <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3">
-                    <div className="text-xs font-medium text-slate-600">
-                      {listingPaginationLabel}
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-slate-600">
+                        {listingPaginationLabel}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={handleExportListing}
+                        disabled={
+                          syncingAttendance ||
+                          listingLoading ||
+                          listingExporting ||
+                          listingRecords.length === 0
+                        }
+                        className="h-8 w-8 border-slate-200 text-slate-600 hover:bg-slate-50"
+                        title="Export to Excel"
+                        aria-label="Export to Excel"
+                      >
+                        {listingExporting ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <FileSpreadsheet className="h-4 w-4" />
+                        )}
+                      </Button>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
@@ -2263,9 +2386,23 @@ export default function AttendanceManagementPage() {
                                     >
                                       {hasPunch ? (
                                         <div className="space-y-1 text-[10px] leading-tight">
-                                          {groupedPunches.map(({ label, count }) => (
-                                            <div key={`${slot.key}-${label}`}>
-                                              {count > 1 ? `${label} (${count})` : label}
+                                          {groupedPunches.map(
+                                            ({ key, timeLabel, stateCode, count }) => (
+                                            <div key={`${slot.key}-${key}`}>
+                                              <span>{timeLabel}</span>
+                                              {stateCode ? (
+                                                <span
+                                                  className={cn(
+                                                    'ml-1 font-semibold',
+                                                    stateCode === 'CI'
+                                                      ? 'text-emerald-700'
+                                                      : 'text-rose-700'
+                                                  )}
+                                                >
+                                                  ({stateCode})
+                                                </span>
+                                              ) : null}
+                                              {count > 1 ? ` (${count})` : ''}
                                             </div>
                                           ))}
                                         </div>
