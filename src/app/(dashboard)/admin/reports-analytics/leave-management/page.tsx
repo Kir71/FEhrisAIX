@@ -1960,7 +1960,7 @@ export default function LeaveManagementReportPage() {
                             <TableHead className="text-center">Total Days</TableHead>
                             {entitlementColumns.map((column) => (
                               <TableHead key={column.key} className="text-center">
-                                {formatLeaveColumnLabel(column.name)+`(U / Enti)`}
+                                {formatLeaveColumnLabel(column.name)}
                               </TableHead>
                             ))}
                           </TableRow>
@@ -2078,7 +2078,7 @@ export default function LeaveManagementReportPage() {
                             <TableHead className="text-center">Total Days</TableHead>
                             {entitlementColumns.map((column) => (
                               <TableHead key={column.key} className="text-center">
-                                {formatLeaveColumnLabel(column.name)}
+                                {formatLeaveColumnLabel(column.name)+` (U / Enti)`}
                               </TableHead>
                             ))}
                           </TableRow>
