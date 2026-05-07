@@ -135,19 +135,35 @@ const MALAYSIA_TIMEZONE = 'Asia/Kuala_Lumpur';
 const REQUIRED_WORK_MINUTES = 8 * 60;
 const WORK_START_MINUTES = 8 * 60 + 30;
 const WORK_END_MINUTES = 17 * 60 + 30;
+const HALF_DAY_SHORT_MINUTES = 4 * 60 + 30;
+const AFTERNOON_START_MINUTES = 12 * 60 + 1;
+const NOON_END_MINUTES = 12 * 60;
 const SLOT_DEFINITIONS = [
-  { key: 'before0800', label: '< 8:00', start: 0, end: 7 * 60 + 59 },
-  { key: '0800', label: '8:00-9:00', start: 8 * 60, end: 9 * 60 },
-  { key: '0901', label: '9:01-10:00', start: 9 * 60 + 1, end: 10 * 60 },
-  { key: '1001', label: '10:01-11:00', start: 10 * 60 + 1, end: 11 * 60 },
-  { key: '1101', label: '11:01-12:00', start: 11 * 60 + 1, end: 12 * 60 },
-  { key: '1201', label: '12:01-13:00', start: 12 * 60 + 1, end: 13 * 60 },
-  { key: '1301', label: '13:01-14:00', start: 13 * 60 + 1, end: 14 * 60 },
-  { key: '1401', label: '14:01-15:00', start: 14 * 60 + 1, end: 15 * 60 },
-  { key: '1501', label: '15:01-16:00', start: 15 * 60 + 1, end: 16 * 60 },
-  { key: '1601', label: '16:01-17:00', start: 16 * 60 + 1, end: 17 * 60 },
-  { key: '1701', label: '17:01-18:00', start: 17 * 60 + 1, end: 18 * 60 },
-  { key: 'after1800', label: '> 18:00', start: 18 * 60 + 1, end: 24 * 60 },
+  { key: 'before0830', label: '<= 8:30', start: 0, end: WORK_START_MINUTES },
+  {
+    key: '0831to1200',
+    label: '8:31 - 12:00',
+    start: WORK_START_MINUTES + 1,
+    end: NOON_END_MINUTES,
+  },
+  {
+    key: '1201to1500',
+    label: '12:01 - 3:00',
+    start: AFTERNOON_START_MINUTES,
+    end: 15 * 60,
+  },
+  {
+    key: '1501to1730',
+    label: '3:01 - 5:30',
+    start: 15 * 60 + 1,
+    end: WORK_END_MINUTES,
+  },
+  {
+    key: 'after1731',
+    label: '>= 5:31',
+    start: WORK_END_MINUTES + 1,
+    end: 24 * 60,
+  },
 ] as const;
 const REPORT_TABS_LIST_CLASS =
   'h-auto w-full justify-start rounded-none border-b border-slate-200 bg-white p-0';
@@ -157,6 +173,12 @@ const REPORT_TABS_SHELL_CLASS = 'rounded-lg border border-slate-200 bg-white';
 const REPORT_INNER_CARD_CLASS = 'rounded-none border-0 bg-transparent shadow-none';
 const REPORT_TABLE_WRAPPER_CLASS =
   'overflow-x-auto rounded-lg border border-slate-200 bg-white';
+const LISTING_TABLE_WIDTH_CLASS = 'w-max min-w-max';
+const LISTING_STATIC_COLUMN_WIDTHS = [
+  120, 180, 180, 180, 200,
+  ...Array(SLOT_DEFINITIONS.length).fill(120),
+  110, 150, 110, 210,
+] as const;
 
 const attendanceReportRequestCache = new Map<
   string,
@@ -209,11 +231,21 @@ const getSlotPunchesForRecord = (
     (punch) => getSlotKeyForMinutes(parseTimeStringToMinutes(punch)) === slotKey
   );
 
-const getPunchCountForRecord = (record: AttendanceRecord) => {
-  if (record.status === 'Absent' || record.status === 'On Leave') {
-    return 0;
-  }
+const groupPunchesByDisplayMinute = (punches: string[]) => {
+  const grouped = new Map<string, number>();
 
+  punches.forEach((punch) => {
+    const label = formatPunchDisplay(punch);
+    grouped.set(label, (grouped.get(label) || 0) + 1);
+  });
+
+  return Array.from(grouped.entries()).map(([label, count]) => ({
+    label,
+    count,
+  }));
+};
+
+const getPunchCountForRecord = (record: AttendanceRecord) => {
   return record.allPunches.length;
 };
 
@@ -305,6 +337,10 @@ const formatDuration = (minutes: number) => {
   const mins = absolute % 60;
   return `${hours}h ${mins.toString().padStart(2, '0')}m`;
 };
+
+const formatDurationWithMinutes = (minutes: number) =>
+  // `${formatDuration(minutes)} (${Math.max(0, minutes)} min)`;
+  `${formatDuration(minutes)}`;
 
 const POLICY_WEEKDAY_KEYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const;
 
@@ -402,22 +438,45 @@ const normalizeStatus = (status: string): AttendanceStatus => {
   return 'On Time';
 };
 
+const getLeaveDurationIndicator = (leaveType?: string | null) => {
+  if (leaveType === 'full_day') return 'On Leave - Full Day';
+  if (leaveType === 'half_day_am') return 'On Leave - Half Day AM';
+  if (leaveType === 'half_day_pm') return 'On Leave - Half Day PM';
+  return 'On Leave';
+};
+
 const deriveSuggestAction = (
   status: AttendanceStatus,
   hoursShortMinutes: number,
   firstPunchMinutes: number | null,
   lastPunchMinutes: number | null,
-  leaveType?: string | null
+  leaveType?: string | null,
+  punchCount = 0
 ) => {
-  if (status === 'On Leave') {
-    if (leaveType === 'full_day') return 'On Leave - Full Day';
-    if (leaveType === 'half_day_am') return 'On Leave - Half Day AM';
-    if (leaveType === 'half_day_pm') return 'On Leave - Half Day PM';
-    return 'On Leave';
+  if (leaveType === 'full_day') return getLeaveDurationIndicator(leaveType);
+
+  if (punchCount === 1) return 'Improper time punched:\nAsk OIC to inform SOP';
+
+  if (status === 'On Leave' && leaveType) {
+    return getLeaveDurationIndicator(leaveType);
   }
+
   if (status === 'Absent') return 'Absent / Verify with OIC';
-  if (hoursShortMinutes >= 300) return 'Take Time Off';
-  if (hoursShortMinutes >= 120) return 'Take Half Day';
+
+  if (hoursShortMinutes >= HALF_DAY_SHORT_MINUTES) {
+    if (leaveType === 'half_day_am' || leaveType === 'half_day_pm') {
+      return getLeaveDurationIndicator(leaveType);
+    }
+
+    if (firstPunchMinutes !== null && firstPunchMinutes >= AFTERNOON_START_MINUTES) {
+      return 'Take Half Day AM';
+    }
+
+    if (lastPunchMinutes !== null && lastPunchMinutes <= NOON_END_MINUTES) {
+      return 'Take Half Day PM';
+    }
+  }
+
   if (status === 'Late') return 'Review late arrival';
   if (
     firstPunchMinutes !== null &&
@@ -468,15 +527,16 @@ const normalizeAttendanceRecord = (
   const lastPunchMinutes = parseTimeStringToMinutes(lastPunch);
   const status = derivePunchStatus(punchItem);
   const leaveType = punchItem.leave_info?.leaveType || null;
+  const punchCount = (punchItem.all_punches || []).length;
   const workMinutes = Math.max(punchItem.working_minutes || 0, 0);
   const hoursShortMinutes =
-    status === 'On Leave'
+    leaveType === 'full_day'
       ? 0
       : status === 'Absent'
         ? REQUIRED_WORK_MINUTES
         : Math.max(REQUIRED_WORK_MINUTES - workMinutes, 0);
   const otMinutes =
-    status === 'Absent' || status === 'On Leave'
+    status === 'Absent' || leaveType === 'full_day'
       ? 0
       : Math.max(workMinutes - REQUIRED_WORK_MINUTES, 0);
 
@@ -512,7 +572,8 @@ const normalizeAttendanceRecord = (
       hoursShortMinutes,
       firstPunchMinutes,
       lastPunchMinutes,
-      leaveType
+      leaveType,
+      punchCount
     ),
     allPunches: punchItem.all_punches || [],
   };
@@ -682,22 +743,38 @@ export default function AttendanceManagementPage() {
   const [expandedBranches, setExpandedBranches] = useState<string[]>([]);
   const [expandedDivisions, setExpandedDivisions] = useState<string[]>([]);
   // refs
+  const listingHeaderScrollRef = useRef<HTMLDivElement>(null);
   const listingTableRef = useRef<HTMLDivElement>(null);
+  const listingStickyControlsRef = useRef<HTMLDivElement>(null);
   const tableDragStateRef = useRef({ isDragging: false, startX: 0, scrollLeft: 0 });
   const [isDraggingState, setIsDraggingState] = useState(false);
+
+  const syncListingHorizontalScroll = (scrollLeft: number) => {
+    if (listingTableRef.current) {
+      listingTableRef.current.scrollLeft = scrollLeft;
+    }
+
+    if (listingHeaderScrollRef.current) {
+      listingHeaderScrollRef.current.scrollLeft = scrollLeft;
+    }
+  };
 
   // useEffect for window listeners (add after your other useEffects)
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       if (!tableDragStateRef.current.isDragging || !listingTableRef.current) return;
       const delta = e.clientX - tableDragStateRef.current.startX;
-      listingTableRef.current.scrollLeft = tableDragStateRef.current.scrollLeft - delta;
+      syncListingHorizontalScroll(
+        tableDragStateRef.current.scrollLeft - delta
+      );
     };
 
     const handleTouchMove = (e: TouchEvent) => {
       if (!tableDragStateRef.current.isDragging || !listingTableRef.current || e.touches.length !== 1) return;
       const delta = e.touches[0].clientX - tableDragStateRef.current.startX;
-      listingTableRef.current.scrollLeft = tableDragStateRef.current.scrollLeft - delta;
+      syncListingHorizontalScroll(
+        tableDragStateRef.current.scrollLeft - delta
+      );
       e.preventDefault();
     };
 
@@ -748,6 +825,12 @@ export default function AttendanceManagementPage() {
       scrollLeft: listingTableRef.current?.scrollLeft ?? 0,
     };
     setIsDraggingState(true);
+  };
+
+  const handleListingTableScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    if (listingHeaderScrollRef.current) {
+      listingHeaderScrollRef.current.scrollLeft = e.currentTarget.scrollLeft;
+    }
   };
 
   const endTableDrag = () => {
@@ -1275,13 +1358,13 @@ export default function AttendanceManagementPage() {
       });
 
       row.Hours =
-        record.status === 'Absent' || record.status === 'On Leave'
+        record.status === 'Absent' || record.leaveType === 'full_day'
           ? '-'
           : formatDuration(record.workMinutes);
       row['Hours Short'] =
-        record.status === 'On Leave'
+        record.leaveType === 'full_day'
           ? '-'
-          : formatDuration(record.hoursShortMinutes);
+          : formatDurationWithMinutes(record.hoursShortMinutes);
       row['Total Punches'] = getPunchCountForRecord(record);
       row['Suggest Action'] = record.suggestAction;
 
@@ -1418,7 +1501,10 @@ export default function AttendanceManagementPage() {
                     Summary Section
                   </CardTitle>
                 </CardHeader>
-                <div className="sticky top-14 z-30 bg-white shadow-sm">
+                <div
+                  ref={listingStickyControlsRef}
+                  className="sticky top-14 z-30 bg-white shadow-sm"
+                >
                   <div className="border-b border-slate-200 px-6 py-6">
                     <div className="grid gap-4 xl:grid-cols-[1.1fr_1fr_1fr_1fr_auto]">
                       <div className="space-y-2">
@@ -1956,47 +2042,129 @@ export default function AttendanceManagementPage() {
                       </button>
                     </div>
                   </div>
+
+                  <div className="border-x border-slate-200">
+                    <div
+                      ref={listingHeaderScrollRef}
+                      className="overflow-hidden rounded-t-lg"
+                    >
+                      <table
+                        className={`${LISTING_TABLE_WIDTH_CLASS} table-fixed border-collapse text-xs`}
+                      >
+                        <colgroup>
+                          {LISTING_STATIC_COLUMN_WIDTHS.map((width, index) => (
+                            <col
+                              key={`listing-header-col-${index}`}
+                              style={{
+                                width: `${width}px`,
+                                minWidth: `${width}px`,
+                                maxWidth: `${width}px`,
+                              }}
+                            />
+                          ))}
+                        </colgroup>
+                        <thead>
+                          <tr className="bg-slate-100 text-left text-slate-700">
+                            <th className="sticky left-0 z-30 w-[120px] min-w-[120px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold">
+                              Date
+                            </th>
+                            <th className="sticky left-[120px] z-30 w-[180px] min-w-[180px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold whitespace-nowrap">
+                              Emp Id / Initial
+                            </th>
+                            <th className="w-[180px] min-w-[180px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold">
+                              Branch
+                            </th>
+                            <th className="w-[180px] min-w-[180px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold">
+                              Division
+                            </th>
+                            <th className="w-[200px] min-w-[200px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold">
+                              Department
+                            </th>
+                            {SLOT_DEFINITIONS.map((slot) => (
+                              <th
+                                key={slot.key}
+                                className="w-[120px] min-w-[120px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 text-center font-semibold whitespace-nowrap"
+                              >
+                                {slot.label}
+                              </th>
+                            ))}
+                            <th className="w-[110px] min-w-[110px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 text-center font-semibold whitespace-nowrap">
+                              Hours
+                            </th>
+                            <th className="w-[150px] min-w-[150px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 text-center font-semibold whitespace-nowrap">
+                              Hours Short
+                            </th>
+                            <th className="w-[110px] min-w-[110px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 text-center font-semibold whitespace-nowrap">
+                              Total Punches
+                            </th>
+                            <th className="w-[210px] min-w-[210px] border-b border-slate-200 bg-slate-100 px-3 py-3 font-semibold whitespace-nowrap">
+                              Suggest Action
+                            </th>
+                          </tr>
+                        </thead>
+                      </table>
+                    </div>
+                  </div>
                 </div>
 
                 {/* ── Main content ─────────────────────────────────────────────── */}
-                <CardContent className="space-y-6 pt-6">
-                  <div className="space-y-2">
-                    <h2 className="text-xl font-semibold tracking-tight text-slate-950">
-                      List of Records
-                    </h2>
-                    <p className="text-sm text-slate-500">Range: {listingRangeLabel}</p>
-                  </div>
+                <CardContent className="space-y-6 px-0 pb-6 pt-0">
 
                   {/* ── Flat punch-slot table ──────────────────────────────────── */}
                   <div
                     ref={listingTableRef}
                     className={cn(
-                      'overflow-x-auto rounded-lg border border-slate-200 bg-white touch-pan-y',
+                      'overflow-x-auto overflow-y-hidden rounded-b-lg border border-slate-200 border-t-0 bg-white touch-pan-y [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden',
                       isDraggingState ? 'cursor-grabbing select-none' : 'cursor-grab'
                     )}
                     onDragStart={(e) => e.preventDefault()}
+                    onScroll={handleListingTableScroll}
                     onMouseDown={handleTableMouseDown}
                     onTouchStart={handleTableTouchStart}
                     onTouchEnd={endTableDrag}
                     onTouchCancel={endTableDrag}
                   >
-                    <table className="w-full min-w-[1800px] border-collapse text-xs">
+                    <table
+                      className={`${LISTING_TABLE_WIDTH_CLASS} table-fixed border-collapse text-xs`}
+                    >
+                      <colgroup>
+                        {LISTING_STATIC_COLUMN_WIDTHS.map((width, index) => (
+                          <col
+                            key={`listing-body-col-${index}`}
+                            style={{
+                              width: `${width}px`,
+                              minWidth: `${width}px`,
+                              maxWidth: `${width}px`,
+                            }}
+                          />
+                        ))}
+                      </colgroup>
                       {/* thead */}
-                      <thead>
+                      <thead className="hidden">
                         <tr className="bg-slate-100 text-left text-slate-700">
-                          <th className="sticky left-0 z-20 w-[120px] min-w-[120px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold">
+                          <th
+                            className="w-[120px] min-w-[120px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold"
+                          >
                             Date
                           </th>
-                          <th className="sticky left-[120px] z-20 w-[180px] min-w-[180px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold whitespace-nowrap">
+                          <th
+                            className="w-[180px] min-w-[180px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold whitespace-nowrap"
+                          >
                             Emp Id / Initial
                           </th>
-                          <th className="w-[180px] min-w-[180px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold">
+                          <th
+                            className="w-[180px] min-w-[180px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold"
+                          >
                             Branch
                           </th>
-                          <th className="w-[180px] min-w-[180px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold">
+                          <th
+                            className="w-[180px] min-w-[180px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold"
+                          >
                             Division
                           </th>
-                          <th className="w-[200px] min-w-[200px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold">
+                          <th
+                            className="w-[200px] min-w-[200px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 font-semibold"
+                          >
                             Department
                           </th>
                         
@@ -2004,21 +2172,29 @@ export default function AttendanceManagementPage() {
                           {SLOT_DEFINITIONS.map((slot) => (
                             <th
                               key={slot.key}
-                              className="border-b border-r border-slate-200 px-3 py-3 text-center font-semibold whitespace-nowrap"
+                              className="w-[120px] min-w-[120px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 text-center font-semibold whitespace-nowrap"
                             >
                               {slot.label}
                             </th>
                           ))}
-                          <th className="border-b border-r border-slate-200 px-3 py-3 text-center font-semibold whitespace-nowrap">
+                          <th
+                            className="w-[110px] min-w-[110px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 text-center font-semibold whitespace-nowrap"
+                          >
                             Hours
                           </th>
-                          <th className="border-b border-r border-slate-200 px-3 py-3 text-center font-semibold whitespace-nowrap">
+                          <th
+                            className="w-[150px] min-w-[150px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 text-center font-semibold whitespace-nowrap"
+                          >
                             Hours Short
                           </th>
-                          <th className="border-b border-r border-slate-200 px-3 py-3 text-center font-semibold whitespace-nowrap">
+                          <th
+                            className="w-[110px] min-w-[110px] border-b border-r border-slate-200 bg-slate-100 px-3 py-3 text-center font-semibold whitespace-nowrap"
+                          >
                             Total Punches
                           </th>
-                          <th className="border-b border-slate-200 px-3 py-3 font-semibold whitespace-nowrap">
+                          <th
+                            className="w-[210px] min-w-[210px] border-b border-slate-200 bg-slate-100 px-3 py-3 font-semibold whitespace-nowrap"
+                          >
                             Suggest Action
                           </th>
                         </tr>
@@ -2046,8 +2222,6 @@ export default function AttendanceManagementPage() {
                           </tr>
                         ) : (
                           listingRecords.map((record, index) => {
-                            const isAbsentOrLeave =
-                              record.status === 'Absent' || record.status === 'On Leave';
                             const totalPunches = getPunchCountForRecord(record);
                             const stickyCellBgClass =
                               index % 2 === 0 ? 'bg-white' : 'bg-slate-50';
@@ -2122,12 +2296,13 @@ export default function AttendanceManagementPage() {
                                 {SLOT_DEFINITIONS.map((slot) => {
                                   const slotPunches = getSlotPunchesForRecord(record, slot.key);
                                   const hasPunch = slotPunches.length > 0;
+                                  const groupedPunches = groupPunchesByDisplayMinute(slotPunches);
 
                                   return (
                                     <td
                                       key={slot.key}
                                       className={cn(
-                                        'border-r border-slate-200 px-2 py-2.5 text-center align-middle whitespace-nowrap',
+                                        'w-[120px] min-w-[120px] border-r border-slate-200 px-2 py-2.5 text-center align-middle whitespace-nowrap',
                                         hasPunch
                                           ? 'bg-blue-50 font-medium text-blue-800'
                                           : 'text-slate-300'
@@ -2135,9 +2310,9 @@ export default function AttendanceManagementPage() {
                                     >
                                       {hasPunch ? (
                                         <div className="space-y-1 text-[10px] leading-tight">
-                                          {slotPunches.map((punch, punchIndex) => (
-                                            <div key={`${slot.key}-${punch}-${punchIndex}`}>
-                                              {formatPunchDisplay(punch)}
+                                          {groupedPunches.map(({ label, count }) => (
+                                            <div key={`${slot.key}-${label}`}>
+                                              {count > 1 ? `${label} (${count})` : label}
                                             </div>
                                           ))}
                                         </div>
@@ -2149,8 +2324,8 @@ export default function AttendanceManagementPage() {
                                 })}
 
                                 {/* Hours */}
-                                <td className="border-r border-slate-200 px-3 py-2.5 text-center whitespace-nowrap">
-                                  {isAbsentOrLeave ? (
+                                <td className="w-[110px] min-w-[110px] border-r border-slate-200 px-3 py-2.5 text-center whitespace-nowrap">
+                                  {record.status === 'Absent' || record.leaveType === 'full_day' ? (
                                     <span className="text-slate-300">-</span>
                                   ) : (
                                     <span className="font-medium text-slate-800">
@@ -2160,47 +2335,51 @@ export default function AttendanceManagementPage() {
                                 </td>
 
                                 {/* Hours Short */}
-                                <td className="border-r border-slate-200 px-3 py-2.5 text-center whitespace-nowrap">
-                                  {record.status === 'On Leave' ? (
+                                <td className="w-[150px] min-w-[150px] border-r border-slate-200 px-3 py-2.5 text-center whitespace-nowrap">
+                                  {record.leaveType === 'full_day' ? (
                                     <span className="text-slate-300">-</span>
                                   ) : record.hoursShortMinutes > 0 ? (
                                     <span className="font-medium text-rose-700">
-                                      {formatDuration(record.hoursShortMinutes)}
+                                      {formatDurationWithMinutes(record.hoursShortMinutes)}
                                     </span>
                                   ) : (
                                     <span className="font-medium text-emerald-700">
-                                      {formatDuration(0)}
+                                      {formatDurationWithMinutes(0)}
                                     </span>
                                   )}
                                 </td>
 
                                 {/* Total Punches */}
-                                <td className="border-r border-slate-200 px-3 py-2.5 text-center whitespace-nowrap">
-                                  {isAbsentOrLeave ? (
-                                    <span className="text-slate-300">-</span>
-                                  ) : (
-                                    <span
-                                      className={cn(
-                                        'font-semibold',
-                                        totalPunches >= 2 ? 'text-emerald-700' : 'text-amber-700'
-                                      )}
-                                    >
-                                      {totalPunches}
-                                    </span>
-                                  )}
+                                <td className="w-[110px] min-w-[110px] border-r border-slate-200 px-3 py-2.5 text-center whitespace-nowrap">
+                                  <span
+                                    className={cn(
+                                      'font-semibold',
+                                      totalPunches >= 2
+                                        ? 'text-emerald-700'
+                                        : totalPunches === 1
+                                          ? 'text-amber-700'
+                                          : 'text-slate-500'
+                                    )}
+                                  >
+                                    {totalPunches}
+                                  </span>
                                 </td>
 
                                 {/* Suggest Action */}
-                                <td className="px-3 py-2.5 whitespace-nowrap">
+                                <td className="w-[210px] min-w-[210px] px-3 py-2.5 whitespace-nowrap">
                                   <span
                                     className={cn(
-                                      'inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium',
+                                      'inline-flex items-start rounded-full px-2 py-0.5 text-left text-[10px] font-medium whitespace-pre-line',
                                       record.suggestAction === 'No Action'
                                         ? 'bg-slate-100 text-slate-600'
                                         : record.suggestAction.startsWith('On Leave')
                                           ? 'bg-violet-50 text-violet-700'
                                           : record.suggestAction === 'Absent / Verify with OIC'
                                             ? 'bg-rose-50 text-rose-700'
+                                            : record.suggestAction.startsWith('Take Half Day')
+                                              ? 'bg-orange-50 text-orange-700'
+                                              : record.suggestAction.startsWith('Improper time punched')
+                                                ? 'bg-orange-50 text-orange-700'
                                             : record.suggestAction === 'Review late arrival'
                                               ? 'bg-amber-50 text-amber-700'
                                               : 'bg-orange-50 text-orange-700'
@@ -2217,26 +2396,6 @@ export default function AttendanceManagementPage() {
                     </table>
                   </div>
 
-                  {/* ── Confirmation notice ───────────────────────────────────── */}
-                  <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-5">
-                    <h3 className="text-base font-semibold text-slate-950">Confirmation</h3>
-                    <div className="mt-3 space-y-3 text-sm leading-6 text-slate-700">
-                      <p>
-                        <span className="font-medium">Standard:</span> Office hours 8:30 AM -
-                        5:30 PM, lunch 12:30 PM - 1:30 PM, Friday prayer 12:30 PM - 2:30 PM for
-                        Muslim male employees.
-                      </p>
-                      <p>
-                        <span className="font-medium">Working days:</span> Monday to Friday based
-                        on the attendance memo.
-                      </p>
-                      <p>
-                        <span className="font-medium">Action guide:</span> Hours short of 2 hours
-                        suggests half-day review, more than 5 hours suggests time off, and improper
-                        in/out should be referred to OIC for SOP confirmation.
-                      </p>
-                    </div>
-                  </div>
                 </CardContent>
               </Card>
             </TabsContent>
