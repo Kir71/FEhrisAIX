@@ -205,7 +205,7 @@ const LISTING_DATE_FIELD_OPTIONS: Array<{
   { value: 'probation_end_date', label: 'Probation Date' },
   { value: 'resigned_date', label: 'Resigned Date' },
 ];
-
+//
 const DETAIL_COLUMNS = [
   { key: 'employee_no', label: 'Emp Id/Initial' },
   { key: 'first_name', label: 'First Name' },
