@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { DateRange } from 'react-day-picker';
 import {
   CalendarIcon,
   Columns3,
@@ -429,7 +428,8 @@ export default function EmployeeManagementReportPage() {
     useState<EmployeeStatusFilter>('all');
   const [listingDateField, setListingDateField] =
     useState<ListingDateField>('joined_date');
-  const [listingDateRange, setListingDateRange] = useState<DateRange | undefined>();
+  const [listingStartDate, setListingStartDate] = useState<Date | undefined>();
+  const [listingEndDate, setListingEndDate] = useState<Date | undefined>();
   const [appliedBranchId, setAppliedBranchId] = useState<string>('all');
   const [appliedDepartmentId, setAppliedDepartmentId] = useState<string>('all');
   const [appliedDivisionId, setAppliedDivisionId] = useState<string>('all');
@@ -437,8 +437,8 @@ export default function EmployeeManagementReportPage() {
     useState<EmployeeStatusFilter>('all');
   const [appliedListingDateField, setAppliedListingDateField] =
     useState<ListingDateField>('joined_date');
-  const [appliedListingDateRange, setAppliedListingDateRange] =
-    useState<DateRange | undefined>();
+  const [appliedListingStartDate, setAppliedListingStartDate] = useState<Date | undefined>();
+  const [appliedListingEndDate, setAppliedListingEndDate] = useState<Date | undefined>();
   const [page, setPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(DEFAULT_PAGE_SIZE);
   const columnRef = useRef<HTMLDivElement>(null);
@@ -501,14 +501,14 @@ export default function EmployeeManagementReportPage() {
   }, [probationEndingSoon, spotlightPages.probation]);
   const filteredListingEmployees = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
-    const fromDate = appliedListingDateRange?.from
+    const fromDate = appliedListingStartDate
       ? new Date(
-          appliedListingDateRange.from.getFullYear(),
-          appliedListingDateRange.from.getMonth(),
-          appliedListingDateRange.from.getDate()
+          appliedListingStartDate.getFullYear(),
+          appliedListingStartDate.getMonth(),
+          appliedListingStartDate.getDate()
         )
       : null;
-    const toSourceDate = appliedListingDateRange?.to || appliedListingDateRange?.from;
+    const toSourceDate = appliedListingEndDate || (appliedListingStartDate ? new Date() : null);
     const toDate = toSourceDate
       ? new Date(
           toSourceDate.getFullYear(),
@@ -571,7 +571,7 @@ export default function EmployeeManagementReportPage() {
 
       return true;
     });
-  }, [appliedListingDateField, appliedListingDateRange, listingEmployeesData, search]);
+  }, [appliedListingDateField, appliedListingStartDate, appliedListingEndDate, listingEmployeesData, search]);
   const listingTotalPages = Math.max(
     1,
     Math.ceil(filteredListingEmployees.length / itemsPerPage)
@@ -1118,14 +1118,8 @@ export default function EmployeeManagementReportPage() {
     setAppliedDivisionId(divisionId);
     setAppliedEmployeeStatus(employeeStatus);
     setAppliedListingDateField(listingDateField);
-    setAppliedListingDateRange(
-      listingDateRange
-        ? {
-            from: listingDateRange.from,
-            to: listingDateRange.to,
-          }
-        : undefined
-    );
+    setAppliedListingStartDate(listingStartDate);
+    setAppliedListingEndDate(listingEndDate);
   };
 
   const handleFilterChange = (
@@ -1939,7 +1933,7 @@ export default function EmployeeManagementReportPage() {
 
               <div className="sticky top-14 z-40 bg-white shadow-sm">
                 <div className="border-b border-slate-200 p-6">
-                  <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-2 xl:grid-cols-4">
+                  <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
                     <div>
                       <Label className="mb-1.5 block text-sm font-medium text-slate-700">
                         Employee No
@@ -1955,7 +1949,7 @@ export default function EmployeeManagementReportPage() {
                             }
                           }}
                           placeholder="Employee no, name, email..."
-                          className="pl-9"
+                          className="h-9 pl-9"
                         />
                       </div>
                     </div>
@@ -1971,7 +1965,7 @@ export default function EmployeeManagementReportPage() {
                           setPage(1);
                         }}
                       >
-                        <SelectTrigger>
+                        <SelectTrigger className="h-9">
                           <SelectValue placeholder="All Status" />
                         </SelectTrigger>
                         <SelectContent>
@@ -1993,7 +1987,7 @@ export default function EmployeeManagementReportPage() {
                           setPage(1);
                         }}
                       >
-                        <SelectTrigger>
+                        <SelectTrigger className="h-9">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -2006,55 +2000,85 @@ export default function EmployeeManagementReportPage() {
                       </Select>
                     </div>
 
-                    <div>
-                      <Label className="mb-1.5 block text-sm font-medium text-slate-700">
-                        Select Date Range
-                      </Label>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className={cn(
-                              'h-10 w-full justify-start text-left font-normal',
-                              !listingDateRange?.from && 'text-muted-foreground'
-                            )}
-                          >
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {listingDateRange?.from ? (
-                              listingDateRange.to ? (
-                                `${formatPickerDate(listingDateRange.from)} - ${formatPickerDate(listingDateRange.to)}`
-                              ) : (
-                                `${formatPickerDate(listingDateRange.from)} - Select end date`
-                              )
-                            ) : (
-                              'Select date range'
-                            )}
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                          <div className="border-b px-4 py-3">
-                            <p className="text-sm font-medium">
-                              Select {LISTING_DATE_FIELD_OPTIONS.find((option) => option.value === listingDateField)?.label.toLowerCase()} range
-                            </p>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {listingDateRange?.from
-                                ? listingDateRange.to
-                                  ? `${formatPickerDate(listingDateRange.from)} - ${formatPickerDate(listingDateRange.to)}`
-                                  : `${formatPickerDate(listingDateRange.from)} - Select end date`
-                                : 'Choose start and end dates'}
-                            </p>
-                          </div>
-                          <CalendarComponent
-                            mode="range"
-                            selected={listingDateRange}
-                            onSelect={setListingDateRange}
-                            numberOfMonths={2}
-                            initialFocus
-                            className="w-[640px] max-w-full"
-                          />
-                        </PopoverContent>
-                      </Popover>
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:col-span-2">
+                      <div>
+                        <Label className="mb-1.5 block text-sm font-medium text-slate-700">
+                          Start Date
+                        </Label>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className={cn(
+                                'h-9 w-full justify-start text-left font-normal',
+                                !listingStartDate && 'text-muted-foreground'
+                              )}
+                            >
+                              <CalendarIcon className="mr-2 h-4 w-4" />
+                              {listingStartDate
+                                ? formatPickerDate(listingStartDate)
+                                : 'Select start date'}
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[340px] p-0" align="start">
+                            <CalendarComponent
+                              mode="single"
+                              selected={listingStartDate}
+                              onSelect={setListingStartDate}
+                              captionLayout="dropdown"
+                              startMonth={new Date(1980, 0)}
+                              endMonth={new Date(2100, 11)}
+                              initialFocus
+                              className="w-full p-3"
+                            />
+                          </PopoverContent>
+                        </Popover>
+                      </div>
+
+                      <div>
+                        <Label className="mb-1.5 block text-sm font-medium text-slate-700">
+                          End Date (Optional)
+                        </Label>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className={cn(
+                                'h-9 w-full justify-start text-left font-normal',
+                                !listingEndDate && 'text-muted-foreground'
+                              )}
+                            >
+                              <CalendarIcon className="mr-2 h-4 w-4" />
+                              {listingEndDate
+                                ? formatPickerDate(listingEndDate)
+                                : 'Until current date'}
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[340px] p-0" align="start">
+                            <div className="border-b px-4 py-2">
+                              <button
+                                type="button"
+                                onClick={() => setListingEndDate(undefined)}
+                                className="text-xs font-medium text-blue-600 hover:text-blue-700"
+                              >
+                                Clear end date (use current date)
+                              </button>
+                            </div>
+                            <CalendarComponent
+                              mode="single"
+                              selected={listingEndDate}
+                              onSelect={setListingEndDate}
+                              captionLayout="dropdown"
+                              startMonth={new Date(1980, 0)}
+                              endMonth={new Date(2100, 11)}
+                              initialFocus
+                              className="w-full p-3"
+                            />
+                          </PopoverContent>
+                        </Popover>
+                      </div>
                     </div>
 
                     <div>
@@ -2067,7 +2091,7 @@ export default function EmployeeManagementReportPage() {
                           handleFilterChange(setBranchId, value)
                         }
                       >
-                        <SelectTrigger>
+                        <SelectTrigger className="h-9">
                           <SelectValue placeholder="All Branch" />
                         </SelectTrigger>
                         <SelectContent>
@@ -2091,7 +2115,7 @@ export default function EmployeeManagementReportPage() {
                           handleFilterChange(setDivisionId, value)
                         }
                       >
-                        <SelectTrigger>
+                        <SelectTrigger className="h-9">
                           <SelectValue placeholder="All Division" />
                         </SelectTrigger>
                         <SelectContent>
