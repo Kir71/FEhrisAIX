@@ -6,6 +6,7 @@ pipelines:
       - step:
           name: Deploy to Production
           script:
+            - export VERCEL_PROJECT_ID=$PROD_VERCEL_PROJECT_ID
             - npm i -g vercel
             - vercel pull --yes --environment=production --token=$VERCEL_TOKEN
             - vercel build --prod --token=$VERCEL_TOKEN
@@ -15,6 +16,7 @@ pipelines:
       - step:
           name: Deploy to Dev
           script:
+            - export VERCEL_PROJECT_ID=$DEV_VERCEL_PROJECT_ID
             - npm i -g vercel
             - vercel pull --yes --environment=production --token=$VERCEL_TOKEN
             - vercel build --token=$VERCEL_TOKEN
