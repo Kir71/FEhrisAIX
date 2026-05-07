@@ -3,14 +3,14 @@ pipelines:
     master:
       - step:
           name: Trigger Vercel Production
-          deployment: Production 
+          deployment: master 
           script:
             - curl -X POST "$VERCEL_DEPLOY_HOOK_MAIN"
             - echo "Production Deploy hook triggered successfully."
     dev:
       - step:
           name: Trigger Vercel Preview
-          deployment: UAT     
+          deployment: dev     
           script:
             - curl -X POST "$VERCEL_DEPLOY_HOOK_DEV"
-            - echo "UAT Deploy hook triggered successfully."
+            - echo "Dev Deploy hook triggered successfully."
