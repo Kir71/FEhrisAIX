@@ -398,7 +398,7 @@ const getLeaveDurationIndicator = (leaveType?: string | null) => {
 };
 
 const IMPROPER_TIME_PUNCHED_MESSAGE =
-  'Improper time punched:\nAsk OIC to inform SOP';
+  'Abnormal time punched:';
 
 const getDistinctPunchSlotKeys = (allPunches: string[]): SlotKey[] =>
   Array.from(
