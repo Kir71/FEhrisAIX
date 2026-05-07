@@ -2159,7 +2159,7 @@ export default function EmployeeManagementReportPage() {
                       </Select>
                     </div>
 
-                    <div className="flex flex-wrap items-end gap-3 xl:justify-end">
+                    <div className="flex flex-nowrap items-end gap-3 xl:col-span-2 xl:col-start-4 xl:justify-end">
                       <Button
                         onClick={handleSearch}
                         className="bg-black text-white hover:bg-slate-800"
