@@ -198,6 +198,8 @@ const normalizeLeaveTypeKey = (value?: string | null) =>
     .replace(/^_+|_+$/g, '') || 'unknown_leave_type';
 
 const formatPercentage = (value: number) => `${value.toFixed(2)}%`;
+const formatLeaveColumnLabel = (value: string) =>
+  value.replace(/\bLeave\b/g, 'L.');
 
 const buildDynamicColumnWidths = (rows: Record<string, unknown>[]) => {
   const headers = rows.flatMap((row) => Object.keys(row));
@@ -589,7 +591,8 @@ export default function LeaveManagementReportPage() {
         };
 
         entitlementColumns.forEach((column) => {
-          row[`${column.name} Count`] = item.entitlementCounts[column.key] || 0;
+          row[formatLeaveColumnLabel(column.name)] =
+            item.entitlementCounts[column.key] || 0;
         });
 
         return row;
@@ -621,7 +624,8 @@ export default function LeaveManagementReportPage() {
         };
 
         entitlementColumns.forEach((column) => {
-          row[`${column.name} Count`] = item.entitlementCounts[column.key] || 0;
+          row[formatLeaveColumnLabel(column.name)] =
+            item.entitlementCounts[column.key] || 0;
         });
 
         return row;
@@ -635,7 +639,8 @@ export default function LeaveManagementReportPage() {
         };
 
         entitlementColumns.forEach((column) => {
-          row[`${column.name} Count`] = item.entitlementCounts[column.key] || 0;
+          row[formatLeaveColumnLabel(column.name)] =
+            item.entitlementCounts[column.key] || 0;
         });
 
         return row;
@@ -653,7 +658,7 @@ export default function LeaveManagementReportPage() {
 
         entitlementColumns.forEach((column) => {
           const metric = item.leaveMetrics[column.key];
-          row[`${column.name} (used/balance)`] = metric
+          row[formatLeaveColumnLabel(column.name)] = metric
             ? `${metric.usedDays}/${metric.balanceDays}`
             : '-';
         });
@@ -1818,7 +1823,7 @@ export default function LeaveManagementReportPage() {
                             <TableHead className="text-center">Total Days</TableHead>
                             {entitlementColumns.map((column) => (
                               <TableHead key={column.key} className="text-center">
-                                {column.name} Count
+                                {formatLeaveColumnLabel(column.name)}
                               </TableHead>
                             ))}
                           </TableRow>
@@ -1955,7 +1960,7 @@ export default function LeaveManagementReportPage() {
                             <TableHead className="text-center">Total Days</TableHead>
                             {entitlementColumns.map((column) => (
                               <TableHead key={column.key} className="text-center">
-                                {column.name} Count
+                                {formatLeaveColumnLabel(column.name)}
                               </TableHead>
                             ))}
                           </TableRow>
@@ -2009,7 +2014,7 @@ export default function LeaveManagementReportPage() {
                             <TableHead className="text-center">Total Days</TableHead>
                             {entitlementColumns.map((column) => (
                               <TableHead key={column.key} className="text-center">
-                                {column.name} Count
+                                {formatLeaveColumnLabel(column.name)}
                               </TableHead>
                             ))}
                           </TableRow>
@@ -2073,7 +2078,7 @@ export default function LeaveManagementReportPage() {
                             <TableHead className="text-center">Total Days</TableHead>
                             {entitlementColumns.map((column) => (
                               <TableHead key={column.key} className="text-center">
-                                {column.name} (used/balance)
+                                {formatLeaveColumnLabel(column.name)}
                               </TableHead>
                             ))}
                           </TableRow>

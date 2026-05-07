@@ -124,6 +124,11 @@ export interface AttendanceManagementReportResponse {
   message?: string;
 }
 
+export interface AttendanceManagementSyncResponse {
+  success: boolean;
+  message?: string;
+}
+
 export const getAttendanceManagementReport = async (
   payload: AttendanceManagementReportBody
 ) => {
@@ -133,5 +138,15 @@ export const getAttendanceManagementReport = async (
   return api.post<AttendanceManagementReportResponse>(
     '/hr/reports/attendance/management-report',
     payload
+  );
+};
+
+export const syncAttendanceManagementReport = async () => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+
+  return api.post<AttendanceManagementSyncResponse>(
+    'hr/reports/attendance/sync',
+    {}
   );
 };
