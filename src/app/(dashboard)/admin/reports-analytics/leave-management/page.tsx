@@ -1700,9 +1700,9 @@ export default function LeaveManagementReportPage() {
                   </div>
 
                   <CardContent className="p-0">
-                    <div className="overflow-hidden border-b border-slate-200">
-                      <Table>
-                        <TableHeader>
+                    <div className="relative max-h-[65vh] w-full max-w-full overflow-auto border-b border-slate-200">
+                      <Table className="caption-bottom w-max border-separate border-spacing-0 text-xs whitespace-nowrap [&_td]:align-middle [&_th]:whitespace-normal [&_th]:leading-5">
+                        <TableHeader className="sticky top-0 z-10 bg-slate-50 shadow-sm">
                           <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
                             <TableHead className="w-12">No</TableHead>
                             <TableHead>Employee</TableHead>
