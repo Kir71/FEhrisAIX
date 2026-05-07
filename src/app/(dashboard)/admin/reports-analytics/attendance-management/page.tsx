@@ -131,7 +131,8 @@ const MALAYSIA_TIMEZONE = 'Asia/Kuala_Lumpur';
 const REQUIRED_WORK_MINUTES = 8 * 60;
 const WORK_START_MINUTES = 8 * 60 + 30;
 const WORK_END_MINUTES = 17 * 60 + 30;
-const HALF_DAY_SHORT_MINUTES = 4 * 60 + 30;
+const HALF_DAY_MIN_SHORT_MINUTES = 4 * 60;
+const HALF_DAY_MAX_SHORT_MINUTES = 5 * 60;
 const AFTERNOON_START_MINUTES = 12 * 60 + 1;
 const NOON_END_MINUTES = 12 * 60;
 const SLOT_DEFINITIONS = [
@@ -271,6 +272,21 @@ const formatDateKeyFromDate = (value: Date) =>
     2,
     '0'
   )}-${String(value.getDate()).padStart(2, '0')}`;
+
+const formatDateKeyInTimeZone = (value: Date, timeZone: string) => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(value);
+
+  const year = parts.find((part) => part.type === 'year')?.value;
+  const month = parts.find((part) => part.type === 'month')?.value;
+  const day = parts.find((part) => part.type === 'day')?.value;
+
+  return `${year}-${month}-${day}`;
+};
 
 const toFullName = (employee: Employee) =>
   [employee.first_name, employee.last_name].filter(Boolean).join(' ');
@@ -427,12 +443,9 @@ const deriveSuggestAction = (
   firstPunchMinutes: number | null,
   lastPunchMinutes: number | null,
   leaveType?: string | null,
-  punchCount = 0,
   allPunches: string[] = []
 ) => {
   if (leaveType === 'full_day') return getLeaveDurationIndicator(leaveType);
-
-  if (punchCount === 1) return IMPROPER_TIME_PUNCHED_MESSAGE;
 
   if (status === 'On Leave' && leaveType) {
     return getLeaveDurationIndicator(leaveType);
@@ -440,9 +453,16 @@ const deriveSuggestAction = (
 
   if (status === 'Absent') return 'Absent / Verify with OIC';
 
-  if (hoursShortMinutes >= HALF_DAY_SHORT_MINUTES) {
-    const occupiedSlotKeys = getDistinctPunchSlotKeys(allPunches);
+  const occupiedSlotKeys = getDistinctPunchSlotKeys(allPunches);
 
+  if (occupiedSlotKeys.length === 1) {
+    return IMPROPER_TIME_PUNCHED_MESSAGE;
+  }
+
+  if (
+    hoursShortMinutes >= HALF_DAY_MIN_SHORT_MINUTES &&
+    hoursShortMinutes <= HALF_DAY_MAX_SHORT_MINUTES
+  ) {
     if (leaveType === 'half_day_am' || leaveType === 'half_day_pm') {
       return getLeaveDurationIndicator(leaveType);
     }
@@ -462,7 +482,13 @@ const deriveSuggestAction = (
     return IMPROPER_TIME_PUNCHED_MESSAGE;
   }
 
-  if (status === 'Late') return IMPROPER_TIME_PUNCHED_MESSAGE;
+  if (
+    status === 'Late' ||
+    (hoursShortMinutes > 0 && hoursShortMinutes < HALF_DAY_MIN_SHORT_MINUTES)
+  ) {
+    return 'Ask OIC to inform SOP';
+  }
+
   if (
     firstPunchMinutes !== null &&
     lastPunchMinutes !== null &&
@@ -512,7 +538,6 @@ const normalizeAttendanceRecord = (
   const lastPunchMinutes = parseTimeStringToMinutes(lastPunch);
   const status = derivePunchStatus(punchItem);
   const leaveType = punchItem.leave_info?.leaveType || null;
-  const punchCount = (punchItem.all_punches || []).length;
   const workMinutes = Math.max(punchItem.working_minutes || 0, 0);
   const hoursShortMinutes =
     leaveType === 'full_day'
@@ -558,7 +583,6 @@ const normalizeAttendanceRecord = (
       firstPunchMinutes,
       lastPunchMinutes,
       leaveType,
-      punchCount,
       punchItem.all_punches || []
     ),
     allPunches: punchItem.all_punches || [],
@@ -722,7 +746,7 @@ export default function AttendanceManagementPage() {
     detailItems: [],
   });
   const [hasSummarySearched, setHasSummarySearched] = useState(true);
-  const [hasListingSearched, setHasListingSearched] = useState(false);
+  const [hasListingSearched, setHasListingSearched] = useState(true);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [listingLoading, setListingLoading] = useState(false);
   const [syncingAttendance, setSyncingAttendance] = useState(false);
@@ -996,7 +1020,7 @@ export default function AttendanceManagementPage() {
   );
 
   useEffect(() => {
-    if (activeTab !== 'listing' || !hasListingSearched) {
+    if (!hasListingSearched) {
       return;
     }
 
@@ -1064,7 +1088,6 @@ export default function AttendanceManagementPage() {
       ignore = true;
     };
   }, [
-    activeTab,
     activeEmployees,
     appliedListingBranchId,
     appliedListingDepartmentId,
@@ -1145,22 +1168,22 @@ export default function AttendanceManagementPage() {
 
     const presentPctFromCards =
       cards?.punctuality_rate !== undefined
-        ? Math.round(cards.punctuality_rate)
-        : Math.round((present / total) * 100);
+        ? cards.punctuality_rate
+        : (present / total) * 100;
     const absentPctFromCards =
       cards?.attendance_rate !== undefined
-        ? Math.max(0, Math.round(100 - cards.attendance_rate))
-        : Math.round((absent / total) * 100);
+        ? Math.max(0, 100 - cards.attendance_rate)
+        : (absent / total) * 100;
     const latePctFromCards =
       cards?.late_arrivals !== undefined
-        ? Math.round((cards.late_arrivals / total) * 100)
-        : Math.round((late / total) * 100);
+        ? (cards.late_arrivals / total) * 100
+        : (late / total) * 100;
 
     return {
       presentPct: presentPctFromCards,
       absentPct: absentPctFromCards,
       latePct: latePctFromCards,
-      onLeavePct: Math.round((onLeave / total) * 100),
+      onLeavePct: (onLeave / total) * 100,
       present: present || Math.max((cards?.total_records || 0) - (cards?.late_arrivals || 0), 0),
       absent: absent || Math.max(
         (cards?.total_records || 0) -
@@ -1333,7 +1356,12 @@ export default function AttendanceManagementPage() {
     setSyncingAttendance(true);
 
     try {
-      const response = await syncAttendanceManagementReport();
+      const todayDateKey = formatDateKeyInTimeZone(new Date(), MALAYSIA_TIMEZONE);
+      const response = await syncAttendanceManagementReport({
+        mode: 'all',
+        startTime: `${todayDateKey} 00:00:00`,
+        endTime: `${todayDateKey} 23:59:59`,
+      });
 
       if (!response.ok || !response.data?.success) {
         throw new Error(response.data?.message || 'Failed to sync attendance');
@@ -1550,22 +1578,22 @@ export default function AttendanceManagementPage() {
                   <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                     <SummaryMetricCard
                       label="Present %"
-                      value={`${summaryMetrics.presentPct}%`}
+                      value={`${summaryMetrics.presentPct.toFixed(2)}%`}
                       helper={`${summaryMetrics.present} on-time records`}
                     />
                     <SummaryMetricCard
                       label="Absent %"
-                      value={`${summaryMetrics.absentPct}%`}
+                      value={`${summaryMetrics.absentPct.toFixed(2)}%`}
                       helper={`${summaryMetrics.absent} absent records`}
                     />
                     <SummaryMetricCard
                       label="Late %"
-                      value={`${summaryMetrics.latePct}%`}
+                      value={`${summaryMetrics.latePct.toFixed(2)}%`}
                       helper={`${summaryMetrics.late} late records`}
                     />
                     <SummaryMetricCard
                       label="On Leave %"
-                      value={`${summaryMetrics.onLeavePct}%`}
+                      value={`${summaryMetrics.onLeavePct.toFixed(2)}%`}
                       helper={`${summaryMetrics.onLeave} leave records`}
                     />
                   </div>

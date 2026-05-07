@@ -129,6 +129,14 @@ export interface AttendanceManagementSyncResponse {
   message?: string;
 }
 
+export interface AttendanceManagementSyncBody {
+  mode?: string;
+  attendanceId?: number | string;
+  startTime?: string | null;
+  endTime?: string | null;
+  months?: number;
+}
+
 export const getAttendanceManagementReport = async (
   payload: AttendanceManagementReportBody
 ) => {
@@ -141,12 +149,14 @@ export const getAttendanceManagementReport = async (
   );
 };
 
-export const syncAttendanceManagementReport = async () => {
+export const syncAttendanceManagementReport = async (
+  payload: AttendanceManagementSyncBody = { mode: 'today' }
+) => {
   const authToken = storage.getItem('sso_token');
   api.setHeader('Authorization', `Bearer ${authToken}`);
 
   return api.post<AttendanceManagementSyncResponse>(
     'hr/reports/attendance/sync',
-    {}
+    payload
   );
 };
