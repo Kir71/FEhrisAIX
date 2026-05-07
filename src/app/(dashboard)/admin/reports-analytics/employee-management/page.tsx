@@ -1220,17 +1220,17 @@ export default function EmployeeManagementReportPage() {
         { key: 'confirmed_date', content: formatDate(employee.confirmed_date) },
         { key: 'resigned_date', content: formatDate(employee.resigned_date) },
         { key: 'marital_status', content: employee.marital_status || '-' },
-        { key: 'tenure_years', content: formatTenure(employee.tenure_years) },
+        { key: 'tenure_years', content: formatTenure(employee.tenure_years), className: 'text-center' },
         { key: 'job_title_grade_level', content: employee.job_title_grade_level || '-' },
-        { key: 'annual', content: getLeaveDisplay(employee.leave_summary?.annual) },
-        { key: 'medical', content: getLeaveDisplay(employee.leave_summary?.medical) },
-        { key: 'hospitalization', content: getLeaveDisplay(employee.leave_summary?.hospitalization) },
-        { key: 'compassionate', content: getLeaveDisplay(employee.leave_summary?.compassionate) },
-        { key: 'marriage', content: getLeaveDisplay(employee.leave_summary?.marriage) },
-        { key: 'hajj', content: getLeaveDisplay(employee.leave_summary?.hajj) },
-        { key: 'paternity', content: getLeaveDisplay(employee.leave_summary?.paternity) },
-        { key: 'maternity', content: getLeaveDisplay(employee.leave_summary?.maternity) },
-        { key: 'meeting_seminar', content: getLeaveDisplay(employee.leave_summary?.meeting_seminar) },
+        { key: 'annual', content: getLeaveDisplay(employee.leave_summary?.annual), className: 'text-center' },
+        { key: 'medical', content: getLeaveDisplay(employee.leave_summary?.medical), className: 'text-center' },
+        { key: 'hospitalization', content: getLeaveDisplay(employee.leave_summary?.hospitalization), className: 'text-center' },
+        { key: 'compassionate', content: getLeaveDisplay(employee.leave_summary?.compassionate), className: 'text-center' },
+        { key: 'marriage', content: getLeaveDisplay(employee.leave_summary?.marriage), className: 'text-center' },
+        { key: 'hajj', content: getLeaveDisplay(employee.leave_summary?.hajj), className: 'text-center' },
+        { key: 'paternity', content: getLeaveDisplay(employee.leave_summary?.paternity), className: 'text-center' },
+        { key: 'maternity', content: getLeaveDisplay(employee.leave_summary?.maternity), className: 'text-center' },
+        { key: 'meeting_seminar', content: getLeaveDisplay(employee.leave_summary?.meeting_seminar), className: 'text-center' },
       ] as const;
     }
 
@@ -1483,7 +1483,14 @@ export default function EmployeeManagementReportPage() {
       <TableRow key={employee.id}>
         {cells.map((cell:any) =>
           currentVisibleColumns[cell.key] ? (
-            <TableCell key={cell.key} className={cn('border-b border-r border-slate-200', cell.className)}>
+            <TableCell
+              key={cell.key}
+              className={cn(
+                'border-b border-r border-slate-200',
+                typeof cell.content === 'number' && 'text-center',
+                cell.className
+              )}
+            >
               {cell.content}
             </TableCell>
           ) : null
