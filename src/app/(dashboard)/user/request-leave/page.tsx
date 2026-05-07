@@ -4,7 +4,6 @@ import type React from 'react';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -470,282 +469,241 @@ export default function LeaveRequestPage() {
       </div>
 
       {/* Main Content */}
-      <div>
-        <Card className="p-4 sm:p-8">
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div className="space-y-3">
-                <Label className="text-base font-semibold text-slate-900">
-                  Select Leave Type *
-                </Label>
-                <Popover open={openLeaveType} onOpenChange={setOpenLeaveType}>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      role="combobox"
-                      aria-expanded={openLeaveType}
-                      className="w-full justify-between bg-transparent"
-                    >
-                      {selectedLeaveType || 'Select leave type'}
-                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    className="w-[var(--radix-popover-trigger-width)] p-0"
-                    align="start"
-                    side="bottom"
-                  >
-                    <Command>
-                      <CommandInput placeholder="Search leave type..." />
-                      <CommandList>
-                        <CommandEmpty>No leave type found.</CommandEmpty>
-                        <CommandGroup>
-                          {availableLeaveTypes.map((leave) => (
-                            <CommandItem
-                              key={leave.leave_type_id}
-                              value={leave.leave_type_name}
-                              onSelect={() => {
-                                setSelectedLeaveType(leave.leave_type_name);
-                                setSelectedLeaveTypeId(leave.leave_type_id);
-                                setOpenLeaveType(false);
-                              }}
-                            >
-                              <Check
-                                className={cn(
-                                  'mr-2 h-4 w-4',
-                                  selectedLeaveType === leave.leave_type_name
-                                    ? 'opacity-100'
-                                    : 'opacity-0'
-                                )}
-                              />
-                              <div className="flex flex-col">
-                                <span>{leave.leave_type_name}</span>
-                                {/* <span className="text-xs text-muted-foreground">
-                                  {leave.balance_days} days available
-                                </span> */}
-                              </div>
-                            </CommandItem>
-                          ))}
-                        </CommandGroup>
-                      </CommandList>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
-              </div>
+      <div className="border border-slate-200 bg-white rounded-lg overflow-hidden">
+        <form onSubmit={handleSubmit}>
 
-              {/* {selectedLeaveType && getSelectedLeaveTypeCode() !== 'ELL' && (
+          {/* Leave Type Section */}
+          <div className="border-b border-slate-200 p-6">
+            <div className="grid grid-cols-3 gap-6">
+              <div className="pr-4">
+                <h2 className="text-lg font-semibold text-slate-900 mb-2">Leave Type</h2>
+                <p className="text-sm text-slate-600">
+                  Select the type of leave you want to apply for.
+                </p>
+              </div>
+              <div className="col-span-2 space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="availableBalance">
-                    Available Leave Balance
+                  <Label className="text-sm font-medium text-slate-700">
+                    Select Leave Type *
                   </Label>
+                  <Popover open={openLeaveType} onOpenChange={setOpenLeaveType}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={openLeaveType}
+                        className="w-full justify-between bg-transparent"
+                      >
+                        {selectedLeaveType || 'Select leave type'}
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      className="w-[var(--radix-popover-trigger-width)] p-0"
+                      align="start"
+                      side="bottom"
+                    >
+                      <Command>
+                        <CommandInput placeholder="Search leave type..." />
+                        <CommandList>
+                          <CommandEmpty>No leave type found.</CommandEmpty>
+                          <CommandGroup>
+                            {availableLeaveTypes.map((leave) => (
+                              <CommandItem
+                                key={leave.leave_type_id}
+                                value={leave.leave_type_name}
+                                onSelect={() => {
+                                  setSelectedLeaveType(leave.leave_type_name);
+                                  setSelectedLeaveTypeId(leave.leave_type_id);
+                                  setOpenLeaveType(false);
+                                }}
+                              >
+                                <Check
+                                  className={cn(
+                                    'mr-2 h-4 w-4',
+                                    selectedLeaveType === leave.leave_type_name
+                                      ? 'opacity-100'
+                                      : 'opacity-0'
+                                  )}
+                                />
+                                <div className="flex flex-col">
+                                  <span>{leave.leave_type_name}</span>
+                                </div>
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Leave Period Section */}
+          <div className="border-b border-slate-200 p-6">
+            <div className="grid grid-cols-3 gap-6">
+              <div className="pr-4">
+                <h2 className="text-lg font-semibold text-slate-900 mb-2">Leave Period</h2>
+                <p className="text-sm text-slate-600">
+                  Choose your leave dates and duration type.
+                </p>
+              </div>
+              <div className="col-span-2 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="startDate">Start Date *</Label>
+                    <div className="relative">
+                      <Input
+                        id="startDate"
+                        type="date"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                        required
+                        className="pl-10"
+                      />
+                      <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="endDate">End Date *</Label>
+                    <div className="relative">
+                      <Input
+                        id="endDate"
+                        type="date"
+                        value={endDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        required
+                        min={startDate}
+                        className="pl-10"
+                      />
+                      <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-slate-700">Leave Duration *</Label>
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant={leaveDuration === 'full_day' ? 'default' : 'outline'}
+                      className={`flex-1 ${leaveDuration === 'full_day' ? 'bg-blue-600 text-white hover:bg-blue-700' : ''}`}
+                      onClick={() => setLeaveDuration('full_day')}
+                    >
+                      Full Day
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={leaveDuration === 'half_day_am' ? 'default' : 'outline'}
+                      className={`flex-1 ${leaveDuration === 'half_day_am' ? 'bg-blue-600 text-white hover:bg-blue-700' : ''}`}
+                      onClick={() => setLeaveDuration('half_day_am')}
+                      disabled={!startDate || !endDate || startDate !== endDate}
+                    >
+                      Half Day A.M.
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={leaveDuration === 'half_day_pm' ? 'default' : 'outline'}
+                      className={`flex-1 ${leaveDuration === 'half_day_pm' ? 'bg-blue-600 text-white hover:bg-blue-700' : ''}`}
+                      onClick={() => setLeaveDuration('half_day_pm')}
+                      disabled={!startDate || !endDate || startDate !== endDate}
+                    >
+                      Half Day P.M.
+                    </Button>
+                  </div>
+                  {startDate && endDate && startDate !== endDate && (
+                    <p className="text-xs text-muted-foreground">
+                      Half day options are only available for single day leave
+                    </p>
+                  )}
+                </div>
+
+                {startDate && endDate && (
+                  <div className="space-y-2">
+                    <Label htmlFor="totalLeave">Total Leave Apply</Label>
+                    <Input
+                      id="totalLeave"
+                      type="text"
+                      value={workingDays}
+                      readOnly
+                      className="bg-gray-50"
+                    />
+                    {usesConsecutiveDays(selectedLeaveTypeId) && (
+                      <p className="text-xs text-muted-foreground">
+                        * Includes weekends and public holidays (consecutive days)
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Details Section */}
+          <div className="border-b border-slate-200 p-6">
+            <div className="grid grid-cols-3 gap-6">
+              <div className="pr-4">
+                <h2 className="text-lg font-semibold text-slate-900 mb-2">Details</h2>
+                <p className="text-sm text-slate-600">
+                  Provide additional information about your leave request.
+                </p>
+              </div>
+              <div className="col-span-2 space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="reason" className="text-sm font-medium text-slate-700">Reason for Leave *</Label>
+                  <Textarea
+                    id="reason"
+                    placeholder="Please provide a brief reason for your leave request..."
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    required
+                    rows={4}
+                    className="resize-none"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="leaveAddress">Leave Address</Label>
                   <Input
-                    id="availableBalance"
+                    id="leaveAddress"
                     type="text"
-                    value={`${getAvailableBalance()} days`}
+                    placeholder="Where will you be during your leave?"
+                    value={leaveAddress}
+                    onChange={(e) => setLeaveAddress(e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="approver">Approver</Label>
+                  <Input
+                    id="approver"
+                    type="text"
+                    value={approverName}
                     disabled
                     className="bg-gray-50"
                   />
                 </div>
-              )} */}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="startDate">Start Date *</Label>
-                  <div className="relative">
-                    <Input
-                      id="startDate"
-                      type="date"
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      required
-                      className="pl-10"
-                    />
-                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="endDate">End Date *</Label>
-                  <div className="relative">
-                    <Input
-                      id="endDate"
-                      type="date"
-                      value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      required
-                      min={startDate}
-                      className="pl-10"
-                    />
-                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                  </div>
-                </div>
               </div>
+            </div>
+          </div>
 
-              <div className="space-y-2">
-                <Label className="text-base font-semibold text-slate-900">Leave Duration *</Label>
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant={
-                      leaveDuration === 'full_day' ? 'default' : 'outline'
-                    }
-                    className={`flex-1 ${leaveDuration === 'full_day'
-                      ? 'bg-blue-600 text-white hover:bg-blue-700'
-                      : ''
-                      }`}
-                    onClick={() => setLeaveDuration('full_day')}
-                  >
-                    Full Day
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={
-                      leaveDuration === 'half_day_am' ? 'default' : 'outline'
-                    }
-                    className={`flex-1 ${leaveDuration === 'half_day_am'
-                      ? 'bg-blue-600 text-white hover:bg-blue-700'
-                      : ''
-                      }`}
-                    onClick={() => setLeaveDuration('half_day_am')}
-                    disabled={!startDate || !endDate || startDate !== endDate}
-                  >
-                    Half Day A.M.
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={
-                      leaveDuration === 'half_day_pm' ? 'default' : 'outline'
-                    }
-                    className={`flex-1 ${leaveDuration === 'half_day_pm'
-                      ? 'bg-blue-600 text-white hover:bg-blue-700'
-                      : ''
-                      }`}
-                    onClick={() => setLeaveDuration('half_day_pm')}
-                    disabled={!startDate || !endDate || startDate !== endDate}
-                  >
-                    Half Day P.M.
-                  </Button>
-                </div>
-                {startDate && endDate && startDate !== endDate && (
-                  <p className="text-xs text-muted-foreground">
-                    Half day options are only available for single day leave
-                  </p>
-                )}
-              </div>
-
-              {startDate && endDate && (
-                <div className="space-y-2">
-                  <Label htmlFor="totalLeave">Total Leave Apply</Label>
-                  <Input
-                    id="totalLeave"
-                    type="text"
-                    value={workingDays}
-                    readOnly
-                    className="bg-gray-50"
-                  />
-                  {usesConsecutiveDays(selectedLeaveTypeId) && (
-                    <p className="text-xs text-muted-foreground">
-                      * Includes weekends and public holidays (consecutive days)
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <Label htmlFor="reason" className="text-base font-semibold text-slate-900">Reason for Leave *</Label>
-                <Textarea
-                  id="reason"
-                  placeholder="Please provide a brief reason for your leave request..."
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  required
-                  rows={4}
-                  className="resize-none"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="leaveAddress">Leave Address</Label>
-                <Input
-                  id="leaveAddress"
-                  type="text"
-                  placeholder="Where will you be during your leave?"
-                  value={leaveAddress}
-                  onChange={(e) => setLeaveAddress(e.target.value)}
-                />
-              </div>
-
-              {/* <div className="space-y-2">
-                <Label>Backup Person</Label>
-                <Popover
-                  open={openBackupPerson}
-                  onOpenChange={setOpenBackupPerson}
-                >
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      role="combobox"
-                      aria-expanded={openBackupPerson}
-                      className="w-full justify-between bg-transparent"
-                    >
-                      {backupPersonName || 'Select backup person'}
-                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    className="w-[var(--radix-popover-trigger-width)] p-0"
-                    align="start"
-                    side="bottom"
-                  >
-                    <Command>
-                      <CommandInput placeholder="Search person..." />
-                      <CommandList>
-                        <CommandEmpty>No person found.</CommandEmpty>
-                        <CommandGroup>
-                          {backupPersonOptions.map((person) => (
-                            <CommandItem
-                              key={person.value}
-                              value={person.label}
-                              onSelect={() => {
-                                setBackupPersonId(person.value);
-                                setBackupPersonName(person.label);
-                                setOpenBackupPerson(false);
-                              }}
-                            >
-                              <Check
-                                className={cn(
-                                  'mr-2 h-4 w-4',
-                                  backupPersonId === person.value
-                                    ? 'opacity-100'
-                                    : 'opacity-0'
-                                )}
-                              />
-                              {person.label}
-                            </CommandItem>
-                          ))}
-                        </CommandGroup>
-                      </CommandList>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
-              </div> */}
-
-              <div className="space-y-2">
-                <Label htmlFor="approver">Approver</Label>
-                <Input
-                  id="approver"
-                  type="text"
-                  value={approverName}
-                  disabled
-                  className="bg-gray-50"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="attachment" className="text-base font-semibold text-slate-900">
+          {/* Attachment Section */}
+          <div className="p-6">
+            <div className="grid grid-cols-3 gap-6">
+              <div className="pr-4">
+                <h2 className="text-lg font-semibold text-slate-900 mb-2">
                   Attachment{' '}
                   {isDocumentRequired(selectedLeaveTypeId) && (
                     <span className="text-red-500">*</span>
                   )}
-                </Label>
+                </h2>
+                <p className="text-sm text-slate-600">
+                  Upload any supporting documents required for your leave type.
+                </p>
+              </div>
+              <div className="col-span-2 space-y-4">
                 {isDocumentRequired(selectedLeaveTypeId) && (
                   <p className="text-sm text-muted-foreground">
                     Please upload {getDocumentConfig(selectedLeaveTypeId)?.documentLabel || 'supporting document'}
@@ -814,36 +772,38 @@ export default function LeaveRequestPage() {
                     )}
                   </div>
                 </div>
-              </div>
 
-              <div className="flex gap-3 pt-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => router.push('/user/leave-status')}
-                  className="flex-1 bg-transparent"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  className="flex-1 bg-blue-600 text-white hover:bg-blue-700"
-                  disabled={
-                    !selectedLeaveType ||
-                    !startDate ||
-                    !endDate ||
-                    !reason ||
-                    loading ||
-                    isUploading ||
-                    (isDocumentRequired(selectedLeaveTypeId) && !file)
-                  }
-                >
-                  {loading ? 'Submitting...' : 'Submit Request'}
-                </Button>
+                <div className="flex gap-3 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => router.push('/user/leave-status')}
+                    className="flex-1 bg-transparent"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    className="flex-1 bg-blue-600 text-white hover:bg-blue-700"
+                    disabled={
+                      !selectedLeaveType ||
+                      !startDate ||
+                      !endDate ||
+                      !reason ||
+                      loading ||
+                      isUploading ||
+                      (isDocumentRequired(selectedLeaveTypeId) && !file)
+                    }
+                  >
+                    {loading ? 'Submitting...' : 'Submit Request'}
+                  </Button>
+                </div>
               </div>
-            </form>
-          </Card>
-        </div>
+            </div>
+          </div>
+
+        </form>
+      </div>
     </div>
   );
 }
