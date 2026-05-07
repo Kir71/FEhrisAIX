@@ -201,6 +201,23 @@ const formatPercentage = (value: number) => `${value.toFixed(2)}%`;
 const formatLeaveColumnLabel = (value: string) =>
   value.replace(/\bLeave\b/g, 'L.');
 
+const getVisiblePageNumbers = (currentPage: number, totalPages: number) =>
+  Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+    if (totalPages <= 5) {
+      return i + 1;
+    }
+
+    if (currentPage <= 3) {
+      return i + 1;
+    }
+
+    if (currentPage >= totalPages - 2) {
+      return totalPages - 4 + i;
+    }
+
+    return currentPage - 2 + i;
+  });
+
 const buildDynamicColumnWidths = (rows: Record<string, unknown>[]) => {
   const headers = rows.flatMap((row) => Object.keys(row));
 
@@ -306,11 +323,49 @@ export default function LeaveManagementReportPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [employeeCurrentPage, setEmployeeCurrentPage] = useState(1);
+  const [employeePageSize, setEmployeePageSize] = useState(10);
+  const [employeeSearchTerm, setEmployeeSearchTerm] = useState('');
+  const [departmentSearchTerm, setDepartmentSearchTerm] = useState('');
+  const [departmentCurrentPage, setDepartmentCurrentPage] = useState(1);
+  const [departmentPageSize, setDepartmentPageSize] = useState(10);
+  const [divisionSearchTerm, setDivisionSearchTerm] = useState('');
+  const [divisionCurrentPage, setDivisionCurrentPage] = useState(1);
+  const [divisionPageSize, setDivisionPageSize] = useState(10);
+  const [branchSearchTerm, setBranchSearchTerm] = useState('');
+  const [branchCurrentPage, setBranchCurrentPage] = useState(1);
+  const [branchPageSize, setBranchPageSize] = useState(10);
   const [showColumnPanel, setShowColumnPanel] = useState(false);
+  const [showEmployeeColumnPanel, setShowEmployeeColumnPanel] = useState(false);
+  const [showDepartmentColumnPanel, setShowDepartmentColumnPanel] = useState(false);
+  const [showDivisionColumnPanel, setShowDivisionColumnPanel] = useState(false);
+  const [showBranchColumnPanel, setShowBranchColumnPanel] = useState(false);
   const [exportingWorkbook, setExportingWorkbook] = useState(false);
   const [activeTab, setActiveTab] = useState<LeaveReportTab>('details');
+  const [isDetailsTableDragging, setIsDetailsTableDragging] = useState(false);
+  const [isEmployeeTableDragging, setIsEmployeeTableDragging] = useState(false);
   const [isStatusTableDragging, setIsStatusTableDragging] = useState(false);
   const columnRef = useRef<HTMLDivElement>(null);
+  const employeeColumnRef = useRef<HTMLDivElement>(null);
+  const departmentColumnRef = useRef<HTMLDivElement>(null);
+  const divisionColumnRef = useRef<HTMLDivElement>(null);
+  const branchColumnRef = useRef<HTMLDivElement>(null);
+  const detailsHeaderScrollRef = useRef<HTMLDivElement>(null);
+  const detailsBodyScrollRef = useRef<HTMLDivElement>(null);
+  const detailsScrollSyncSourceRef = useRef<'header' | 'body' | null>(null);
+  const detailsTableDragStateRef = useRef({
+    isDragging: false,
+    startX: 0,
+    scrollLeft: 0,
+  });
+  const employeeHeaderScrollRef = useRef<HTMLDivElement>(null);
+  const employeeBodyScrollRef = useRef<HTMLDivElement>(null);
+  const employeeScrollSyncSourceRef = useRef<'header' | 'body' | null>(null);
+  const employeeTableDragStateRef = useRef({
+    isDragging: false,
+    startX: 0,
+    scrollLeft: 0,
+  });
   const statusTableScrollRef = useRef<HTMLDivElement>(null);
   const statusTableDragStateRef = useRef({
     isDragging: false,
@@ -327,6 +382,39 @@ export default function LeaveManagementReportPage() {
     applied: true,
     approvedBy: true,
   });
+  const [visibleEmployeeColumns, setVisibleEmployeeColumns] = useState({
+    employeeNo: true,
+    employeeName: true,
+    department: true,
+    division: true,
+    applications: true,
+    totalDays: true,
+  });
+  const [hiddenEmployeeEntitlementColumns, setHiddenEmployeeEntitlementColumns] = useState<
+    Record<string, boolean>
+  >({});
+  const [visibleDepartmentColumns, setVisibleDepartmentColumns] = useState({
+    department: true,
+    applications: true,
+    totalDays: true,
+  });
+  const [hiddenDepartmentEntitlementColumns, setHiddenDepartmentEntitlementColumns] =
+    useState<Record<string, boolean>>({});
+  const [visibleDivisionColumns, setVisibleDivisionColumns] = useState({
+    division: true,
+    applications: true,
+    totalDays: true,
+  });
+  const [hiddenDivisionEntitlementColumns, setHiddenDivisionEntitlementColumns] =
+    useState<Record<string, boolean>>({});
+  const [visibleBranchColumns, setVisibleBranchColumns] = useState({
+    branch: true,
+    applications: true,
+    totalDays: true,
+  });
+  const [employeeDirectoryRows, setEmployeeDirectoryRows] = useState<
+    EmployeeManagementEmployeeItem[]
+  >([]);
   const [employeeLeaveMetrics, setEmployeeLeaveMetrics] = useState<
     Record<number, Record<string, EmployeeLeaveMetric>>
   >({});
@@ -359,6 +447,10 @@ export default function LeaveManagementReportPage() {
 
   useEffect(() => {
     setShowColumnPanel(false);
+    setShowEmployeeColumnPanel(false);
+    setShowDepartmentColumnPanel(false);
+    setShowDivisionColumnPanel(false);
+    setShowBranchColumnPanel(false);
   }, [activeTab]);
 
   useEffect(() => {
@@ -369,6 +461,38 @@ export default function LeaveManagementReportPage() {
         !columnRef.current.contains(event.target)
       ) {
         setShowColumnPanel(false);
+      }
+
+      if (
+        employeeColumnRef.current &&
+        event.target instanceof Node &&
+        !employeeColumnRef.current.contains(event.target)
+      ) {
+        setShowEmployeeColumnPanel(false);
+      }
+
+      if (
+        departmentColumnRef.current &&
+        event.target instanceof Node &&
+        !departmentColumnRef.current.contains(event.target)
+      ) {
+        setShowDepartmentColumnPanel(false);
+      }
+
+      if (
+        divisionColumnRef.current &&
+        event.target instanceof Node &&
+        !divisionColumnRef.current.contains(event.target)
+      ) {
+        setShowDivisionColumnPanel(false);
+      }
+
+      if (
+        branchColumnRef.current &&
+        event.target instanceof Node &&
+        !branchColumnRef.current.contains(event.target)
+      ) {
+        setShowBranchColumnPanel(false);
       }
     };
 
@@ -381,33 +505,55 @@ export default function LeaveManagementReportPage() {
 
   useEffect(() => {
     const handleMouseMove = (event: MouseEvent) => {
+      const detailsContainer = detailsBodyScrollRef.current;
+      const employeeContainer = employeeBodyScrollRef.current;
       const container = statusTableScrollRef.current;
 
-      if (!container || !statusTableDragStateRef.current.isDragging) {
-        return;
+      if (detailsContainer && detailsTableDragStateRef.current.isDragging) {
+        const deltaX = event.clientX - detailsTableDragStateRef.current.startX;
+        syncDetailsHorizontalScroll(detailsTableDragStateRef.current.scrollLeft - deltaX);
       }
 
-      const deltaX = event.clientX - statusTableDragStateRef.current.startX;
-      container.scrollLeft = statusTableDragStateRef.current.scrollLeft - deltaX;
+      if (employeeContainer && employeeTableDragStateRef.current.isDragging) {
+        const deltaX = event.clientX - employeeTableDragStateRef.current.startX;
+        syncEmployeeHorizontalScroll(employeeTableDragStateRef.current.scrollLeft - deltaX);
+      }
+
+      if (container && statusTableDragStateRef.current.isDragging) {
+        const deltaX = event.clientX - statusTableDragStateRef.current.startX;
+        container.scrollLeft = statusTableDragStateRef.current.scrollLeft - deltaX;
+      }
     };
 
     const handleTouchMove = (event: TouchEvent) => {
+      const detailsContainer = detailsBodyScrollRef.current;
+      const employeeContainer = employeeBodyScrollRef.current;
       const container = statusTableScrollRef.current;
 
-      if (
-        !container ||
-        !statusTableDragStateRef.current.isDragging ||
-        event.touches.length !== 1
-      ) {
-        return;
+      if (detailsContainer && detailsTableDragStateRef.current.isDragging && event.touches.length === 1) {
+        const deltaX = event.touches[0].clientX - detailsTableDragStateRef.current.startX;
+        syncDetailsHorizontalScroll(detailsTableDragStateRef.current.scrollLeft - deltaX);
+        event.preventDefault();
       }
 
-      const deltaX = event.touches[0].clientX - statusTableDragStateRef.current.startX;
-      container.scrollLeft = statusTableDragStateRef.current.scrollLeft - deltaX;
-      event.preventDefault();
+      if (employeeContainer && employeeTableDragStateRef.current.isDragging && event.touches.length === 1) {
+        const deltaX = event.touches[0].clientX - employeeTableDragStateRef.current.startX;
+        syncEmployeeHorizontalScroll(employeeTableDragStateRef.current.scrollLeft - deltaX);
+        event.preventDefault();
+      }
+
+      if (container && statusTableDragStateRef.current.isDragging && event.touches.length === 1) {
+        const deltaX = event.touches[0].clientX - statusTableDragStateRef.current.startX;
+        container.scrollLeft = statusTableDragStateRef.current.scrollLeft - deltaX;
+        event.preventDefault();
+      }
     };
 
     const stopDrag = () => {
+      detailsTableDragStateRef.current.isDragging = false;
+      setIsDetailsTableDragging(false);
+      employeeTableDragStateRef.current.isDragging = false;
+      setIsEmployeeTableDragging(false);
       statusTableDragStateRef.current.isDragging = false;
       setIsStatusTableDragging(false);
       document.body.style.removeProperty('cursor');
@@ -468,7 +614,163 @@ export default function LeaveManagementReportPage() {
     startStatusTableDrag(event.touches[0].clientX);
   };
 
+  const syncDetailsHorizontalScroll = (scrollLeft: number) => {
+    if (detailsBodyScrollRef.current) {
+      detailsBodyScrollRef.current.scrollLeft = scrollLeft;
+    }
+
+    if (detailsHeaderScrollRef.current) {
+      detailsHeaderScrollRef.current.scrollLeft = scrollLeft;
+    }
+  };
+
+  const startDetailsTableDrag = (clientX: number) => {
+    const container = detailsBodyScrollRef.current;
+
+    if (!container) {
+      return;
+    }
+
+    detailsTableDragStateRef.current = {
+      isDragging: true,
+      startX: clientX,
+      scrollLeft: container.scrollLeft,
+    };
+
+    setIsDetailsTableDragging(true);
+    document.body.style.cursor = 'grabbing';
+    document.body.style.userSelect = 'none';
+  };
+
+  const handleDetailsTableMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || isInteractiveDragTarget(event.target)) {
+      return;
+    }
+
+    event.preventDefault();
+    startDetailsTableDrag(event.clientX);
+  };
+
+  const handleDetailsTableTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (isInteractiveDragTarget(event.target) || event.touches.length !== 1) {
+      return;
+    }
+
+    startDetailsTableDrag(event.touches[0].clientX);
+  };
+
+  const syncEmployeeHorizontalScroll = (scrollLeft: number) => {
+    if (employeeBodyScrollRef.current) {
+      employeeBodyScrollRef.current.scrollLeft = scrollLeft;
+    }
+
+    if (employeeHeaderScrollRef.current) {
+      employeeHeaderScrollRef.current.scrollLeft = scrollLeft;
+    }
+  };
+
+  const startEmployeeTableDrag = (clientX: number) => {
+    const container = employeeBodyScrollRef.current;
+
+    if (!container) {
+      return;
+    }
+
+    employeeTableDragStateRef.current = {
+      isDragging: true,
+      startX: clientX,
+      scrollLeft: container.scrollLeft,
+    };
+
+    setIsEmployeeTableDragging(true);
+    document.body.style.cursor = 'grabbing';
+    document.body.style.userSelect = 'none';
+  };
+
+  const handleEmployeeTableMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || isInteractiveDragTarget(event.target)) {
+      return;
+    }
+
+    event.preventDefault();
+    startEmployeeTableDrag(event.clientX);
+  };
+
+  const handleEmployeeTableTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (isInteractiveDragTarget(event.target) || event.touches.length !== 1) {
+      return;
+    }
+
+    startEmployeeTableDrag(event.touches[0].clientX);
+  };
+
+  const syncEmployeeTableScroll = (source: 'header' | 'body') => {
+    const sourceElement =
+      source === 'header'
+        ? employeeHeaderScrollRef.current
+        : employeeBodyScrollRef.current;
+    const targetElement =
+      source === 'header'
+        ? employeeBodyScrollRef.current
+        : employeeHeaderScrollRef.current;
+
+    if (!sourceElement || !targetElement) {
+      return;
+    }
+
+    if (
+      employeeScrollSyncSourceRef.current &&
+      employeeScrollSyncSourceRef.current !== source
+    ) {
+      return;
+    }
+
+    employeeScrollSyncSourceRef.current = source;
+    targetElement.scrollLeft = sourceElement.scrollLeft;
+
+    window.requestAnimationFrame(() => {
+      if (employeeScrollSyncSourceRef.current === source) {
+        employeeScrollSyncSourceRef.current = null;
+      }
+    });
+  };
+
+  const syncDetailsTableScroll = (source: 'header' | 'body') => {
+    const sourceElement =
+      source === 'header'
+        ? detailsHeaderScrollRef.current
+        : detailsBodyScrollRef.current;
+    const targetElement =
+      source === 'header'
+        ? detailsBodyScrollRef.current
+        : detailsHeaderScrollRef.current;
+
+    if (!sourceElement || !targetElement) {
+      return;
+    }
+
+    if (
+      detailsScrollSyncSourceRef.current &&
+      detailsScrollSyncSourceRef.current !== source
+    ) {
+      return;
+    }
+
+    detailsScrollSyncSourceRef.current = source;
+    targetElement.scrollLeft = sourceElement.scrollLeft;
+
+    window.requestAnimationFrame(() => {
+      if (detailsScrollSyncSourceRef.current === source) {
+        detailsScrollSyncSourceRef.current = null;
+      }
+    });
+  };
+
   const endStatusTableDrag = () => {
+    detailsTableDragStateRef.current.isDragging = false;
+    setIsDetailsTableDragging(false);
+    employeeTableDragStateRef.current.isDragging = false;
+    setIsEmployeeTableDragging(false);
     statusTableDragStateRef.current.isDragging = false;
     setIsStatusTableDragging(false);
     document.body.style.removeProperty('cursor');
@@ -551,6 +853,10 @@ export default function LeaveManagementReportPage() {
     });
 
     setCurrentPage(1);
+    setEmployeeCurrentPage(1);
+    setDepartmentCurrentPage(1);
+    setDivisionCurrentPage(1);
+    setBranchCurrentPage(1);
   };
 
   const handleExport = async () => {
@@ -773,9 +1079,8 @@ export default function LeaveManagementReportPage() {
   );
 
   useEffect(() => {
-    const targetEmployees = reportData?.summary.by_employee || [];
-
-    if (targetEmployees.length === 0) {
+    if (!reportData) {
+      setEmployeeDirectoryRows([]);
       setEmployeeLeaveMetrics({});
       setEmployeeLeaveMetricsLoading(false);
       return;
@@ -785,12 +1090,11 @@ export default function LeaveManagementReportPage() {
 
     const loadEmployeeLeaveMetrics = async () => {
       setEmployeeLeaveMetricsLoading(true);
+      setEmployeeDirectoryRows([]);
       setEmployeeLeaveMetrics({});
 
       try {
-        const pendingEmployeeIds = new Set(
-          targetEmployees.map((employee) => employee.employee_id)
-        );
+        const fetchedEmployees: EmployeeManagementEmployeeItem[] = [];
         const metricsByEmployee: Record<number, Record<string, EmployeeLeaveMetric>> = {};
         let page = 1;
         let totalPages = 1;
@@ -814,22 +1118,20 @@ export default function LeaveManagementReportPage() {
           totalPages = employeeReport.pagination.total_pages || 1;
 
           employeeReport.employees.forEach((employee) => {
-            if (!pendingEmployeeIds.has(employee.id)) {
-              return;
-            }
-
+            fetchedEmployees.push(employee);
             metricsByEmployee[employee.id] = extractEmployeeLeaveMetrics(employee);
-            pendingEmployeeIds.delete(employee.id);
           });
 
           page += 1;
-        } while (page <= totalPages && pendingEmployeeIds.size > 0);
+        } while (page <= totalPages);
 
         if (!ignore) {
+          setEmployeeDirectoryRows(fetchedEmployees);
           setEmployeeLeaveMetrics(metricsByEmployee);
         }
       } catch (loadError) {
         if (!ignore) {
+          setEmployeeDirectoryRows([]);
           setEmployeeLeaveMetrics({});
         }
 
@@ -950,6 +1252,18 @@ export default function LeaveManagementReportPage() {
     });
   }, [breakdownMaps.byDepartment, reportData?.summary.by_department]);
 
+  const filteredDepartmentRows = useMemo(() => {
+    if (!departmentSearchTerm.trim()) {
+      return departmentRows;
+    }
+
+    const searchLower = departmentSearchTerm.toLowerCase();
+
+    return departmentRows.filter((item) =>
+      (item.department_name || 'unassigned').toLowerCase().includes(searchLower)
+    );
+  }, [departmentRows, departmentSearchTerm]);
+
   const divisionRows = useMemo(() => {
     return (reportData?.summary.by_division || []).map((item, index) => {
       const breakdown =
@@ -966,6 +1280,18 @@ export default function LeaveManagementReportPage() {
     });
   }, [breakdownMaps.byDivision, reportData?.summary.by_division]);
 
+  const filteredDivisionRows = useMemo(() => {
+    if (!divisionSearchTerm.trim()) {
+      return divisionRows;
+    }
+
+    const searchLower = divisionSearchTerm.toLowerCase();
+
+    return divisionRows.filter((item) =>
+      (item.division_name || 'unassigned').toLowerCase().includes(searchLower)
+    );
+  }, [divisionRows, divisionSearchTerm]);
+
   const branchRows = useMemo(() => {
     return (reportData?.summary.by_branch || []).map((item, index) => {
       const breakdown =
@@ -981,6 +1307,18 @@ export default function LeaveManagementReportPage() {
       };
     });
   }, [breakdownMaps.byBranch, reportData?.summary.by_branch]);
+
+  const filteredBranchRows = useMemo(() => {
+    if (!branchSearchTerm.trim()) {
+      return branchRows;
+    }
+
+    const searchLower = branchSearchTerm.toLowerCase();
+
+    return branchRows.filter((item) =>
+      (item.branch_name || 'unassigned').toLowerCase().includes(searchLower)
+    );
+  }, [branchRows, branchSearchTerm]);
 
   const leaveTypeRows = useMemo(() => {
     const balanceTotals = entitlementColumns.reduce<Record<string, number>>((totals, column) => {
@@ -1081,11 +1419,195 @@ export default function LeaveManagementReportPage() {
   );
 
   const employeeRows = useMemo(() => {
-    return (reportData?.summary.by_employee || []).map((item) => ({
-      ...item,
-      leaveMetrics: employeeLeaveMetrics[item.employee_id] || {},
-    }));
-  }, [employeeLeaveMetrics, reportData?.summary.by_employee]);
+    const applicationSummaryByEmployee = new Map(
+      (reportData?.summary.by_employee || []).map((item) => [item.employee_id, item])
+    );
+
+    return employeeDirectoryRows.map((employee) => {
+      const summaryItem = applicationSummaryByEmployee.get(employee.id);
+
+      return {
+        employee_id: employee.id,
+        employee_no: employee.employee_no,
+        employee_name: employee.employee_name,
+        department_id: employee.department_id ?? null,
+        department_code: employee.department_code ?? null,
+        department_name: employee.department_name ?? null,
+        division_id: employee.division_id ?? null,
+        division_code: employee.division_code ?? null,
+        division_name: employee.division_name ?? null,
+        total_applications: summaryItem?.total_applications ?? 0,
+        total_days: summaryItem?.total_days ?? 0,
+        leaveMetrics: employeeLeaveMetrics[employee.id] || {},
+      };
+    });
+  }, [employeeDirectoryRows, employeeLeaveMetrics, reportData?.summary.by_employee]);
+
+  const filteredEmployeeRows = useMemo(() => {
+    if (!employeeSearchTerm.trim()) {
+      return employeeRows;
+    }
+
+    const searchLower = employeeSearchTerm.toLowerCase();
+
+    return employeeRows.filter((item) => {
+      return (
+        item.employee_name.toLowerCase().includes(searchLower) ||
+        item.employee_no.toLowerCase().includes(searchLower) ||
+        (item.department_name || '').toLowerCase().includes(searchLower) ||
+        (item.division_name || '').toLowerCase().includes(searchLower)
+      );
+    });
+  }, [employeeRows, employeeSearchTerm]);
+
+  const visibleEmployeeEntitlementColumns = useMemo(
+    () =>
+      entitlementColumns.filter((column) => !hiddenEmployeeEntitlementColumns[column.key]),
+    [entitlementColumns, hiddenEmployeeEntitlementColumns]
+  );
+
+  const visibleDepartmentEntitlementColumns = useMemo(
+    () =>
+      entitlementColumns.filter((column) => !hiddenDepartmentEntitlementColumns[column.key]),
+    [entitlementColumns, hiddenDepartmentEntitlementColumns]
+  );
+
+  const detailsTableColumns = useMemo(
+    () => [
+      { key: 'no', width: 48, visible: true },
+      { key: 'employee', width: 220, visible: true },
+      { key: 'department', width: 180, visible: visibleColumns.department },
+      { key: 'division', width: 180, visible: visibleColumns.division },
+      { key: 'leaveType', width: 180, visible: visibleColumns.leaveType },
+      { key: 'duration', width: 150, visible: visibleColumns.duration },
+      { key: 'leaveDuration', width: 180, visible: visibleColumns.leaveDuration },
+      { key: 'status', width: 180, visible: visibleColumns.status },
+      { key: 'applied', width: 180, visible: visibleColumns.applied },
+      { key: 'approvedBy', width: 220, visible: visibleColumns.approvedBy },
+    ].filter((column) => column.visible),
+    [visibleColumns]
+  );
+
+  const detailsTableWidth = useMemo(
+    () => detailsTableColumns.reduce((total, column) => total + column.width, 0),
+    [detailsTableColumns]
+  );
+
+  const visibleDivisionEntitlementColumns = useMemo(
+    () =>
+      entitlementColumns.filter((column) => !hiddenDivisionEntitlementColumns[column.key]),
+    [entitlementColumns, hiddenDivisionEntitlementColumns]
+  );
+
+  const employeeTableColumns = useMemo(
+    () => [
+      { key: 'employeeNo', width: 140, visible: visibleEmployeeColumns.employeeNo },
+      { key: 'employeeName', width: 220, visible: visibleEmployeeColumns.employeeName },
+      { key: 'department', width: 180, visible: visibleEmployeeColumns.department },
+      { key: 'division', width: 180, visible: visibleEmployeeColumns.division },
+      { key: 'applications', width: 120, visible: visibleEmployeeColumns.applications },
+      { key: 'totalDays', width: 120, visible: visibleEmployeeColumns.totalDays },
+      ...visibleEmployeeEntitlementColumns.map((column) => ({
+        key: `entitlement-${column.key}`,
+        width: 140,
+        visible: true,
+      })),
+    ].filter((column) => column.visible),
+    [visibleEmployeeColumns, visibleEmployeeEntitlementColumns]
+  );
+
+  const employeeTableWidth = useMemo(
+    () => employeeTableColumns.reduce((total, column) => total + column.width, 0),
+    [employeeTableColumns]
+  );
+
+  const employeeVisibleColumnCount =
+    Object.values(visibleEmployeeColumns).filter(Boolean).length +
+    visibleEmployeeEntitlementColumns.length;
+  const departmentVisibleColumnCount =
+    Object.values(visibleDepartmentColumns).filter(Boolean).length +
+    visibleDepartmentEntitlementColumns.length;
+  const divisionVisibleColumnCount =
+    Object.values(visibleDivisionColumns).filter(Boolean).length +
+    visibleDivisionEntitlementColumns.length;
+  const branchVisibleColumnCount =
+    Object.values(visibleBranchColumns).filter(Boolean).length;
+
+  const totalEmployeePages = Math.ceil(filteredEmployeeRows.length / employeePageSize);
+  const paginatedEmployeeRows = filteredEmployeeRows.slice(
+    (employeeCurrentPage - 1) * employeePageSize,
+    employeeCurrentPage * employeePageSize
+  );
+
+  const totalDepartmentPages = Math.ceil(filteredDepartmentRows.length / departmentPageSize);
+  const paginatedDepartmentRows = filteredDepartmentRows.slice(
+    (departmentCurrentPage - 1) * departmentPageSize,
+    departmentCurrentPage * departmentPageSize
+  );
+
+  const totalDivisionPages = Math.ceil(filteredDivisionRows.length / divisionPageSize);
+  const paginatedDivisionRows = filteredDivisionRows.slice(
+    (divisionCurrentPage - 1) * divisionPageSize,
+    divisionCurrentPage * divisionPageSize
+  );
+
+  const totalBranchPages = Math.ceil(filteredBranchRows.length / branchPageSize);
+  const paginatedBranchRows = filteredBranchRows.slice(
+    (branchCurrentPage - 1) * branchPageSize,
+    branchCurrentPage * branchPageSize
+  );
+
+  useEffect(() => {
+    if (filteredEmployeeRows.length === 0) {
+      if (employeeCurrentPage !== 1) {
+        setEmployeeCurrentPage(1);
+      }
+      return;
+    }
+
+    if (employeeCurrentPage > totalEmployeePages) {
+      setEmployeeCurrentPage(totalEmployeePages);
+    }
+  }, [employeeCurrentPage, filteredEmployeeRows.length, totalEmployeePages]);
+
+  useEffect(() => {
+    if (filteredDepartmentRows.length === 0) {
+      if (departmentCurrentPage !== 1) {
+        setDepartmentCurrentPage(1);
+      }
+      return;
+    }
+
+    if (departmentCurrentPage > totalDepartmentPages) {
+      setDepartmentCurrentPage(totalDepartmentPages);
+    }
+  }, [departmentCurrentPage, filteredDepartmentRows.length, totalDepartmentPages]);
+
+  useEffect(() => {
+    if (filteredDivisionRows.length === 0) {
+      if (divisionCurrentPage !== 1) {
+        setDivisionCurrentPage(1);
+      }
+      return;
+    }
+
+    if (divisionCurrentPage > totalDivisionPages) {
+      setDivisionCurrentPage(totalDivisionPages);
+    }
+  }, [divisionCurrentPage, filteredDivisionRows.length, totalDivisionPages]);
+
+  useEffect(() => {
+    if (filteredBranchRows.length === 0) {
+      if (branchCurrentPage !== 1) {
+        setBranchCurrentPage(1);
+      }
+      return;
+    }
+
+    if (branchCurrentPage > totalBranchPages) {
+      setBranchCurrentPage(totalBranchPages);
+    }
+  }, [branchCurrentPage, filteredBranchRows.length, totalBranchPages]);
 
   const leaveTypeChartData = useMemo(() => {
     const leaveTypeNames = Array.from(
@@ -1509,7 +2031,11 @@ export default function LeaveManagementReportPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm text-muted-foreground">Employees</p>
-                      <p className="text-2xl font-bold">{reportData.summary.by_employee.length}</p>
+                      <p className="text-2xl font-bold">
+                        {employeeLeaveMetricsLoading
+                          ? '...'
+                          : employeeRows.length}
+                      </p>
                     </div>
                     <div className="rounded-full bg-green-100 p-3">
                       <Users className="h-6 w-6 text-green-600" />
@@ -1567,7 +2093,7 @@ export default function LeaveManagementReportPage() {
                       </p>
                     </div>
                   </CardHeader>
-                  <div className="sticky top-[7rem] z-30 bg-white shadow-sm">
+                  <div className="sticky top-14 z-30 bg-white shadow-sm">
                     <div className="border-b border-slate-200 px-6 py-4">
                       <div className="relative w-full lg:w-80">
                         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -1618,33 +2144,20 @@ export default function LeaveManagementReportPage() {
                           <ChevronLeft className="h-3 w-3" />
                         </button>
                         <div className="flex items-center gap-1">
-                          {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
-                            let pageNum;
-                            if (totalPages <= 5) {
-                              pageNum = i + 1;
-                            } else if (currentPage <= 3) {
-                              pageNum = i + 1;
-                            } else if (currentPage >= totalPages - 2) {
-                              pageNum = totalPages - 4 + i;
-                            } else {
-                              pageNum = currentPage - 2 + i;
-                            }
-
-                            return (
-                              <button
-                                key={pageNum}
-                                onClick={() => setCurrentPage(pageNum)}
-                                className={cn(
-                                  'h-8 rounded border px-2 py-1 text-xs font-medium transition-colors',
-                                  currentPage === pageNum
-                                    ? 'border-blue-600 bg-blue-600 text-white'
-                                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                                )}
-                              >
-                                {pageNum}
-                              </button>
-                            );
-                          })}
+                          {getVisiblePageNumbers(currentPage, totalPages).map((pageNum) => (
+                            <button
+                              key={pageNum}
+                              onClick={() => setCurrentPage(pageNum)}
+                              className={cn(
+                                'h-8 rounded border px-2 py-1 text-xs font-medium transition-colors',
+                                currentPage === pageNum
+                                  ? 'border-blue-600 bg-blue-600 text-white'
+                                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                              )}
+                            >
+                              {pageNum}
+                            </button>
+                          ))}
                         </div>
                         <button
                           onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
@@ -1697,85 +2210,188 @@ export default function LeaveManagementReportPage() {
                         </div>
                       </div>
                     </div>
+
+                    <div className="border-x border-slate-200">
+                      <div
+                        ref={detailsHeaderScrollRef}
+                        className="overflow-hidden"
+                      >
+                        <table
+                          className="caption-bottom table-fixed border-separate border-spacing-0 text-xs"
+                          style={{
+                            width: `${detailsTableWidth}px`,
+                            minWidth: `${detailsTableWidth}px`,
+                            maxWidth: `${detailsTableWidth}px`,
+                          }}
+                        >
+                          <colgroup>
+                            {detailsTableColumns.map((column) => (
+                              <col
+                                key={`details-header-col-${column.key}`}
+                                style={{
+                                  width: `${column.width}px`,
+                                  minWidth: `${column.width}px`,
+                                  maxWidth: `${column.width}px`,
+                                }}
+                              />
+                            ))}
+                          </colgroup>
+                          <thead className="[&_tr]:border-b">
+                            <tr className={REPORT_TABLE_HEADER_ROW_CLASS}>
+                              <th className="h-10 w-12 min-w-12 px-2 text-left align-middle font-medium text-muted-foreground">
+                                No
+                              </th>
+                              <th className="h-10 min-w-[220px] px-2 text-left align-middle font-medium text-muted-foreground">
+                                Employee
+                              </th>
+                              {visibleColumns.department && (
+                                <th className="h-10 min-w-[180px] px-2 text-left align-middle font-medium text-muted-foreground">
+                                  Department
+                                </th>
+                              )}
+                              {visibleColumns.division && (
+                                <th className="h-10 min-w-[180px] px-2 text-left align-middle font-medium text-muted-foreground">
+                                  Division
+                                </th>
+                              )}
+                              {visibleColumns.leaveType && (
+                                <th className="h-10 min-w-[180px] px-2 text-left align-middle font-medium text-muted-foreground">
+                                  Leave Type
+                                </th>
+                              )}
+                              {visibleColumns.duration && (
+                                <th className="h-10 min-w-[150px] px-2 text-left align-middle font-medium text-muted-foreground">
+                                  Duration
+                                </th>
+                              )}
+                              {visibleColumns.leaveDuration && (
+                                <th className="h-10 min-w-[180px] px-2 text-left align-middle font-medium text-muted-foreground">
+                                  Leave Duration
+                                </th>
+                              )}
+                              {visibleColumns.status && (
+                                <th className="h-10 min-w-[180px] px-2 text-left align-middle font-medium text-muted-foreground">
+                                  Status
+                                </th>
+                              )}
+                              {visibleColumns.applied && (
+                                <th className="h-10 min-w-[180px] px-2 text-left align-middle font-medium text-muted-foreground">
+                                  Applied
+                                </th>
+                              )}
+                              {visibleColumns.approvedBy && (
+                                <th className="h-10 min-w-[220px] px-2 text-left align-middle font-medium text-muted-foreground">
+                                  Approved By
+                                </th>
+                              )}
+                            </tr>
+                          </thead>
+                        </table>
+                      </div>
+                    </div>
                   </div>
 
                   <CardContent className="p-0">
-                    <div className="relative max-h-[65vh] w-full max-w-full overflow-auto border-b border-slate-200">
-                      <Table className="caption-bottom w-max border-separate border-spacing-0 text-xs whitespace-nowrap [&_td]:align-middle [&_th]:whitespace-normal [&_th]:leading-5">
-                        <TableHeader className="sticky top-0 z-10 bg-slate-50 shadow-sm">
-                          <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
-                            <TableHead className="w-12">No</TableHead>
-                            <TableHead>Employee</TableHead>
-                            {visibleColumns.department && <TableHead>Department</TableHead>}
-                            {visibleColumns.division && <TableHead>Division</TableHead>}
-                            {visibleColumns.leaveType && <TableHead>Leave Type</TableHead>}
-                            {visibleColumns.duration && <TableHead>Duration</TableHead>}
-                            {visibleColumns.leaveDuration && <TableHead>Leave Duration</TableHead>}
-                            {visibleColumns.status && <TableHead>Status</TableHead>}
-                            {visibleColumns.applied && <TableHead>Applied</TableHead>}
-                            {visibleColumns.approvedBy && <TableHead>Approved By</TableHead>}
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
+                    <div
+                      ref={detailsBodyScrollRef}
+                      onScroll={() => syncDetailsTableScroll('body')}
+                      className={cn(
+                        'relative w-full max-w-full overflow-x-auto overflow-y-hidden border border-slate-200 border-t-0 bg-white touch-pan-y [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden',
+                        isDetailsTableDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
+                      )}
+                      onDragStart={(event) => event.preventDefault()}
+                      onMouseDown={handleDetailsTableMouseDown}
+                      onTouchStart={handleDetailsTableTouchStart}
+                      onTouchEnd={endStatusTableDrag}
+                      onTouchCancel={endStatusTableDrag}
+                    >
+                      <table
+                        className="caption-bottom table-fixed border-separate border-spacing-0 text-xs whitespace-nowrap"
+                        style={{
+                          width: `${detailsTableWidth}px`,
+                          minWidth: `${detailsTableWidth}px`,
+                          maxWidth: `${detailsTableWidth}px`,
+                        }}
+                      >
+                        <colgroup>
+                          {detailsTableColumns.map((column) => (
+                            <col
+                              key={`details-body-col-${column.key}`}
+                              style={{
+                                width: `${column.width}px`,
+                                minWidth: `${column.width}px`,
+                                maxWidth: `${column.width}px`,
+                              }}
+                            />
+                          ))}
+                        </colgroup>
+                        <tbody className="[&_tr:last-child]:border-0">
                           {paginatedDetails.length === 0 ? (
-                            <TableRow>
-                              <TableCell
+                            <tr className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
+                              <td
                                 colSpan={2 + Object.values(visibleColumns).filter(Boolean).length}
-                                className="py-12 text-center"
+                                className="border-b border-slate-200 p-2 py-12 text-center align-middle"
                               >
                                 <FileText className="mx-auto mb-4 h-12 w-12 text-muted-foreground opacity-50" />
                                 <p className="text-muted-foreground">No leave applications found</p>
-                              </TableCell>
-                            </TableRow>
+                              </td>
+                            </tr>
                           ) : (
                             paginatedDetails.map((item, index) => (
-                              <TableRow key={`${item.id}-${index}`}>
-                                <TableCell className="text-muted-foreground">
+                              <tr
+                                key={`${item.id}-${index}`}
+                                className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
+                              >
+                                <td className="w-12 min-w-12 border-b border-slate-200 p-2 align-middle text-muted-foreground">
                                   {(currentPage - 1) * pageSize + index + 1}
-                                </TableCell>
-                                <TableCell>
+                                </td>
+                                <td className="min-w-[220px] border-b border-slate-200 p-2 align-middle">
                                   <div>
                                     <p className="font-medium">{item.employee_name}</p>
                                     <p className="text-xs text-muted-foreground">{item.employee_no}</p>
                                   </div>
-                                </TableCell>
+                                </td>
                                 {visibleColumns.department && (
-                                  <TableCell>
+                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle">
                                     <span className="text-sm">{item.department_name || '-'}</span>
-                                  </TableCell>
+                                  </td>
                                 )}
                                 {visibleColumns.division && (
-                                  <TableCell>
+                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle">
                                     <span className="text-sm">{item.division_name || '-'}</span>
-                                  </TableCell>
+                                  </td>
                                 )}
-                                {visibleColumns.leaveType && <TableCell>{item.leave_type}</TableCell>}
+                                {visibleColumns.leaveType && (
+                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle">{item.leave_type}</td>
+                                )}
                                 {visibleColumns.duration && (
-                                  <TableCell>
+                                  <td className="min-w-[150px] border-b border-slate-200 p-2 align-middle">
                                     <div>
                                       <p className="text-sm">{formatDate(item.start_date)}</p>
                                       <p className="text-xs text-muted-foreground">to {formatDate(item.end_date)}</p>
                                     </div>
-                                  </TableCell>
+                                  </td>
                                 )}
                                 {visibleColumns.leaveDuration && (
-                                  <TableCell>{item.total_days} Days ({formatDayType(item.day_type)})</TableCell>
+                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle">
+                                    {item.total_days} Days ({formatDayType(item.day_type)})
+                                  </td>
                                 )}
                                 {visibleColumns.status && (
-                                  <TableCell>
+                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle">
                                     {getStatusBadge(item.status_code, item.status)}
-                                  </TableCell>
+                                  </td>
                                 )}
                                 {visibleColumns.applied && (
-                                  <TableCell className="text-sm">
+                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle text-sm">
                                     {formatDateTime(item.applied_at)}
-                                  </TableCell>
+                                  </td>
                                 )}
                                 {visibleColumns.approvedBy && (
-                                  <TableCell>
+                                  <td className="min-w-[220px] border-b border-slate-200 p-2 align-middle whitespace-normal">
                                     {item.approved_by_name ? (
-                                      <div>
-                                        <p className="text-sm">{item.approved_by_name}</p>
+                                      <div className="max-w-full">
+                                        <p className="text-sm break-words">{item.approved_by_name}</p>
                                         <p className="text-xs text-muted-foreground">
                                           {formatDateTime(item.approved_at)}
                                         </p>
@@ -1783,13 +2399,13 @@ export default function LeaveManagementReportPage() {
                                     ) : (
                                       <span className="text-muted-foreground">-</span>
                                     )}
-                                  </TableCell>
+                                  </td>
                                 )}
-                              </TableRow>
+                              </tr>
                             ))
                           )}
-                        </TableBody>
-                      </Table>
+                        </tbody>
+                      </table>
                     </div>
                   </CardContent>
                 </Card>
@@ -1950,15 +2566,208 @@ export default function LeaveManagementReportPage() {
                   <CardHeader>
                     <CardTitle className="text-base font-semibold text-slate-900">Summary by Department</CardTitle>
                   </CardHeader>
-                  <CardContent>
+                  <div className="sticky top-14 z-30 bg-white shadow-sm">
+                    <div className="border-b border-slate-200 px-6 py-4">
+                      <div className="relative w-full lg:w-80">
+                        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                        <Input
+                          type="text"
+                          placeholder="Search department..."
+                          value={departmentSearchTerm}
+                          onChange={(e) => {
+                            setDepartmentSearchTerm(e.target.value);
+                            setDepartmentCurrentPage(1);
+                          }}
+                          className="pl-10"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-6 py-3">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium text-slate-600">
+                          {filteredDepartmentRows.length === 0
+                            ? '0 items'
+                            : `${(departmentCurrentPage - 1) * departmentPageSize + 1}–${Math.min(
+                                departmentCurrentPage * departmentPageSize,
+                                filteredDepartmentRows.length
+                              )} of ${filteredDepartmentRows.length}`}
+                        </span>
+                        <select
+                          value={departmentPageSize}
+                          onChange={(e) => {
+                            setDepartmentPageSize(Number(e.target.value));
+                            setDepartmentCurrentPage(1);
+                          }}
+                          className="h-8 rounded border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
+                        >
+                          <option value={10}>10 per page</option>
+                          <option value={20}>20 per page</option>
+                          <option value={50}>50 per page</option>
+                          <option value={100}>100 per page</option>
+                        </select>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() =>
+                            setDepartmentCurrentPage(
+                              Math.max(1, departmentCurrentPage - 1)
+                            )
+                          }
+                          disabled={departmentCurrentPage === 1}
+                          className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <ChevronLeft className="h-3 w-3" />
+                        </button>
+                        <div className="flex items-center gap-1">
+                          {getVisiblePageNumbers(
+                            departmentCurrentPage,
+                            totalDepartmentPages
+                          ).map((pageNum) => (
+                            <button
+                              key={pageNum}
+                              onClick={() => setDepartmentCurrentPage(pageNum)}
+                              className={cn(
+                                'h-8 rounded border px-2 py-1 text-xs font-medium transition-colors',
+                                departmentCurrentPage === pageNum
+                                  ? 'border-blue-600 bg-blue-600 text-white'
+                                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                              )}
+                            >
+                              {pageNum}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          onClick={() =>
+                            setDepartmentCurrentPage(
+                              Math.min(totalDepartmentPages, departmentCurrentPage + 1)
+                            )
+                          }
+                          disabled={
+                            departmentCurrentPage === totalDepartmentPages ||
+                            totalDepartmentPages === 0
+                          }
+                          className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <ChevronRight className="h-3 w-3" />
+                        </button>
+                        <div className="relative" ref={departmentColumnRef}>
+                          <button
+                            onClick={() =>
+                              setShowDepartmentColumnPanel((open) => !open)
+                            }
+                            className="h-8 w-8 rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                            title="Column settings"
+                          >
+                            <Columns3 className="h-4 w-4" />
+                          </button>
+
+                          {showDepartmentColumnPanel && (
+                            <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-lg border border-slate-200 bg-white shadow-lg">
+                              <div className="border-b border-slate-200 px-4 py-3">
+                                <p className="text-xs font-semibold text-slate-700">
+                                  Visible Columns
+                                </p>
+                              </div>
+                              <div className="max-h-80 space-y-3 overflow-y-auto px-4 py-3">
+                                <div className="space-y-2">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                    Fixed Columns
+                                  </p>
+                                  {Object.entries(visibleDepartmentColumns).map(
+                                    ([column, visible]) => (
+                                      <label
+                                        key={column}
+                                        className="flex cursor-pointer items-center gap-2"
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={visible}
+                                          onChange={() => {
+                                            setVisibleDepartmentColumns((prev) => ({
+                                              ...prev,
+                                              [column]:
+                                                !prev[
+                                                  column as keyof typeof visibleDepartmentColumns
+                                                ],
+                                            }));
+                                          }}
+                                          className="h-4 w-4 rounded border-slate-300"
+                                        />
+                                        <span className="text-xs text-slate-700">
+                                          {column
+                                            .replace(/([A-Z])/g, ' $1')
+                                            .replace(/^./, (value) => value.toUpperCase())}
+                                        </span>
+                                      </label>
+                                    )
+                                  )}
+                                </div>
+
+                                <div className="space-y-2">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                    Leave Type Columns
+                                  </p>
+                                  {entitlementColumns.length === 0 ? (
+                                    <p className="text-xs text-slate-500">
+                                      No leave type columns available
+                                    </p>
+                                  ) : (
+                                    entitlementColumns.map((column) => (
+                                      <label
+                                        key={column.key}
+                                        className="flex cursor-pointer items-center gap-2"
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={
+                                            !hiddenDepartmentEntitlementColumns[column.key]
+                                          }
+                                          onChange={() => {
+                                            setHiddenDepartmentEntitlementColumns((prev) => {
+                                              const next = { ...prev };
+                                              if (next[column.key]) {
+                                                delete next[column.key];
+                                              } else {
+                                                next[column.key] = true;
+                                              }
+                                              return next;
+                                            });
+                                          }}
+                                          className="h-4 w-4 rounded border-slate-300"
+                                        />
+                                        <span className="text-xs text-slate-700">
+                                          {formatLeaveColumnLabel(column.name)}
+                                        </span>
+                                      </label>
+                                    ))
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <CardContent className="p-0">
                     <div className={REPORT_TABLE_WRAPPER_CLASS}>
                       <Table className="min-w-max">
                         <TableHeader>
                           <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
-                            <TableHead>Department</TableHead>
-                            <TableHead className="text-center">Applications</TableHead>
-                            <TableHead className="text-center">Total Days</TableHead>
-                            {entitlementColumns.map((column) => (
+                            {visibleDepartmentColumns.department && (
+                              <TableHead>Department</TableHead>
+                            )}
+                            {visibleDepartmentColumns.applications && (
+                              <TableHead className="text-center">Applications</TableHead>
+                            )}
+                            {visibleDepartmentColumns.totalDays && (
+                              <TableHead className="text-center">Total Days</TableHead>
+                            )}
+                            {visibleDepartmentEntitlementColumns.map((column) => (
                               <TableHead key={column.key} className="text-center">
                                 {formatLeaveColumnLabel(column.name)}
                               </TableHead>
@@ -1966,24 +2775,30 @@ export default function LeaveManagementReportPage() {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {departmentRows.length === 0 ? (
+                          {paginatedDepartmentRows.length === 0 ? (
                             <TableRow>
                               <TableCell
-                                colSpan={3 + entitlementColumns.length}
+                                colSpan={Math.max(departmentVisibleColumnCount, 1)}
                                 className="text-center py-8 text-muted-foreground"
                               >
                                 No department data available
                               </TableCell>
                             </TableRow>
                           ) : (
-                            departmentRows.map((item, index) => (
+                            paginatedDepartmentRows.map((item, index) => (
                               <TableRow key={item.department_id || `dept-${index}`}>
-                                <TableCell className="font-medium">
-                                  {item.department_name || 'Unassigned'}
-                                </TableCell>
-                                <TableCell className="text-center">{item.count}</TableCell>
-                                <TableCell className="text-center">{item.total_days}</TableCell>
-                                {entitlementColumns.map((column) => (
+                                {visibleDepartmentColumns.department && (
+                                  <TableCell className="font-medium">
+                                    {item.department_name || 'Unassigned'}
+                                  </TableCell>
+                                )}
+                                {visibleDepartmentColumns.applications && (
+                                  <TableCell className="text-center">{item.count}</TableCell>
+                                )}
+                                {visibleDepartmentColumns.totalDays && (
+                                  <TableCell className="text-center">{item.total_days}</TableCell>
+                                )}
+                                {visibleDepartmentEntitlementColumns.map((column) => (
                                   <TableCell key={column.key} className="text-center">
                                     {item.entitlementCounts[column.key] || 0}
                                   </TableCell>
@@ -2004,15 +2819,206 @@ export default function LeaveManagementReportPage() {
                   <CardHeader>
                     <CardTitle className="text-base font-semibold text-slate-900">Summary by Division</CardTitle>
                   </CardHeader>
-                  <CardContent>
+                  <div className="sticky top-14 z-30 bg-white shadow-sm">
+                    <div className="border-b border-slate-200 px-6 py-4">
+                      <div className="relative w-full lg:w-80">
+                        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                        <Input
+                          type="text"
+                          placeholder="Search division..."
+                          value={divisionSearchTerm}
+                          onChange={(e) => {
+                            setDivisionSearchTerm(e.target.value);
+                            setDivisionCurrentPage(1);
+                          }}
+                          className="pl-10"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-6 py-3">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium text-slate-600">
+                          {filteredDivisionRows.length === 0
+                            ? '0 items'
+                            : `${(divisionCurrentPage - 1) * divisionPageSize + 1}–${Math.min(
+                                divisionCurrentPage * divisionPageSize,
+                                filteredDivisionRows.length
+                              )} of ${filteredDivisionRows.length}`}
+                        </span>
+                        <select
+                          value={divisionPageSize}
+                          onChange={(e) => {
+                            setDivisionPageSize(Number(e.target.value));
+                            setDivisionCurrentPage(1);
+                          }}
+                          className="h-8 rounded border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
+                        >
+                          <option value={10}>10 per page</option>
+                          <option value={20}>20 per page</option>
+                          <option value={50}>50 per page</option>
+                          <option value={100}>100 per page</option>
+                        </select>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() =>
+                            setDivisionCurrentPage(Math.max(1, divisionCurrentPage - 1))
+                          }
+                          disabled={divisionCurrentPage === 1}
+                          className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <ChevronLeft className="h-3 w-3" />
+                        </button>
+                        <div className="flex items-center gap-1">
+                          {getVisiblePageNumbers(
+                            divisionCurrentPage,
+                            totalDivisionPages
+                          ).map((pageNum) => (
+                            <button
+                              key={pageNum}
+                              onClick={() => setDivisionCurrentPage(pageNum)}
+                              className={cn(
+                                'h-8 rounded border px-2 py-1 text-xs font-medium transition-colors',
+                                divisionCurrentPage === pageNum
+                                  ? 'border-blue-600 bg-blue-600 text-white'
+                                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                              )}
+                            >
+                              {pageNum}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          onClick={() =>
+                            setDivisionCurrentPage(
+                              Math.min(totalDivisionPages, divisionCurrentPage + 1)
+                            )
+                          }
+                          disabled={
+                            divisionCurrentPage === totalDivisionPages ||
+                            totalDivisionPages === 0
+                          }
+                          className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <ChevronRight className="h-3 w-3" />
+                        </button>
+                        <div className="relative" ref={divisionColumnRef}>
+                          <button
+                            onClick={() =>
+                              setShowDivisionColumnPanel((open) => !open)
+                            }
+                            className="h-8 w-8 rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                            title="Column settings"
+                          >
+                            <Columns3 className="h-4 w-4" />
+                          </button>
+
+                          {showDivisionColumnPanel && (
+                            <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-lg border border-slate-200 bg-white shadow-lg">
+                              <div className="border-b border-slate-200 px-4 py-3">
+                                <p className="text-xs font-semibold text-slate-700">
+                                  Visible Columns
+                                </p>
+                              </div>
+                              <div className="max-h-80 space-y-3 overflow-y-auto px-4 py-3">
+                                <div className="space-y-2">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                    Fixed Columns
+                                  </p>
+                                  {Object.entries(visibleDivisionColumns).map(
+                                    ([column, visible]) => (
+                                      <label
+                                        key={column}
+                                        className="flex cursor-pointer items-center gap-2"
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={visible}
+                                          onChange={() => {
+                                            setVisibleDivisionColumns((prev) => ({
+                                              ...prev,
+                                              [column]:
+                                                !prev[
+                                                  column as keyof typeof visibleDivisionColumns
+                                                ],
+                                            }));
+                                          }}
+                                          className="h-4 w-4 rounded border-slate-300"
+                                        />
+                                        <span className="text-xs text-slate-700">
+                                          {column
+                                            .replace(/([A-Z])/g, ' $1')
+                                            .replace(/^./, (value) => value.toUpperCase())}
+                                        </span>
+                                      </label>
+                                    )
+                                  )}
+                                </div>
+
+                                <div className="space-y-2">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                    Leave Type Columns
+                                  </p>
+                                  {entitlementColumns.length === 0 ? (
+                                    <p className="text-xs text-slate-500">
+                                      No leave type columns available
+                                    </p>
+                                  ) : (
+                                    entitlementColumns.map((column) => (
+                                      <label
+                                        key={column.key}
+                                        className="flex cursor-pointer items-center gap-2"
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={
+                                            !hiddenDivisionEntitlementColumns[column.key]
+                                          }
+                                          onChange={() => {
+                                            setHiddenDivisionEntitlementColumns((prev) => {
+                                              const next = { ...prev };
+                                              if (next[column.key]) {
+                                                delete next[column.key];
+                                              } else {
+                                                next[column.key] = true;
+                                              }
+                                              return next;
+                                            });
+                                          }}
+                                          className="h-4 w-4 rounded border-slate-300"
+                                        />
+                                        <span className="text-xs text-slate-700">
+                                          {formatLeaveColumnLabel(column.name)}
+                                        </span>
+                                      </label>
+                                    ))
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <CardContent className="p-0">
                     <div className={REPORT_TABLE_WRAPPER_CLASS}>
                       <Table className="min-w-max">
                         <TableHeader>
                           <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
-                            <TableHead>Division</TableHead>
-                            <TableHead className="text-center">Applications</TableHead>
-                            <TableHead className="text-center">Total Days</TableHead>
-                            {entitlementColumns.map((column) => (
+                            {visibleDivisionColumns.division && (
+                              <TableHead>Division</TableHead>
+                            )}
+                            {visibleDivisionColumns.applications && (
+                              <TableHead className="text-center">Applications</TableHead>
+                            )}
+                            {visibleDivisionColumns.totalDays && (
+                              <TableHead className="text-center">Total Days</TableHead>
+                            )}
+                            {visibleDivisionEntitlementColumns.map((column) => (
                               <TableHead key={column.key} className="text-center">
                                 {formatLeaveColumnLabel(column.name)}
                               </TableHead>
@@ -2020,24 +3026,30 @@ export default function LeaveManagementReportPage() {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {divisionRows.length === 0 ? (
+                          {paginatedDivisionRows.length === 0 ? (
                             <TableRow>
                               <TableCell
-                                colSpan={3 + entitlementColumns.length}
+                                colSpan={Math.max(divisionVisibleColumnCount, 1)}
                                 className="text-center py-8 text-muted-foreground"
                               >
                                 No division data available
                               </TableCell>
                             </TableRow>
                           ) : (
-                            divisionRows.map((item, index) => (
+                            paginatedDivisionRows.map((item, index) => (
                               <TableRow key={item.division_id || `div-${index}`}>
-                                <TableCell className="font-medium">
-                                  {item.division_name || 'Unassigned'}
-                                </TableCell>
-                                <TableCell className="text-center">{item.count}</TableCell>
-                                <TableCell className="text-center">{item.total_days}</TableCell>
-                                {entitlementColumns.map((column) => (
+                                {visibleDivisionColumns.division && (
+                                  <TableCell className="font-medium">
+                                    {item.division_name || 'Unassigned'}
+                                  </TableCell>
+                                )}
+                                {visibleDivisionColumns.applications && (
+                                  <TableCell className="text-center">{item.count}</TableCell>
+                                )}
+                                {visibleDivisionColumns.totalDays && (
+                                  <TableCell className="text-center">{item.total_days}</TableCell>
+                                )}
+                                {visibleDivisionEntitlementColumns.map((column) => (
                                   <TableCell key={column.key} className="text-center">
                                     {item.entitlementCounts[column.key] || 0}
                                   </TableCell>
@@ -2065,48 +3077,367 @@ export default function LeaveManagementReportPage() {
                       )}
                     </div>
                   </CardHeader>
-                  <CardContent>
-                    <div className={REPORT_TABLE_WRAPPER_CLASS}>
-                      <Table className="min-w-max">
-                        <TableHeader>
-                          <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
-                            <TableHead>Employee No</TableHead>
-                            <TableHead>Employee Name</TableHead>
-                            <TableHead>Department</TableHead>
-                            <TableHead>Division</TableHead>
-                            <TableHead className="text-center">Applications</TableHead>
-                            <TableHead className="text-center">Total Days</TableHead>
-                            {entitlementColumns.map((column) => (
-                              <TableHead key={column.key} className="text-center">
-                                {formatLeaveColumnLabel(column.name)+` (U / Enti)`}
-                              </TableHead>
-                            ))}
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {employeeRows.map((item) => (
-                            <TableRow key={item.employee_id}>
-                              <TableCell className="font-medium">{item.employee_no}</TableCell>
-                              <TableCell>{item.employee_name}</TableCell>
-                              <TableCell>{item.department_name || '-'}</TableCell>
-                              <TableCell>{item.division_name || '-'}</TableCell>
-                              <TableCell className="text-center">{item.total_applications}</TableCell>
-                              <TableCell className="text-center">{item.total_days}</TableCell>
-                              {entitlementColumns.map((column) => {
-                                const metric = item.leaveMetrics[column.key];
+                  <div className="sticky top-[7rem] z-30 bg-white shadow-sm">
+                    <div className="border-b border-slate-200 px-6 py-4">
+                      <div className="relative w-full lg:w-80">
+                        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                        <Input
+                          type="text"
+                          placeholder="Search employee, department, division..."
+                          value={employeeSearchTerm}
+                          onChange={(e) => {
+                            setEmployeeSearchTerm(e.target.value);
+                            setEmployeeCurrentPage(1);
+                          }}
+                          className="pl-10"
+                        />
+                      </div>
+                    </div>
 
-                                return (
-                                  <TableCell key={column.key} className="text-center">
-                                    {metric
-                                      ? `${metric.usedDays}/${metric.balanceDays}`
-                                      : '-'}
-                                  </TableCell>
-                                );
-                              })}
-                            </TableRow>
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-6 py-3">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium text-slate-600">
+                          {filteredEmployeeRows.length === 0
+                            ? '0 items'
+                            : `${(employeeCurrentPage - 1) * employeePageSize + 1}–${Math.min(
+                                employeeCurrentPage * employeePageSize,
+                                filteredEmployeeRows.length
+                              )} of ${filteredEmployeeRows.length}`}
+                        </span>
+                        <select
+                          value={employeePageSize}
+                          onChange={(e) => {
+                            setEmployeePageSize(Number(e.target.value));
+                            setEmployeeCurrentPage(1);
+                          }}
+                          className="h-8 rounded border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
+                        >
+                          <option value={10}>10 per page</option>
+                          <option value={20}>20 per page</option>
+                          <option value={50}>50 per page</option>
+                          <option value={100}>100 per page</option>
+                        </select>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() =>
+                            setEmployeeCurrentPage(Math.max(1, employeeCurrentPage - 1))
+                          }
+                          disabled={employeeCurrentPage === 1}
+                          className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <ChevronLeft className="h-3 w-3" />
+                        </button>
+                        <div className="flex items-center gap-1">
+                          {getVisiblePageNumbers(
+                            employeeCurrentPage,
+                            totalEmployeePages
+                          ).map((pageNum) => (
+                            <button
+                              key={pageNum}
+                              onClick={() => setEmployeeCurrentPage(pageNum)}
+                              className={cn(
+                                'h-8 rounded border px-2 py-1 text-xs font-medium transition-colors',
+                                employeeCurrentPage === pageNum
+                                  ? 'border-blue-600 bg-blue-600 text-white'
+                                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                              )}
+                            >
+                              {pageNum}
+                            </button>
                           ))}
-                        </TableBody>
-                      </Table>
+                        </div>
+                        <button
+                          onClick={() =>
+                            setEmployeeCurrentPage(
+                              Math.min(totalEmployeePages, employeeCurrentPage + 1)
+                            )
+                          }
+                          disabled={
+                            employeeCurrentPage === totalEmployeePages ||
+                            totalEmployeePages === 0
+                          }
+                          className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <ChevronRight className="h-3 w-3" />
+                        </button>
+                        <div className="relative" ref={employeeColumnRef}>
+                          <button
+                            onClick={() =>
+                              setShowEmployeeColumnPanel((open) => !open)
+                            }
+                            className="h-8 w-8 rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                            title="Column settings"
+                          >
+                            <Columns3 className="h-4 w-4" />
+                          </button>
+
+                          {showEmployeeColumnPanel && (
+                            <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-lg border border-slate-200 bg-white shadow-lg">
+                              <div className="border-b border-slate-200 px-4 py-3">
+                                <p className="text-xs font-semibold text-slate-700">
+                                  Visible Columns
+                                </p>
+                              </div>
+                              <div className="max-h-80 space-y-3 overflow-y-auto px-4 py-3">
+                                <div className="space-y-2">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                    Fixed Columns
+                                  </p>
+                                  {Object.entries(visibleEmployeeColumns).map(
+                                    ([column, visible]) => (
+                                      <label
+                                        key={column}
+                                        className="flex cursor-pointer items-center gap-2"
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={visible}
+                                          onChange={() => {
+                                            setVisibleEmployeeColumns((prev) => ({
+                                              ...prev,
+                                              [column]:
+                                                !prev[
+                                                  column as keyof typeof visibleEmployeeColumns
+                                                ],
+                                            }));
+                                          }}
+                                          className="h-4 w-4 rounded border-slate-300"
+                                        />
+                                        <span className="text-xs text-slate-700">
+                                          {column
+                                            .replace(/([A-Z])/g, ' $1')
+                                            .replace(/^./, (value) =>
+                                              value.toUpperCase()
+                                            )}
+                                        </span>
+                                      </label>
+                                    )
+                                  )}
+                                </div>
+
+                                <div className="space-y-2">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                    Leave Type Columns
+                                  </p>
+                                  {entitlementColumns.length === 0 ? (
+                                    <p className="text-xs text-slate-500">
+                                      No leave type columns available
+                                    </p>
+                                  ) : (
+                                    entitlementColumns.map((column) => (
+                                      <label
+                                        key={column.key}
+                                        className="flex cursor-pointer items-center gap-2"
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={
+                                            !hiddenEmployeeEntitlementColumns[column.key]
+                                          }
+                                          onChange={() => {
+                                            setHiddenEmployeeEntitlementColumns(
+                                              (prev) => {
+                                                const next = { ...prev };
+
+                                                if (next[column.key]) {
+                                                  delete next[column.key];
+                                                } else {
+                                                  next[column.key] = true;
+                                                }
+
+                                                return next;
+                                              }
+                                            );
+                                          }}
+                                          className="h-4 w-4 rounded border-slate-300"
+                                        />
+                                        <span className="text-xs text-slate-700">
+                                          {formatLeaveColumnLabel(column.name)} (U / Enti)
+                                        </span>
+                                      </label>
+                                    ))
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="border-x border-slate-200">
+                      <div
+                        ref={employeeHeaderScrollRef}
+                        className="overflow-hidden"
+                      >
+                        <table
+                          className="caption-bottom table-fixed border-separate border-spacing-0 text-xs whitespace-nowrap"
+                          style={{
+                            width: `${employeeTableWidth}px`,
+                            minWidth: `${employeeTableWidth}px`,
+                            maxWidth: `${employeeTableWidth}px`,
+                          }}
+                        >
+                          <colgroup>
+                            {employeeTableColumns.map((column) => (
+                              <col
+                                key={`employee-header-col-${column.key}`}
+                                style={{
+                                  width: `${column.width}px`,
+                                  minWidth: `${column.width}px`,
+                                  maxWidth: `${column.width}px`,
+                                }}
+                              />
+                            ))}
+                          </colgroup>
+                          <thead className="[&_tr]:border-b">
+                            <tr className={REPORT_TABLE_HEADER_ROW_CLASS}>
+                              {visibleEmployeeColumns.employeeNo && (
+                                <th className="h-10 px-2 text-left align-middle font-medium text-muted-foreground whitespace-normal break-words">
+                                  Employee No
+                                </th>
+                              )}
+                              {visibleEmployeeColumns.employeeName && (
+                                <th className="h-10 px-2 text-left align-middle font-medium text-muted-foreground whitespace-normal break-words">
+                                  Employee Name
+                                </th>
+                              )}
+                              {visibleEmployeeColumns.department && (
+                                <th className="h-10 px-2 text-left align-middle font-medium text-muted-foreground whitespace-normal break-words">
+                                  Department
+                                </th>
+                              )}
+                              {visibleEmployeeColumns.division && (
+                                <th className="h-10 px-2 text-left align-middle font-medium text-muted-foreground whitespace-normal break-words">
+                                  Division
+                                </th>
+                              )}
+                              {visibleEmployeeColumns.applications && (
+                                <th className="h-10 px-2 text-center align-middle font-medium text-muted-foreground">
+                                  Applications
+                                </th>
+                              )}
+                              {visibleEmployeeColumns.totalDays && (
+                                <th className="h-10 px-2 text-center align-middle font-medium text-muted-foreground">
+                                  Total Days
+                                </th>
+                              )}
+                              {visibleEmployeeEntitlementColumns.map((column) => (
+                                <th
+                                  key={column.key}
+                                  className="h-10 px-2 text-center align-middle font-medium leading-4 text-muted-foreground whitespace-normal break-words"
+                                >
+                                  {formatLeaveColumnLabel(column.name)+` (U / Enti)`}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+
+                  <CardContent className="p-0">
+                    <div
+                      ref={employeeBodyScrollRef}
+                      onScroll={() => syncEmployeeTableScroll('body')}
+                      className={cn(
+                        'relative w-full max-w-full overflow-x-auto overflow-y-hidden border border-slate-200 border-t-0 bg-white touch-pan-y [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden',
+                        isEmployeeTableDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
+                      )}
+                      onDragStart={(event) => event.preventDefault()}
+                      onMouseDown={handleEmployeeTableMouseDown}
+                      onTouchStart={handleEmployeeTableTouchStart}
+                      onTouchEnd={endStatusTableDrag}
+                      onTouchCancel={endStatusTableDrag}
+                    >
+                        <table
+                          className="caption-bottom table-fixed border-separate border-spacing-0 text-xs"
+                        style={{
+                          width: `${employeeTableWidth}px`,
+                          minWidth: `${employeeTableWidth}px`,
+                          maxWidth: `${employeeTableWidth}px`,
+                        }}
+                      >
+                        <colgroup>
+                          {employeeTableColumns.map((column) => (
+                            <col
+                              key={`employee-body-col-${column.key}`}
+                              style={{
+                                width: `${column.width}px`,
+                                minWidth: `${column.width}px`,
+                                maxWidth: `${column.width}px`,
+                              }}
+                            />
+                          ))}
+                        </colgroup>
+                        <tbody className="[&_tr:last-child]:border-0">
+                          {paginatedEmployeeRows.length === 0 ? (
+                            <tr className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
+                              <td
+                                colSpan={Math.max(employeeVisibleColumnCount, 1)}
+                                className="border-b border-slate-200 py-8 text-center text-muted-foreground"
+                              >
+                                No employee data available
+                              </td>
+                            </tr>
+                          ) : (
+                            paginatedEmployeeRows.map((item) => (
+                              <tr
+                                key={item.employee_id}
+                                className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
+                              >
+                                {visibleEmployeeColumns.employeeNo && (
+                                  <td className="border-b border-slate-200 p-2 align-middle font-medium whitespace-normal break-words">
+                                    {item.employee_no}
+                                  </td>
+                                )}
+                                {visibleEmployeeColumns.employeeName && (
+                                  <td className="border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
+                                    {item.employee_name}
+                                  </td>
+                                )}
+                                {visibleEmployeeColumns.department && (
+                                  <td className="border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
+                                    {item.department_name || '-'}
+                                  </td>
+                                )}
+                                {visibleEmployeeColumns.division && (
+                                  <td className="border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
+                                    {item.division_name || '-'}
+                                  </td>
+                                )}
+                                {visibleEmployeeColumns.applications && (
+                                  <td className="border-b border-slate-200 p-2 text-center align-middle">
+                                    {item.total_applications}
+                                  </td>
+                                )}
+                                {visibleEmployeeColumns.totalDays && (
+                                  <td className="border-b border-slate-200 p-2 text-center align-middle">
+                                    {item.total_days}
+                                  </td>
+                                )}
+                                {visibleEmployeeEntitlementColumns.map((column) => {
+                                  const metric = item.leaveMetrics[column.key];
+
+                                  return (
+                                    <td
+                                      key={column.key}
+                                      className="border-b border-slate-200 p-2 text-center align-middle"
+                                    >
+                                      {metric
+                                        ? `${metric.usedDays}/${metric.balanceDays}`
+                                        : '-'}
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
                     </div>
                   </CardContent>
                 </Card>
@@ -2118,31 +3449,177 @@ export default function LeaveManagementReportPage() {
                   <CardHeader>
                     <CardTitle className="text-base font-semibold text-slate-900">Summary by Branch</CardTitle>
                   </CardHeader>
-                  <CardContent>
+                  <div className="sticky top-[7rem] z-30 bg-white shadow-sm">
+                    <div className="border-b border-slate-200 px-6 py-4">
+                      <div className="relative w-full lg:w-80">
+                        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                        <Input
+                          type="text"
+                          placeholder="Search branch..."
+                          value={branchSearchTerm}
+                          onChange={(e) => {
+                            setBranchSearchTerm(e.target.value);
+                            setBranchCurrentPage(1);
+                          }}
+                          className="pl-10"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-6 py-3">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium text-slate-600">
+                          {filteredBranchRows.length === 0
+                            ? '0 items'
+                            : `${(branchCurrentPage - 1) * branchPageSize + 1}–${Math.min(
+                                branchCurrentPage * branchPageSize,
+                                filteredBranchRows.length
+                              )} of ${filteredBranchRows.length}`}
+                        </span>
+                        <select
+                          value={branchPageSize}
+                          onChange={(e) => {
+                            setBranchPageSize(Number(e.target.value));
+                            setBranchCurrentPage(1);
+                          }}
+                          className="h-8 rounded border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
+                        >
+                          <option value={10}>10 per page</option>
+                          <option value={20}>20 per page</option>
+                          <option value={50}>50 per page</option>
+                          <option value={100}>100 per page</option>
+                        </select>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() =>
+                            setBranchCurrentPage(Math.max(1, branchCurrentPage - 1))
+                          }
+                          disabled={branchCurrentPage === 1}
+                          className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <ChevronLeft className="h-3 w-3" />
+                        </button>
+                        <div className="flex items-center gap-1">
+                          {getVisiblePageNumbers(branchCurrentPage, totalBranchPages).map(
+                            (pageNum) => (
+                              <button
+                                key={pageNum}
+                                onClick={() => setBranchCurrentPage(pageNum)}
+                                className={cn(
+                                  'h-8 rounded border px-2 py-1 text-xs font-medium transition-colors',
+                                  branchCurrentPage === pageNum
+                                    ? 'border-blue-600 bg-blue-600 text-white'
+                                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                                )}
+                              >
+                                {pageNum}
+                              </button>
+                            )
+                          )}
+                        </div>
+                        <button
+                          onClick={() =>
+                            setBranchCurrentPage(
+                              Math.min(totalBranchPages, branchCurrentPage + 1)
+                            )
+                          }
+                          disabled={
+                            branchCurrentPage === totalBranchPages ||
+                            totalBranchPages === 0
+                          }
+                          className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <ChevronRight className="h-3 w-3" />
+                        </button>
+                        <div className="relative" ref={branchColumnRef}>
+                          <button
+                            onClick={() => setShowBranchColumnPanel((open) => !open)}
+                            className="h-8 w-8 rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                            title="Column settings"
+                          >
+                            <Columns3 className="h-4 w-4" />
+                          </button>
+
+                          {showBranchColumnPanel && (
+                            <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-lg border border-slate-200 bg-white shadow-lg">
+                              <div className="border-b border-slate-200 px-4 py-3">
+                                <p className="text-xs font-semibold text-slate-700">
+                                  Visible Columns
+                                </p>
+                              </div>
+                              <div className="max-h-80 space-y-2 overflow-y-auto px-4 py-3">
+                                {Object.entries(visibleBranchColumns).map(([column, visible]) => (
+                                  <label
+                                    key={column}
+                                    className="flex cursor-pointer items-center gap-2"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={visible}
+                                      onChange={() => {
+                                        setVisibleBranchColumns((prev) => ({
+                                          ...prev,
+                                          [column]:
+                                            !prev[column as keyof typeof visibleBranchColumns],
+                                        }));
+                                      }}
+                                      className="h-4 w-4 rounded border-slate-300"
+                                    />
+                                    <span className="text-xs text-slate-700">
+                                      {column
+                                        .replace(/([A-Z])/g, ' $1')
+                                        .replace(/^./, (value) => value.toUpperCase())}
+                                    </span>
+                                  </label>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <CardContent className="p-0">
                     <div className={REPORT_TABLE_WRAPPER_CLASS}>
-                      <Table>
+                      <Table className="min-w-max">
                         <TableHeader>
                           <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
-                            <TableHead>Branch</TableHead>
-                            <TableHead className="text-center">Applications</TableHead>
-                            <TableHead className="text-center">Total Days</TableHead>
+                            {visibleBranchColumns.branch && <TableHead>Branch</TableHead>}
+                            {visibleBranchColumns.applications && (
+                              <TableHead className="text-center">Applications</TableHead>
+                            )}
+                            {visibleBranchColumns.totalDays && (
+                              <TableHead className="text-center">Total Days</TableHead>
+                            )}
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {branchRows.length === 0 ? (
+                          {paginatedBranchRows.length === 0 ? (
                             <TableRow>
-                              <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
+                              <TableCell
+                                colSpan={Math.max(branchVisibleColumnCount, 1)}
+                                className="text-center py-8 text-muted-foreground"
+                              >
                                 No branch data available
                               </TableCell>
                             </TableRow>
                           ) : (
-                            branchRows.map((item, index) => (
+                            paginatedBranchRows.map((item, index) => (
                               <TableRow key={item.branch_id || `div-${index}`}>
-                                <TableCell className="font-medium">
-                                  {item.branch_name || 'Unassigned'}
-                                </TableCell>
-                                <TableCell className="text-center">{item.count}</TableCell>
-                                <TableCell className="text-center">{item.total_days}</TableCell>
+                                {visibleBranchColumns.branch && (
+                                  <TableCell className="font-medium">
+                                    {item.branch_name || 'Unassigned'}
+                                  </TableCell>
+                                )}
+                                {visibleBranchColumns.applications && (
+                                  <TableCell className="text-center">{item.count}</TableCell>
+                                )}
+                                {visibleBranchColumns.totalDays && (
+                                  <TableCell className="text-center">{item.total_days}</TableCell>
+                                )}
                               </TableRow>
                             ))
                           )}

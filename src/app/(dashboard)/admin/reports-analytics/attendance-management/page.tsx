@@ -2189,7 +2189,7 @@ export default function AttendanceManagementPage() {
                                 {/* Date */}
                                 <td
                                   className={cn(
-                                    'sticky left-0 z-10 w-[120px] min-w-[120px] border-r border-slate-200 px-3 py-2.5 whitespace-nowrap',
+                                    'sticky left-0 z-10 w-[120px] min-w-[120px] border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap',
                                     stickyCellBgClass
                                   )}
                                 >
@@ -2202,7 +2202,7 @@ export default function AttendanceManagementPage() {
                                 {/* Emp Id / Initial */}
                                 <td
                                   className={cn(
-                                    'sticky left-[120px] z-10 w-[180px] min-w-[180px] border-r border-slate-200 px-3 py-2.5 whitespace-nowrap',
+                                    'sticky left-[120px] z-10 w-[180px] min-w-[180px] border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap',
                                     stickyCellBgClass
                                   )}
                                 >
@@ -2222,17 +2222,17 @@ export default function AttendanceManagementPage() {
                                 </td>
 
                                 {/* Branch */}
-                                <td className="w-[180px] min-w-[180px] border-r border-slate-200 px-3 py-2.5 whitespace-nowrap text-slate-700">
+                                <td className="w-[180px] min-w-[180px] border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap text-slate-700">
                                   {record.branchName}
                                 </td>
 
                                 {/* Division */}
-                                <td className="w-[180px] min-w-[180px] border-r border-slate-200 px-3 py-2.5 whitespace-nowrap text-slate-700">
+                                <td className="w-[180px] min-w-[180px] border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap text-slate-700">
                                   {record.divisionName}
                                 </td>
 
                                 {/* Department */}
-                                <td className="w-[200px] min-w-[200px] border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
+                                <td className="w-[200px] min-w-[200px] border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
                                   <div className="flex items-center gap-1.5">
                                     {/* <Badge
                                       variant="outline"
@@ -2255,6 +2255,7 @@ export default function AttendanceManagementPage() {
                                       key={slot.key}
                                       className={cn(
                                         'w-[120px] min-w-[120px] border-r border-slate-200 px-2 py-2.5 text-center align-middle whitespace-nowrap',
+                                        'border-b border-slate-200',
                                         hasPunch
                                           ? 'bg-blue-50 font-medium text-blue-800'
                                           : 'text-slate-300'
@@ -2276,7 +2277,7 @@ export default function AttendanceManagementPage() {
                                 })}
 
                                 {/* Hours */}
-                                <td className="w-[110px] min-w-[110px] border-r border-slate-200 px-3 py-2.5 text-center whitespace-nowrap">
+                                <td className="w-[110px] min-w-[110px] border-b border-r border-slate-200 px-3 py-2.5 text-center whitespace-nowrap">
                                   {record.status === 'Absent' || record.leaveType === 'full_day' ? (
                                     <span className="text-slate-300">-</span>
                                   ) : (
@@ -2287,7 +2288,7 @@ export default function AttendanceManagementPage() {
                                 </td>
 
                                 {/* Hours Short */}
-                                <td className="w-[150px] min-w-[150px] border-r border-slate-200 px-3 py-2.5 text-center whitespace-nowrap">
+                                <td className="w-[150px] min-w-[150px] border-b border-r border-slate-200 px-3 py-2.5 text-center whitespace-nowrap">
                                   {record.leaveType === 'full_day' ? (
                                     <span className="text-slate-300">-</span>
                                   ) : record.hoursShortMinutes > 0 ? (
@@ -2302,7 +2303,7 @@ export default function AttendanceManagementPage() {
                                 </td>
 
                                 {/* Total Punches */}
-                                <td className="w-[110px] min-w-[110px] border-r border-slate-200 px-3 py-2.5 text-center whitespace-nowrap">
+                                <td className="w-[110px] min-w-[110px] border-b border-r border-slate-200 px-3 py-2.5 text-center whitespace-nowrap">
                                   <span
                                     className={cn(
                                       'font-semibold',
@@ -2318,7 +2319,7 @@ export default function AttendanceManagementPage() {
                                 </td>
 
                                 {/* Suggest Action */}
-                                <td className="w-[210px] min-w-[210px] px-3 py-2.5 whitespace-nowrap">
+                                <td className="w-[210px] min-w-[210px] border-b border-slate-200 px-3 py-2.5 whitespace-nowrap">
                                   <span
                                     className={cn(
                                       'inline-flex items-start rounded-full px-2 py-0.5 text-left text-[10px] font-medium whitespace-pre-line',
