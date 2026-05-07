@@ -5,6 +5,7 @@ import {
   CalendarIcon,
   Columns3,
   Download,
+  FileSpreadsheet,
   Loader2,
   Search,
   Users,
@@ -401,6 +402,7 @@ export default function EmployeeManagementReportPage() {
   const [exporting, setExporting] = useState(false);
   const [isTableDragging, setIsTableDragging] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [isListingFilterCollapsed, setIsListingFilterCollapsed] = useState(false);
   const [selectedSummaryYear, setSelectedSummaryYear] = useState(() =>
     new Date().getFullYear().toString()
   );
@@ -1120,6 +1122,9 @@ export default function EmployeeManagementReportPage() {
     setAppliedListingDateField(listingDateField);
     setAppliedListingStartDate(listingStartDate);
     setAppliedListingEndDate(listingEndDate);
+    if (listingStartDate) {
+      setIsListingFilterCollapsed(true);
+    }
   };
 
   const handleFilterChange = (
@@ -1136,19 +1141,23 @@ export default function EmployeeManagementReportPage() {
     LISTING_COLUMN_LABELS[subTab].filter((column) => currentVisibleColumns[column.key])
       .length;
 
-  const getListingTableWidth = () => {
-    switch (subTab) {
-      case 'details':
-        return 'min-w-[3000px]';
-      case 'leave':
-        return 'min-w-[3600px]';
-      case 'tax':
-        return 'min-w-[3200px]';
-      case 'discipline':
-        return 'min-w-[4200px]';
-      default:
-        return 'min-w-[1400px]';
-    }
+  const getListingTableMinWidth = () => {
+    const visibleColumnCount = getListingColumnCount();
+    const widthPerColumn = (() => {
+      switch (subTab) {
+        case 'discipline':
+          return 110;
+        case 'tax':
+          return 140;
+        case 'leave':
+          return 130;
+        case 'details':
+        default:
+          return 125;
+      }
+    })();
+
+    return Math.max(720, visibleColumnCount * widthPerColumn);
   };
 
   const getEmployeeCells = (
@@ -1406,7 +1415,9 @@ export default function EmployeeManagementReportPage() {
         <TableRow className="bg-slate-50 hover:bg-slate-50">
           {LISTING_COLUMN_LABELS[subTab].map((column:any) =>
             currentVisibleColumns[column.key] ? (
-              <TableHead key={column.key}>{column.label}</TableHead>
+              <TableHead key={column.key} className="border-b border-r border-slate-200 bg-slate-50">
+                {column.label}
+              </TableHead>
             ) : null
           )}
         </TableRow>
@@ -1419,16 +1430,16 @@ export default function EmployeeManagementReportPage() {
       <>
         <TableRow className="bg-slate-50 hover:bg-slate-50">
           {currentVisibleColumns.employee_no ? (
-            <TableHead rowSpan={monthGroups.length ? 2 : 1}>Emp ID</TableHead>
+            <TableHead rowSpan={monthGroups.length ? 2 : 1} className="border-b border-r border-slate-200 bg-slate-50">Emp ID</TableHead>
           ) : null}
           {currentVisibleColumns.employee_name ? (
-            <TableHead rowSpan={monthGroups.length ? 2 : 1}>Name</TableHead>
+            <TableHead rowSpan={monthGroups.length ? 2 : 1} className="border-b border-r border-slate-200 bg-slate-50">Name</TableHead>
           ) : null}
           {monthGroups.map((group) => (
             <TableHead
               key={group.month}
               colSpan={group.weekColumns.length}
-              className="text-center"
+              className="border-b border-r border-slate-200 bg-slate-50 text-center"
             >
               {group.month.slice(0, 3).toUpperCase()}
             </TableHead>
@@ -1436,20 +1447,20 @@ export default function EmployeeManagementReportPage() {
           {currentVisibleColumns.total ? (
             <TableHead
               rowSpan={monthGroups.length ? 2 : 1}
-              className="text-center"
+              className="border-b border-r border-slate-200 bg-slate-50 text-center"
             >
               Total
             </TableHead>
           ) : null}
           {currentVisibleColumns.summary ? (
-            <TableHead rowSpan={monthGroups.length ? 2 : 1}>Summary</TableHead>
+            <TableHead rowSpan={monthGroups.length ? 2 : 1} className="border-b border-r border-slate-200 bg-slate-50">Summary</TableHead>
           ) : null}
         </TableRow>
         {monthGroups.length ? (
           <TableRow className="bg-slate-50 hover:bg-slate-50">
             {monthGroups.flatMap((group) =>
               group.weekColumns.map((weekKey) => (
-                <TableHead key={weekKey} className="text-center">
+                <TableHead key={weekKey} className="border-b border-r border-slate-200 bg-slate-50 text-center">
                   W{weekKey.slice(-1)}
                 </TableHead>
               ))
@@ -1470,7 +1481,7 @@ export default function EmployeeManagementReportPage() {
       <TableRow key={employee.id}>
         {cells.map((cell:any) =>
           currentVisibleColumns[cell.key] ? (
-            <TableCell key={cell.key} className={cell.className}>
+            <TableCell key={cell.key} className={cn('border-b border-r border-slate-200', cell.className)}>
               {cell.content}
             </TableCell>
           ) : null
@@ -1621,20 +1632,20 @@ export default function EmployeeManagementReportPage() {
                     <Table>
                       <TableHeader className="bg-[#006684]">
                         <TableRow className="hover:bg-[#006684]">
-                          <TableHead className="text-white">Branch</TableHead>
-                          <TableHead className="text-center text-white">
+                          <TableHead className="border-b border-r border-slate-200 text-white">Branch</TableHead>
+                          <TableHead className="border-b border-r border-slate-200 text-center text-white">
                             Total Active
                           </TableHead>
-                          <TableHead className="text-center text-white">
+                          <TableHead className="border-b border-r border-slate-200 text-center text-white">
                             Total Newly Join
                           </TableHead>
-                          <TableHead className="text-center text-white">
+                          <TableHead className="border-b border-r border-slate-200 text-center text-white">
                             Total Resigned
                           </TableHead>
-                          <TableHead className="text-center text-white">
+                          <TableHead className="border-b border-r border-slate-200 text-center text-white">
                             Turnover Rate
                           </TableHead>
-                          <TableHead className="text-center text-white">
+                          <TableHead className="border-b border-r border-slate-200 text-center text-white">
                             Discipline Rate
                           </TableHead>
                         </TableRow>
@@ -1661,22 +1672,22 @@ export default function EmployeeManagementReportPage() {
                         ) : branchBreakdownRows.length ? (
                           branchBreakdownRows.map((row) => (
                             <TableRow key={row.name}>
-                              <TableCell className="font-medium">
+                              <TableCell className="border-b border-r border-slate-200 font-medium">
                                 {row.name}
                               </TableCell>
-                              <TableCell className="text-center">
+                              <TableCell className="border-b border-r border-slate-200 text-center">
                                 {formatNumber(row.totalActive)}
                               </TableCell>
-                              <TableCell className="text-center">
+                              <TableCell className="border-b border-r border-slate-200 text-center">
                                 {formatNumber(row.totalNewlyJoin)}
                               </TableCell>
-                              <TableCell className="text-center">
+                              <TableCell className="border-b border-r border-slate-200 text-center">
                                 {formatNumber(row.totalResigned)}
                               </TableCell>
-                              <TableCell className="text-center">
+                              <TableCell className="border-b border-r border-slate-200 text-center">
                                 {formatPercent(row.turnoverRate)}
                               </TableCell>
-                              <TableCell className="text-center">
+                              <TableCell className="border-b border-r border-slate-200 text-center">
                                 {formatPercent(row.disciplineRate)}
                               </TableCell>
                             </TableRow>
@@ -1925,13 +1936,25 @@ export default function EmployeeManagementReportPage() {
 
           <TabsContent value="listing" className="m-0 min-w-0">
             <Card className={cn('min-w-0', REPORT_INNER_CARD_CLASS)}>
-              <CardHeader className="border-b border-slate-200">
+              <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200">
                 <CardTitle className="text-lg font-bold text-slate-700">
                   Employee Listing
                 </CardTitle>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    setIsListingFilterCollapsed((collapsed) => !collapsed)
+                  }
+                  className="h-5 px-2 text-xs font-medium text-slate-600 hover:text-slate-800"
+                >
+                  {isListingFilterCollapsed ? 'Show filters' : 'Hide filters'}
+                </Button>
               </CardHeader>
 
               <div className="sticky top-14 z-40 bg-white shadow-sm">
+                {!isListingFilterCollapsed ? (
                 <div className="border-b border-slate-200 p-6">
                   <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
                     <div>
@@ -2183,8 +2206,10 @@ export default function EmployeeManagementReportPage() {
                     </div>
                   </div>
                 </div>
+                ) : null}
 
                 <div className="border-b border-slate-200 px-6 py-4">
+                  <h2 className="mb-2 text-lg font-bold text-slate-700">Report type:</h2>
                   <div className="flex flex-wrap gap-3">
                     <button
                       onClick={() => setSubTab('details')}
@@ -2238,6 +2263,22 @@ export default function EmployeeManagementReportPage() {
                       <option value={50}>50 per page</option>
                       <option value={100}>100 per page</option>
                     </select>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={handleExport}
+                      disabled={exporting}
+                      className="h-8 w-8 border-slate-200 text-slate-600 hover:bg-slate-50"
+                      title="Export to Excel"
+                      aria-label="Export to Excel"
+                    >
+                      {exporting ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <FileSpreadsheet className="h-4 w-4" />
+                      )}
+                    </Button>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -2296,7 +2337,7 @@ export default function EmployeeManagementReportPage() {
                     >
                       Next
                     </button>
-                    <div className="relative" ref={columnRef}>
+                    <div className="relative z-[60]" ref={columnRef}>
                       <button
                         onClick={() => setShowColumnPanel((open) => !open)}
                         className="h-8 w-8 rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
@@ -2306,7 +2347,7 @@ export default function EmployeeManagementReportPage() {
                       </button>
 
                       {showColumnPanel && (
-                        <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-lg border border-slate-200 bg-white shadow-lg">
+                        <div className="absolute right-0 top-full z-[70] mt-2 w-64 rounded-lg border border-slate-200 bg-white shadow-lg">
                           <div className="border-b border-slate-200 px-4 py-3">
                             <p className="text-xs font-semibold text-slate-700">Visible Columns</p>
                           </div>
@@ -2357,7 +2398,7 @@ export default function EmployeeManagementReportPage() {
                   <div
                     ref={tableScrollRef}
                     className={cn(
-                      'w-full max-w-full overflow-x-auto overflow-y-visible touch-pan-y',
+                      'relative max-h-[65vh] w-full max-w-full overflow-auto touch-pan-y',
                       isTableDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
                     )}
                     onDragStart={(event) => event.preventDefault()}
@@ -2367,12 +2408,10 @@ export default function EmployeeManagementReportPage() {
                     onTouchCancel={endTableDrag}
                   >
                     <table
-                      className={cn(
-                        'caption-bottom text-sm w-max whitespace-nowrap [&_td]:align-middle [&_th]:whitespace-nowrap',
-                        getListingTableWidth()
-                      )}
+                      className="caption-bottom w-max border-separate border-spacing-0 text-xs whitespace-nowrap [&_td]:align-middle [&_th]:font-semibold [&_th]:whitespace-normal [&_th]:leading-5 [&_th]:max-w-[220px]"
+                      style={{ minWidth: `${getListingTableMinWidth()}px` }}
                     >
-                      <TableHeader className="sticky top-0 z-30 bg-slate-50 shadow-sm">
+                      <TableHeader className="sticky top-0 z-10 bg-slate-50 shadow-sm">
                         {renderListingHeader()}
                       </TableHeader>
                       <TableBody>
