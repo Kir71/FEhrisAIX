@@ -22,6 +22,7 @@ export interface AttendanceManagementReportBody {
   start_date?: string;
   end_date?: string;
   page?: number;
+  per_page?: number;
   employee_id?: number;
   department_id?: number;
   branch_id?: number;

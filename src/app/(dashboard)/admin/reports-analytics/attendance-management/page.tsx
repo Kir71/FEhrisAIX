@@ -119,6 +119,7 @@ type AttendanceReportRequest =
     year: number;
     month: number;
     page?: number;
+    per_page?: number;
     employee_id?: number;
     department_id?: number;
     branch_id?: number;
@@ -128,6 +129,7 @@ type AttendanceReportRequest =
     start_date: string;
     end_date: string;
     page?: number;
+    per_page?: number;
     employee_id?: number;
     department_id?: number;
     branch_id?: number;
@@ -135,6 +137,7 @@ type AttendanceReportRequest =
   };
 
 const MALAYSIA_TIMEZONE = 'Asia/Kuala_Lumpur';
+const LISTING_FETCH_PAGE_SIZE = 100;
 const REQUIRED_WORK_MINUTES = 8 * 60;
 const WORK_START_MINUTES = 8 * 60 + 30;
 const WORK_END_MINUTES = 17 * 60 + 30;
@@ -791,6 +794,8 @@ export default function AttendanceManagementPage() {
   const [listingEmployeeNo, setListingEmployeeNo] = useState('');
   const [listingStartDate, setListingStartDate] = useState<Date | undefined>(today);
   const [listingEndDate, setListingEndDate] = useState<Date | undefined>();
+  const [listingPage, setListingPage] = useState(1);
+  const [listingPageSize, setListingPageSize] = useState(10);
   const [listingBranchId, setListingBranchId] = useState('');
   const [listingDivisionId, setListingDivisionId] = useState('');
   const [listingDepartmentId, setListingDepartmentId] = useState('');
@@ -800,7 +805,6 @@ export default function AttendanceManagementPage() {
     today
   );
   const [appliedListingEndDate, setAppliedListingEndDate] = useState<Date | undefined>();
-  const [appliedListingPage, setAppliedListingPage] = useState(1);
   const [appliedListingBranchId, setAppliedListingBranchId] = useState('');
   const [appliedListingDivisionId, setAppliedListingDivisionId] = useState('');
   const [appliedListingDepartmentId, setAppliedListingDepartmentId] = useState('');
@@ -1099,10 +1103,10 @@ export default function AttendanceManagementPage() {
     const run = async () => {
       setListingLoading(true);
       try {
-        const body = {
+        const data = await fetchAllSummaryPages({
           start_date: listingRange.start,
           end_date: listingRange.end,
-          page: appliedListingPage,
+          per_page: LISTING_FETCH_PAGE_SIZE,
           employee_id: exactEmployee?.id,
           branch_id: appliedListingBranchId
             ? Number(appliedListingBranchId)
@@ -1113,9 +1117,7 @@ export default function AttendanceManagementPage() {
           department_id: appliedListingDepartmentId
             ? Number(appliedListingDepartmentId)
             : undefined,
-        };
-
-        const data = await fetchAttendanceReport(body);
+        });
         if (ignore) {
           return;
         }
@@ -1159,7 +1161,7 @@ export default function AttendanceManagementPage() {
     appliedListingDepartmentId,
     appliedListingDivisionId,
     appliedListingEmployeeNo,
-    appliedListingPage,
+    fetchAllSummaryPages,
     fetchAttendanceReport,
     hasListingSearched,
     listingRange.end,
@@ -1367,7 +1369,7 @@ export default function AttendanceManagementPage() {
     setAppliedListingEmployeeNo(listingEmployeeNo.trim());
     setAppliedListingStartDate(listingStartDate);
     setAppliedListingEndDate(listingEndDate);
-    setAppliedListingPage(1);
+    setListingPage(1);
     setAppliedListingBranchId(listingBranchId);
     setAppliedListingDivisionId(listingDivisionId);
     setAppliedListingDepartmentId(listingDepartmentId);
@@ -1375,7 +1377,7 @@ export default function AttendanceManagementPage() {
 
   const handleListingPageChange = (page: number) => {
     const nextPage = Math.max(1, page);
-    setAppliedListingPage(nextPage);
+    setListingPage(nextPage);
   };
 
   const handleExportListing = async () => {
@@ -1461,10 +1463,32 @@ export default function AttendanceManagementPage() {
     }
   };
 
-  const listingPagination = listingReport.pagination;
+  const totalListingPages = Math.ceil(listingRecords.length / listingPageSize);
+  const paginatedListingRecords = useMemo(
+    () =>
+      listingRecords.slice(
+        (listingPage - 1) * listingPageSize,
+        listingPage * listingPageSize
+      ),
+    [listingPage, listingPageSize, listingRecords]
+  );
+
+  useEffect(() => {
+    if (listingRecords.length === 0) {
+      if (listingPage !== 1) {
+        setListingPage(1);
+      }
+      return;
+    }
+
+    if (listingPage > totalListingPages) {
+      setListingPage(totalListingPages);
+    }
+  }, [listingPage, listingRecords.length, totalListingPages]);
+
   const listingPageNumbers = useMemo(() => {
-    const totalPages = listingPagination?.total_pages || 1;
-    const currentPage = listingPagination?.page || 1;
+    const totalPages = totalListingPages || 1;
+    const currentPage = listingPage;
     const visibleCount = Math.min(totalPages, 5);
 
     return Array.from({ length: visibleCount }, (_, index) => {
@@ -1482,21 +1506,21 @@ export default function AttendanceManagementPage() {
 
       return currentPage - 2 + index;
     });
-  }, [listingPagination?.page, listingPagination?.total_pages]);
+  }, [listingPage, totalListingPages]);
 
   const listingPaginationLabel = useMemo(() => {
-    if (!listingPagination || listingPagination.total === 0) {
+    if (listingRecords.length === 0) {
       return '0 items';
     }
 
-    const start = (listingPagination.page - 1) * listingPagination.per_page + 1;
+    const start = (listingPage - 1) * listingPageSize + 1;
     const end = Math.min(
-      listingPagination.page * listingPagination.per_page,
-      listingPagination.total
+      listingPage * listingPageSize,
+      listingRecords.length
     );
 
-    return `${start}–${end} of ${listingPagination.total}`;
-  }, [listingPagination]);
+    return `${start}–${end} of ${listingRecords.length}`;
+  }, [listingPage, listingPageSize, listingRecords.length]);
 
   const toggleBranch = (key: string) => {
     setExpandedBranches((current) =>
@@ -2048,6 +2072,20 @@ export default function AttendanceManagementPage() {
                       <span className="text-xs font-medium text-slate-600">
                         {listingPaginationLabel}
                       </span>
+                      <select
+                        value={listingPageSize}
+                        onChange={(e) => {
+                          const nextPageSize = Number(e.target.value);
+                          setListingPageSize(nextPageSize);
+                          setListingPage(1);
+                        }}
+                        className="h-8 rounded border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
+                      >
+                        <option value={10}>10 per page</option>
+                        <option value={20}>20 per page</option>
+                        <option value={50}>50 per page</option>
+                        <option value={100}>100 per page</option>
+                      </select>
                       <Button
                         type="button"
                         variant="outline"
@@ -2074,10 +2112,9 @@ export default function AttendanceManagementPage() {
                       <button
                         type="button"
                         onClick={() =>
-                          listingPagination &&
-                          handleListingPageChange(listingPagination.page - 1)
+                          handleListingPageChange(listingPage - 1)
                         }
-                        disabled={listingLoading || !listingPagination || listingPagination.page <= 1}
+                        disabled={listingLoading || listingPage <= 1}
                         className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         Previous
@@ -2091,7 +2128,7 @@ export default function AttendanceManagementPage() {
                             disabled={listingLoading}
                             className={cn(
                               'h-8 rounded border px-2 py-1 text-xs font-medium transition-colors',
-                              listingPagination?.page === pageNumber
+                              listingPage === pageNumber
                                 ? 'border-blue-600 bg-blue-600 text-white'
                                 : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                             )}
@@ -2103,13 +2140,11 @@ export default function AttendanceManagementPage() {
                       <button
                         type="button"
                         onClick={() =>
-                          listingPagination &&
-                          handleListingPageChange(listingPagination.page + 1)
+                          handleListingPageChange(listingPage + 1)
                         }
                         disabled={
                           listingLoading ||
-                          !listingPagination ||
-                          listingPagination.page >= listingPagination.total_pages
+                          listingPage >= totalListingPages
                         }
                         className="h-8 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                       >
@@ -2286,7 +2321,7 @@ export default function AttendanceManagementPage() {
                               Loading attendance records…
                             </td>
                           </tr>
-                        ) : listingRecords.length === 0 ? (
+                        ) : paginatedListingRecords.length === 0 ? (
                           <tr>
                             <td
                               colSpan={5 + SLOT_DEFINITIONS.length + 4}
@@ -2296,14 +2331,24 @@ export default function AttendanceManagementPage() {
                             </td>
                           </tr>
                         ) : (
-                          listingRecords.map((record, index) => {
+                          paginatedListingRecords.map((record, index) => {
                             const totalPunches = getPunchCountForRecord(record);
                             const stickyCellBgClass =
                               index % 2 === 0 ? 'bg-white' : 'bg-slate-50';
 
                             return (
                               <tr
-                                key={`${record.employeeId}-${record.workDate}`}
+                                key={[
+                                  record.employeeId ?? 'no-id',
+                                  record.employeeNo || 'no-employee-no',
+                                  record.workDate,
+                                  record.branchName || 'no-branch',
+                                  record.divisionName || 'no-division',
+                                  record.departmentName || 'no-department',
+                                  record.firstPunch || 'no-first-punch',
+                                  record.lastPunch || 'no-last-punch',
+                                  index,
+                                ].join('-')}
                                 className={cn(
                                   'border-b border-slate-100 transition-colors hover:bg-slate-50/60',
                                   index % 2 === 0 ? 'bg-white' : 'bg-slate-50/30'
