@@ -290,6 +290,7 @@ const TAX_COLUMNS = [
 const DISCIPLINE_COLUMNS = [
   { key: 'employee_no', label: 'Emp ID' },
   { key: 'employee_name', label: 'Name' },
+  { key: 'total', label: 'Total' },
   ...MONTH_KEYS.flatMap((month) => [
     { key: `${month}_w1`, label: `${month.slice(0, 3).toUpperCase()} W1` },
     { key: `${month}_w2`, label: `${month.slice(0, 3).toUpperCase()} W2` },
@@ -1258,13 +1259,13 @@ export default function EmployeeManagementReportPage() {
     return [
       { key: 'employee_no', content: employee.employee_no, className: 'font-medium' },
       { key: 'employee_name', content: getEmployeeDisplayName(employee) },
+      { key: 'total', content: employee.discipline_summary?.total ?? 0, className: 'text-center font-medium' },
       ...MONTH_KEYS.flatMap((month) => [
         { key: `${month}_w1`, content: discipline[month]?.[0] ?? 0, className: 'text-center' },
         { key: `${month}_w2`, content: discipline[month]?.[1] ?? 0, className: 'text-center' },
         { key: `${month}_w3`, content: discipline[month]?.[2] ?? 0, className: 'text-center' },
         { key: `${month}_w4`, content: discipline[month]?.[3] ?? 0, className: 'text-center' },
       ]),
-      { key: 'total', content: employee.discipline_summary?.total ?? 0, className: 'text-center font-medium' },
       { key: 'summary', content: getDisciplineSummary(employee.discipline_summary?.monthly_data), className: 'text-xs' },
     ] as const;
   };
@@ -1311,6 +1312,14 @@ export default function EmployeeManagementReportPage() {
           columnIndex += 1;
         }
 
+        if (currentVisibleColumns.total) {
+          aoa[0][columnIndex] = 'Total';
+          aoa[1][columnIndex] = '';
+          merges.push({ s: { r: 0, c: columnIndex }, e: { r: 1, c: columnIndex } });
+          orderedKeys.push('total');
+          columnIndex += 1;
+        }
+
         monthGroups.forEach((group) => {
           const startColumn = columnIndex;
           aoa[0][startColumn] = group.month.slice(0, 3).toUpperCase();
@@ -1330,14 +1339,6 @@ export default function EmployeeManagementReportPage() {
 
           columnIndex += group.weekColumns.length;
         });
-
-        if (currentVisibleColumns.total) {
-          aoa[0][columnIndex] = 'Total';
-          aoa[1][columnIndex] = '';
-          merges.push({ s: { r: 0, c: columnIndex }, e: { r: 1, c: columnIndex } });
-          orderedKeys.push('total');
-          columnIndex += 1;
-        }
 
         if (currentVisibleColumns.summary) {
           aoa[0][columnIndex] = 'Summary';
@@ -1435,6 +1436,15 @@ export default function EmployeeManagementReportPage() {
           {currentVisibleColumns.employee_name ? (
             <TableHead rowSpan={monthGroups.length ? 2 : 1} className="border-b border-r border-slate-200 bg-slate-50">Name</TableHead>
           ) : null}
+          {currentVisibleColumns.total ? (
+            <TableHead
+              rowSpan={monthGroups.length ? 2 : 1}
+              className="border-b border-r border-slate-200 bg-slate-50 text-center"
+            >
+              Total
+            </TableHead>
+          ) : null}
+          
           {monthGroups.map((group) => (
             <TableHead
               key={group.month}
@@ -1444,14 +1454,6 @@ export default function EmployeeManagementReportPage() {
               {group.month.slice(0, 3).toUpperCase()}
             </TableHead>
           ))}
-          {currentVisibleColumns.total ? (
-            <TableHead
-              rowSpan={monthGroups.length ? 2 : 1}
-              className="border-b border-r border-slate-200 bg-slate-50 text-center"
-            >
-              Total
-            </TableHead>
-          ) : null}
           {currentVisibleColumns.summary ? (
             <TableHead rowSpan={monthGroups.length ? 2 : 1} className="border-b border-r border-slate-200 bg-slate-50">Summary</TableHead>
           ) : null}
@@ -1491,87 +1493,17 @@ export default function EmployeeManagementReportPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/50">
-      <div className="border-b">
-        <div className="px-6 py-4">
-          <div className="flex items-center gap-4">
-            {/* <Button variant="ghost" size="sm" onClick={() => router.back()}>
-              <ArrowLeft className="mr-2 h-4 w-4" /> Back
-            </Button> */}
-            <div>
-              <h1 className="text-xl font-bold text-slate-800">
-                Employee Management Report
-              </h1>
-              <p className="text-sm text-slate-500">
-                Workforce summary, movement trends, and employee listing.
-              </p>
-            </div>
-          </div>
-        </div>
+    <div className="space-y-6 p-6">
+      
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Employee Management Report</h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Workforce summary, movement trends, and employee listing.
+        </p>
       </div>
+      
 
-      <div className="p-6">
-        <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <Card className="border-slate-200 shadow-sm">
-            <CardContent className="flex items-center gap-4 p-5">
-              <div className="rounded-xl bg-sky-100 p-3 text-sky-700">
-                <Users className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-sm text-slate-500">Total Employees</p>
-                <p className="text-2xl font-bold text-slate-900">
-                  {loading ? '-' : formatNumber(summary?.total_employees)}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="border-slate-200 shadow-sm">
-            <CardContent className="flex items-center gap-4 p-5">
-              <div className="rounded-xl bg-emerald-100 p-3 text-emerald-700">
-                <UserCheck className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-sm text-slate-500">Active Employees</p>
-                <p className="text-2xl font-bold text-slate-900">
-                  {loading ? '-' : formatNumber(summary?.active_employees)}
-                </p>
-                <p className="text-xs text-slate-500">
-                  {loading ? '-' : formatPercent(summary?.active_percentage)}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="border-slate-200 shadow-sm">
-            <CardContent className="flex items-center gap-4 p-5">
-              <div className="rounded-xl bg-rose-100 p-3 text-rose-700">
-                <UserMinus className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-sm text-slate-500">Inactive Employees</p>
-                <p className="text-2xl font-bold text-slate-900">
-                  {loading ? '-' : formatNumber(summary?.inactive_employees)}
-                </p>
-                <p className="text-xs text-slate-500">
-                  {loading ? '-' : formatPercent(summary?.inactive_percentage)}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="border-slate-200 shadow-sm">
-            <CardContent className="flex items-center gap-4 p-5">
-              <div className="rounded-xl bg-amber-100 p-3 text-amber-700">
-                <Clock3 className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-sm text-slate-500">Avg Year of Service</p>
-                <p className="text-2xl font-bold text-slate-900">
-                  {loading ? '-' : formatTenure(summary?.average_tenure_years)}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
+      <div className="space-y-6">
         <div className={REPORT_TABS_SHELL_CLASS}>
           <Tabs
             value={activeTab}
@@ -1596,6 +1528,67 @@ export default function EmployeeManagementReportPage() {
             </div>
 
           <TabsContent value="summary" className="m-0 space-y-6 p-6">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="flex items-center gap-4 p-5">
+                  <div className="rounded-xl bg-sky-100 p-3 text-sky-700">
+                    <Users className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate-500">Total Employees</p>
+                    <p className="text-2xl font-bold text-slate-900">
+                      {loading ? '-' : formatNumber(summary?.total_employees)}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="flex items-center gap-4 p-5">
+                  <div className="rounded-xl bg-emerald-100 p-3 text-emerald-700">
+                    <UserCheck className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate-500">Active Employees</p>
+                    <p className="text-2xl font-bold text-slate-900">
+                      {loading ? '-' : formatNumber(summary?.active_employees)}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {loading ? '-' : formatPercent(summary?.active_percentage)}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="flex items-center gap-4 p-5">
+                  <div className="rounded-xl bg-rose-100 p-3 text-rose-700">
+                    <UserMinus className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate-500">Inactive Employees</p>
+                    <p className="text-2xl font-bold text-slate-900">
+                      {loading ? '-' : formatNumber(summary?.inactive_employees)}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {loading ? '-' : formatPercent(summary?.inactive_percentage)}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="flex items-center gap-4 p-5">
+                  <div className="rounded-xl bg-amber-100 p-3 text-amber-700">
+                    <Clock3 className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate-500">Avg Year of Service</p>
+                    <p className="text-2xl font-bold text-slate-900">
+                      {loading ? '-' : formatTenure(summary?.average_tenure_years)}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
               <Card className="border-slate-200 shadow-sm">
                 <CardHeader>
