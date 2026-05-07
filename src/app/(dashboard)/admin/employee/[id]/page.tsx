@@ -45,7 +45,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
-  ArrowLeft,
   Edit,
   Mail,
   Phone,
@@ -846,100 +845,85 @@ export default function EmployeeDetailPage() {
 
   const employmentDocumentTypes = documentTypes;
 
+  const EMPLOYEE_TABS = [
+    { key: 'personal', label: 'Personal Info' },
+    { key: 'employee', label: 'Employment Details' },
+    { key: 'education', label: 'Education' },
+    { key: 'career', label: 'Career' },
+    { key: 'attendance', label: 'Attendance' },
+    { key: 'discipline', label: 'Discipline' },
+    { key: 'payroll', label: 'Payroll History' },
+    { key: 'leave', label: 'Leave' },
+    { key: 'medical', label: 'Medical History' },
+    { key: 'documents', label: 'Documents' },
+  ] as const;
+
+  const handleTabChange = (value: string) => {
+    setActiveTab(value);
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', value);
+    window.history.pushState({}, '', url.toString());
+  };
+
+  const fullName = `${basicInfo.first_name} ${basicInfo.last_name}`;
+
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <Button variant="outline" size="sm" onClick={() => router.back()}>
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back
-              </Button>
-            </div>
-          </div>
-        </div>
+    <div className="space-y-6 p-6">
+      {/* Page Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Employee Profile</h1>
+        <p className="text-sm text-slate-600 mt-1">View and manage employee information</p>
       </div>
 
-      {/* Content */}
-      <div className="p-6 bg-white">
-        <Tabs
-          value={activeTab}
-          onValueChange={(value) => {
-            setActiveTab(value);
-            // Update URL query parameter for tab
-            const url = new URL(window.location.href);
-            url.searchParams.set('tab', value);
-            window.history.pushState({}, '', url.toString());
-          }}
-          className="w-full"
-        >
-          <TabsList className="grid w-full grid-cols-10">
-            <TabsTrigger
-              value="personal"
-              className="data-[state=active]:text-blue-600"
-            >
-              Personal Info
-            </TabsTrigger>
-            <TabsTrigger
-              value="employee"
-              className="data-[state=active]:text-blue-600"
-            >
-              Employment Details
-            </TabsTrigger>
-            <TabsTrigger
-              value="education"
-              className="data-[state=active]:text-blue-600"
-            >
-              Education
-            </TabsTrigger>
-            <TabsTrigger
-              value="career"
-              className="data-[state=active]:text-blue-600"
-            >
-              Career
-            </TabsTrigger>
-            <TabsTrigger
-              value="attendance"
-              className="data-[state=active]:text-blue-600"
-            >
-              Attendance
-            </TabsTrigger>
-            <TabsTrigger
-              value="discipline"
-              className="data-[state=active]:text-blue-600"
-            >
-              Discipline
-            </TabsTrigger>
-            <TabsTrigger
-              value="payroll"
-              className="data-[state=active]:text-blue-600"
-            >
-              Payroll History
-            </TabsTrigger>
-            <TabsTrigger
-              value="leave"
-              className="data-[state=active]:text-blue-600"
-            >
-              Leave
-            </TabsTrigger>
-            <TabsTrigger
-              value="medical"
-              className="data-[state=active]:text-blue-600"
-            >
-              Medical History
-            </TabsTrigger>
-            <TabsTrigger
-              value="documents"
-              className="data-[state=active]:text-blue-600"
-            >
-              Documents
-            </TabsTrigger>
-          </TabsList>
+      {/* Main Card */}
+      <div className="border border-slate-200 bg-white rounded-lg overflow-clip">
+
+        {/* Sticky Name + Tabs Navigation */}
+        <div className="sticky top-14 z-20 bg-white border-b border-slate-200">
+          {/* Employee Name Row */}
+          <div className="flex items-center gap-4 px-6 py-4 border-b border-slate-100">
+            {hasImage ? (
+              <img
+                src={personalInfo.img_url || '/placeholder.svg'}
+                alt={fullName}
+                className="w-10 h-10 rounded-full object-cover"
+              />
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center">
+                <User className="h-5 w-5 text-gray-500" />
+              </div>
+            )}
+            <div>
+              <p className="font-semibold text-slate-900 leading-tight">{fullName}</p>
+              <p className="text-sm text-slate-500">{basicInfo.employee_no}</p>
+            </div>
+          </div>
+
+          {/* Tab Buttons */}
+          <div className="flex gap-0 overflow-x-auto bg-white">
+            {EMPLOYEE_TABS.map(({ key, label }) => (
+              <button
+                key={key}
+                onClick={() => handleTabChange(key)}
+                className={cn(
+                  'shrink-0 px-5 py-3 text-sm font-medium transition-colors whitespace-nowrap border-b-2',
+                  activeTab === key
+                    ? 'text-blue-600 border-blue-600 bg-white'
+                    : 'text-slate-500 border-transparent hover:text-slate-900 hover:bg-slate-50'
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Tab Content */}
+        <div className="p-6">
 
           {/* Personal Info Tab Content */}
-          <TabsContent value="personal" className="space-y-6 mt-6">
+          {activeTab === 'personal' && (
+            <div className="space-y-6">
             {/* Basic Information */}
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
@@ -1279,11 +1263,13 @@ export default function EmployeeDetailPage() {
                 )}
               </CardContent>
             </Card>
-          </TabsContent>
+          </div>
+          )}
 
           {/* Employment Details Tab Content */}
-          <TabsContent value="employee" className="space-y-6 mt-6">
-            <Card>
+          {activeTab === 'employee' && (
+            <div className="space-y-6">
+              <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
                 <CardTitle>Employment Information</CardTitle>
                 <Button
@@ -1649,11 +1635,13 @@ export default function EmployeeDetailPage() {
                 )}
               </CardContent>
             </Card>
-          </TabsContent>
+            </div>
+          )}
 
           {/* Education Tab Content */}
-          <TabsContent value="education" className="space-y-6 mt-6">
-            <Card>
+          {activeTab === 'education' && (
+            <div className="space-y-6">
+              <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
                 <CardTitle className="flex items-center gap-2">
                   <GraduationCap className="h-5 w-5" />
@@ -1751,11 +1739,13 @@ export default function EmployeeDetailPage() {
                 )}
               </CardContent>
             </Card>
-          </TabsContent>
+            </div>
+          )}
 
           {/* Career Tab Content */}
-          <TabsContent value="career" className="space-y-6 mt-6">
-            <Card>
+          {activeTab === 'career' && (
+            <div className="space-y-6">
+              <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
                 <CardTitle className="flex items-center gap-2">
                   <Briefcase className="h-5 w-5" />
@@ -1901,18 +1891,24 @@ export default function EmployeeDetailPage() {
                 )}
               </CardContent>
             </Card>
-          </TabsContent>
+            </div>
+          )}
 
-          <TabsContent value="attendance" className="space-y-6 mt-6">
-            <AttendanceTab employeeNo={basicInfo.employee_no} />
-          </TabsContent>
+          {activeTab === 'attendance' && (
+            <div className="space-y-6">
+              <AttendanceTab employeeNo={basicInfo.employee_no} />
+            </div>
+          )}
 
-          <TabsContent value="discipline" className="space-y-6 mt-6">
-            <DisciplineTab employeeId={Number(params.id)} />
-          </TabsContent>
+          {activeTab === 'discipline' && (
+            <div className="space-y-6">
+              <DisciplineTab employeeId={Number(params.id)} />
+            </div>
+          )}
 
-          <TabsContent value="payroll" className="space-y-6 mt-6">
-            <Card>
+          {activeTab === 'payroll' && (
+            <div className="space-y-6">
+              <Card>
               <CardHeader>
                 <CardTitle>Payroll History</CardTitle>
               </CardHeader>
@@ -1922,11 +1918,13 @@ export default function EmployeeDetailPage() {
                 </p>
               </CardContent>
             </Card>
-          </TabsContent>
+            </div>
+          )}
 
           {/* Enhanced Leave Tab Content - Single Card with Sub-tabs */}
-          <TabsContent value="leave" className="space-y-6 mt-6">
-            <Card>
+          {activeTab === 'leave' && (
+            <div className="space-y-6">
+              <Card>
               <CardContent className="pt-6">
                 <Tabs
                   value={leaveSubTab}
@@ -2499,10 +2497,12 @@ export default function EmployeeDetailPage() {
                 </Tabs>
               </CardContent>
             </Card>
-          </TabsContent>
+            </div>
+          )}
 
-          <TabsContent value="medical" className="space-y-6 mt-6">
-            <Card>
+          {activeTab === 'medical' && (
+            <div className="space-y-6">
+              <Card>
               <CardHeader className="flex flex-col gap-4 space-y-0 pb-4">
                 <div className="flex flex-row items-center justify-between">
                   <CardTitle>Medical History</CardTitle>
@@ -2748,10 +2748,12 @@ export default function EmployeeDetailPage() {
                 )}
               </CardContent>
             </Card>
-          </TabsContent>
+            </div>
+          )}
 
-          <TabsContent value="documents" className="space-y-6 mt-6">
-            <Card>
+          {activeTab === 'documents' && (
+            <div className="space-y-6">
+              <Card>
               <CardHeader className="flex flex-col gap-4 space-y-0 pb-4">
                 <div className="flex flex-row items-center justify-between">
                   <CardTitle>Documents</CardTitle>
@@ -3001,8 +3003,9 @@ export default function EmployeeDetailPage() {
                 )}
               </CardContent>
             </Card>
-          </TabsContent>
-        </Tabs>
+          </div>
+          )}
+        </div>
       </div>
 
       <ImageUploadDialog
