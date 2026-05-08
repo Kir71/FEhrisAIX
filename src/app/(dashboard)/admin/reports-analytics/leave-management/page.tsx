@@ -133,6 +133,7 @@ const generateYears = () => {
 const YEARS = generateYears();
 
 const EMPLOYEE_LEAVE_SUMMARY_KEYS = [
+  'absence',
   'annual',
   'medical',
   'hospitalization',
@@ -177,6 +178,7 @@ type EmployeeLeaveMetric = {
   usedDays: number;
   balanceDays: number;
   entitledDays: number;
+  display?: string | null;
 };
 
 type LeaveTypeTrendPoint = {
@@ -257,6 +259,7 @@ const getLeaveMetricFromCategory = (
     usedDays: Number(category.used_days || 0),
     balanceDays: Number(category.balance_days || 0),
     entitledDays: Number(category.entitled_days || 0),
+    display: category.display || null,
   };
 };
 
@@ -992,7 +995,7 @@ export default function LeaveManagementReportPage() {
         entitlementColumns.forEach((column) => {
           const metric = item.leaveMetrics[column.key];
           row[formatLeaveColumnLabel(column.name)] = metric
-            ? `${metric.usedDays}/${metric.balanceDays}`
+            ? metric.display || `${metric.usedDays}/${metric.balanceDays}`
             : '-';
         });
 
@@ -3926,7 +3929,7 @@ export default function LeaveManagementReportPage() {
                                       className="border-b border-slate-200 p-2 text-center align-middle"
                                     >
                                       {metric
-                                        ? `${metric.usedDays}/${metric.balanceDays}`
+                                        ? metric.display || `${metric.usedDays}/${metric.balanceDays}`
                                         : '-'}
                                     </td>
                                   );
