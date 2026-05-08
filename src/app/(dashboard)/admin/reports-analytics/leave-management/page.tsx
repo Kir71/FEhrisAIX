@@ -1098,6 +1098,16 @@ export default function LeaveManagementReportPage() {
     });
   }, [reportData?.details, searchTerm]);
 
+  const applicationEmployeeCount = useMemo(() => {
+    if (!reportData?.details) {
+      return 0;
+    }
+
+    return new Set(
+      reportData.details.map((item) => item.employee_id || item.employee_no)
+    ).size;
+  }, [reportData?.details]);
+
   // Pagination
   const totalPages = Math.ceil(filteredDetails.length / pageSize);
   const paginatedDetails = filteredDetails.slice(
@@ -1449,26 +1459,93 @@ export default function LeaveManagementReportPage() {
     const applicationSummaryByEmployee = new Map(
       (reportData?.summary.by_employee || []).map((item) => [item.employee_id, item])
     );
+    const directoryByEmployeeId = new Map(
+      employeeDirectoryRows.map((employee) => [employee.id, employee])
+    );
+    const detailEmployeeMap = new Map<
+      number,
+      {
+        employee_id: number;
+        employee_no: string;
+        employee_name: string;
+        department_id: number | null;
+        department_code: string | null;
+        department_name: string | null;
+        division_id: number | null;
+        division_code: string | null;
+        division_name: string | null;
+      }
+    >();
 
-    return employeeDirectoryRows.map((employee) => {
-      const summaryItem = applicationSummaryByEmployee.get(employee.id);
-
-      return {
-        employee_id: employee.id,
-        employee_no: employee.employee_no,
-        employee_name: employee.employee_name,
-        department_id: employee.department_id ?? null,
-        department_code: employee.department_code ?? null,
-        department_name: employee.department_name ?? null,
-        division_id: employee.division_id ?? null,
-        division_code: employee.division_code ?? null,
-        division_name: employee.division_name ?? null,
-        total_applications: summaryItem?.total_applications ?? 0,
-        total_days: summaryItem?.total_days ?? 0,
-        leaveMetrics: employeeLeaveMetrics[employee.id] || {},
-      };
+    (reportData?.details || []).forEach((item) => {
+      if (!detailEmployeeMap.has(item.employee_id)) {
+        detailEmployeeMap.set(item.employee_id, {
+          employee_id: item.employee_id,
+          employee_no: item.employee_no,
+          employee_name: item.employee_name,
+          department_id: item.department_id ?? null,
+          department_code: item.department_code ?? null,
+          department_name: item.department_name ?? null,
+          division_id: item.division_id ?? null,
+          division_code: item.division_code ?? null,
+          division_name: item.division_name ?? null,
+        });
+      }
     });
-  }, [employeeDirectoryRows, employeeLeaveMetrics, reportData?.summary.by_employee]);
+
+    return Array.from(applicationSummaryByEmployee.entries()).map(
+      ([employeeId, summaryItem]) => {
+        const directoryEmployee = directoryByEmployeeId.get(employeeId);
+        const detailEmployee = detailEmployeeMap.get(employeeId);
+
+        return {
+          employee_id: employeeId,
+          employee_no:
+            directoryEmployee?.employee_no ||
+            detailEmployee?.employee_no ||
+            summaryItem.employee_no ||
+            '',
+          employee_name:
+            directoryEmployee?.employee_name ||
+            detailEmployee?.employee_name ||
+            summaryItem.employee_name ||
+            '',
+          department_id:
+            directoryEmployee?.department_id ??
+            detailEmployee?.department_id ??
+            null,
+          department_code:
+            directoryEmployee?.department_code ??
+            detailEmployee?.department_code ??
+            null,
+          department_name:
+            directoryEmployee?.department_name ??
+            detailEmployee?.department_name ??
+            null,
+          division_id:
+            directoryEmployee?.division_id ??
+            detailEmployee?.division_id ??
+            null,
+          division_code:
+            directoryEmployee?.division_code ??
+            detailEmployee?.division_code ??
+            null,
+          division_name:
+            directoryEmployee?.division_name ??
+            detailEmployee?.division_name ??
+            null,
+          total_applications: summaryItem?.total_applications ?? 0,
+          total_days: summaryItem?.total_days ?? 0,
+          leaveMetrics: employeeLeaveMetrics[employeeId] || {},
+        };
+      }
+    );
+  }, [
+    employeeDirectoryRows,
+    employeeLeaveMetrics,
+    reportData?.details,
+    reportData?.summary.by_employee,
+  ]);
 
   const filteredEmployeeRows = useMemo(() => {
     if (!employeeSearchTerm.trim()) {
@@ -2105,7 +2182,7 @@ export default function LeaveManagementReportPage() {
                       <p className="text-2xl font-bold">
                         {employeeLeaveMetricsLoading
                           ? '...'
-                          : employeeRows.length}
+                          : applicationEmployeeCount}
                       </p>
                     </div>
                     <div className="rounded-full bg-green-100 p-3">
