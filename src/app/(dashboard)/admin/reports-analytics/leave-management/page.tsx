@@ -995,7 +995,7 @@ export default function LeaveManagementReportPage() {
         entitlementColumns.forEach((column) => {
           const metric = item.leaveMetrics[column.key];
           row[formatLeaveColumnLabel(column.name)] = metric
-            ? metric.display || `${metric.usedDays}/${metric.balanceDays}`
+            ? metric.display || `${metric.usedDays}/${metric.entitledDays}`
             : '-';
         });
 
@@ -3929,7 +3929,7 @@ export default function LeaveManagementReportPage() {
                                       className="border-b border-slate-200 p-2 text-center align-middle"
                                     >
                                       {metric
-                                        ? metric.display || `${metric.usedDays}/${metric.balanceDays}`
+                                        ? metric.display || `${metric.usedDays}/${metric.entitledDays}`
                                         : '-'}
                                     </td>
                                   );
