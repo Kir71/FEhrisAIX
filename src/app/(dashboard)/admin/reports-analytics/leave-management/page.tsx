@@ -132,19 +132,6 @@ const generateYears = () => {
 
 const YEARS = generateYears();
 
-const EMPLOYEE_LEAVE_SUMMARY_KEYS = [
-  'absence',
-  'annual',
-  'medical',
-  'hospitalization',
-  'compassionate',
-  'marriage',
-  'hajj',
-  'paternity',
-  'maternity',
-  'meeting_seminar',
-] as const;
-
 const CHART_COLORS = ['#0f766e', '#2563eb', '#d97706', '#7c3aed', '#dc2626', '#059669'];
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const REPORT_CARD_CLASS = 'border border-slate-200 bg-white shadow-sm';
@@ -203,7 +190,10 @@ const normalizeLeaveTypeKey = (value?: string | null) =>
 
 const formatPercentage = (value: number) => `${value.toFixed(2)}%`;
 const formatLeaveColumnLabel = (value: string) =>
-  value.replace(/\bLeave\b/g, 'L.');
+  `${value
+    .replace(/\bleave\b/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim() || 'Leave Type'} L.`;
 
 const getVisiblePageNumbers = (currentPage: number, totalPages: number) =>
   Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
@@ -267,16 +257,55 @@ const extractEmployeeLeaveMetrics = (
   employee: EmployeeManagementEmployeeItem
 ): Record<string, EmployeeLeaveMetric> => {
   const metrics: Record<string, EmployeeLeaveMetric> = {};
+  const summaryItems = employee.leave_summary?.items;
 
-  for (const key of EMPLOYEE_LEAVE_SUMMARY_KEYS) {
-    const metric = getLeaveMetricFromCategory(employee.leave_summary?.[key]);
+  if (Array.isArray(summaryItems) && summaryItems.length > 0) {
+    summaryItems.forEach((category) => {
+      const metric = getLeaveMetricFromCategory(category);
+
+      if (!metric) {
+        return;
+      }
+
+      metrics[normalizeLeaveTypeKey(metric.leaveTypeName || metric.leaveTypeCode)] = metric;
+    });
+
+    return metrics;
+  }
+
+  const summaryByCode = employee.leave_summary?.by_code;
+
+  if (summaryByCode) {
+    Object.values(summaryByCode).forEach((category) => {
+      const metric = getLeaveMetricFromCategory(category);
+
+      if (!metric) {
+        return;
+      }
+
+      metrics[normalizeLeaveTypeKey(metric.leaveTypeName || metric.leaveTypeCode)] = metric;
+    });
+
+    return metrics;
+  }
+
+  const legacySummary = employee.leave_summary as
+    | Record<string, EmployeeManagementLeaveCategoryItem | number | undefined>
+    | undefined;
+
+  Object.values(legacySummary || {}).forEach((category) => {
+    if (!category || typeof category !== 'object' || !('leave_type_code' in category || 'leave_type_name' in category)) {
+      return;
+    }
+
+    const metric = getLeaveMetricFromCategory(category as EmployeeManagementLeaveCategoryItem);
 
     if (!metric) {
-      continue;
+      return;
     }
 
     metrics[normalizeLeaveTypeKey(metric.leaveTypeName || metric.leaveTypeCode)] = metric;
-  }
+  });
 
   return metrics;
 };

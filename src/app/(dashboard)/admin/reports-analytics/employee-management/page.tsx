@@ -58,6 +58,7 @@ import { cn } from '@/lib/utils';
 import {
   getEmployeeManagementReport,
   type EmployeeManagementEmployeeItem,
+  type EmployeeManagementLeaveTypeItem,
   type EmployeeManagementReportData,
 } from '@/services/api/employee-management-report';
 
@@ -71,6 +72,17 @@ type ListingDateField =
   | 'resigned_date';
 type DisciplineMonthlyData = Record<string, number[]>;
 type SpotlightPanel = 'joiners' | 'probation' | null;
+type ListingColumn = {
+  key: string;
+  label: string;
+  leaveTypeCode?: string;
+};
+type EmployeeCell = {
+  key: string;
+  content: string | number;
+  className?: string;
+};
+type VisibleColumnsByTab = Record<SubTab, Record<string, boolean>>;
 
 const DEFAULT_PAGE_SIZE = 20;
 const SPOTLIGHT_PAGE_SIZE = 5;
@@ -239,7 +251,7 @@ const DETAIL_COLUMNS = [
   { key: 'dependent_graduated', label: 'No of Graduated Children - Dependant' },
 ] as const;
 
-const LEAVE_COLUMNS = [
+const LEAVE_STATIC_COLUMNS = [
   { key: 'employee_no', label: 'Emp Id/Initial' },
   { key: 'first_name', label: 'First Name' },
   { key: 'last_name', label: 'Last Name' },
@@ -256,16 +268,6 @@ const LEAVE_COLUMNS = [
   { key: 'marital_status', label: 'Marital Status' },
   { key: 'tenure_years', label: 'Year of Service' },
   { key: 'job_title_grade_level', label: 'Ranking' },
-  { key: 'absence', label: 'Absence L. (U / Enti)' },
-  { key: 'annual', label: 'Annual L. (U / Enti)' },
-  { key: 'medical', label: 'Medical L. (U / Enti)' },
-  { key: 'hospitalization', label: 'Hospitalization L. (U / Enti)' },
-  { key: 'compassionate', label: 'Compassionate L. (U / Enti)' },
-  { key: 'marriage', label: 'Marriage L. (U / Enti)' },
-  { key: 'hajj', label: 'Hajj L. (U / Enti)' },
-  { key: 'paternity', label: 'Paternity L. (U / Enti)' },
-  { key: 'maternity', label: 'Maternity L. (U / Enti)' },
-  { key: 'meeting_seminar', label: 'Meeting/Seminar L. (U / Enti)' },
 ] as const;
 
 const TAX_COLUMNS = [
@@ -301,13 +303,6 @@ const DISCIPLINE_COLUMNS = [
   { key: 'total', label: 'Total' },
   { key: 'summary', label: 'Summary' },
 ] as const;
-
-const LISTING_COLUMN_LABELS = {
-  details: DETAIL_COLUMNS,
-  leave: LEAVE_COLUMNS,
-  tax: TAX_COLUMNS,
-  discipline: DISCIPLINE_COLUMNS,
-} as const;
 
 const buildWorksheetColumnWidths = (rows: Record<string, unknown>[]) => {
   const headers = rows.flatMap((row) => Object.keys(row));
@@ -379,8 +374,28 @@ const EMPTY_CHILD_COUNTS = {
   dependent_graduated: 0,
 };
 
-const getLeaveDisplay = (value?: { display?: string | null } | null) =>
-  value?.display || '-';
+const normalizeLeaveTypeCode = (value?: string | null) =>
+  String(value || '').trim().toUpperCase();
+
+const buildLeaveColumnKey = (code?: string | null) =>
+  `leave_${normalizeLeaveTypeCode(code).toLowerCase()}`;
+
+const buildLeaveColumnBaseLabel = (value?: string | null) => {
+  const normalized = String(value || '')
+    .replace(/\bleave\b/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  return normalized || 'Leave Type';
+};
+
+const getLeaveColumnLabel = (leaveType: EmployeeManagementLeaveTypeItem) => {
+  const baseLabel = buildLeaveColumnBaseLabel(
+    leaveType.description || leaveType.code
+  );
+
+  return `${baseLabel} L. (U / Enti)`;
+};
 
 const getEmployeeDisplayName = (employee: EmployeeManagementEmployeeItem) =>
   employee.employee_name ||
@@ -452,9 +467,9 @@ export default function EmployeeManagementReportPage() {
     startX: 0,
     scrollLeft: 0,
   });
-  const [visibleColumns, setVisibleColumns] = useState({
+  const [visibleColumns, setVisibleColumns] = useState<VisibleColumnsByTab>({
     details: buildVisibleMap(DETAIL_COLUMNS),
-    leave: buildVisibleMap(LEAVE_COLUMNS),
+    leave: buildVisibleMap(LEAVE_STATIC_COLUMNS),
     tax: buildVisibleMap(TAX_COLUMNS),
     discipline: buildVisibleMap(DISCIPLINE_COLUMNS),
   });
@@ -503,6 +518,26 @@ export default function EmployeeManagementReportPage() {
     const start = (spotlightPages.probation - 1) * SPOTLIGHT_PAGE_SIZE;
     return probationEndingSoon.slice(start, start + SPOTLIGHT_PAGE_SIZE);
   }, [probationEndingSoon, spotlightPages.probation]);
+  const leaveColumns = useMemo<ListingColumn[]>(
+    () => [
+      ...LEAVE_STATIC_COLUMNS,
+      ...(report?.leave_types || []).map((leaveType) => ({
+        key: buildLeaveColumnKey(leaveType.code),
+        label: getLeaveColumnLabel(leaveType),
+        leaveTypeCode: normalizeLeaveTypeCode(leaveType.code),
+      })),
+    ],
+    [report?.leave_types]
+  );
+  const listingColumnLabels = useMemo(
+    () => ({
+      details: DETAIL_COLUMNS,
+      leave: leaveColumns,
+      tax: TAX_COLUMNS,
+      discipline: DISCIPLINE_COLUMNS,
+    }),
+    [leaveColumns]
+  );
   const filteredListingEmployees = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
     const fromDate = appliedListingStartDate
@@ -977,6 +1012,28 @@ export default function EmployeeManagementReportPage() {
   }, [subTab]);
 
   useEffect(() => {
+    setVisibleColumns((prev) => {
+      const nextLeaveVisibility = Object.fromEntries(
+        leaveColumns.map((column) => [column.key, prev.leave[column.key] ?? true])
+      );
+      const currentKeys = Object.keys(prev.leave);
+      const nextKeys = Object.keys(nextLeaveVisibility);
+      const unchanged =
+        currentKeys.length === nextKeys.length &&
+        nextKeys.every((key) => prev.leave[key] === nextLeaveVisibility[key]);
+
+      if (unchanged) {
+        return prev;
+      }
+
+      return {
+        ...prev,
+        leave: nextLeaveVisibility,
+      };
+    });
+  }, [leaveColumns]);
+
+  useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
         columnRef.current &&
@@ -1137,10 +1194,10 @@ export default function EmployeeManagementReportPage() {
     setPage(1);
   };
 
-  const currentVisibleColumns:any = visibleColumns[subTab];
+  const currentVisibleColumns = visibleColumns[subTab];
 
   const getListingColumnCount = () =>
-    LISTING_COLUMN_LABELS[subTab].filter((column) => currentVisibleColumns[column.key])
+    listingColumnLabels[subTab].filter((column) => currentVisibleColumns[column.key])
       .length;
 
   const getListingTableMinWidth = () => {
@@ -1162,11 +1219,31 @@ export default function EmployeeManagementReportPage() {
     return Math.max(720, visibleColumnCount * widthPerColumn);
   };
 
+  const getEmployeeLeaveDisplay = (
+    employee: EmployeeManagementEmployeeItem,
+    leaveTypeCode?: string
+  ) => {
+    const normalizedLeaveTypeCode = normalizeLeaveTypeCode(leaveTypeCode);
+
+    if (!normalizedLeaveTypeCode) {
+      return '-';
+    }
+
+    return (
+      employee.leave_summary?.by_code?.[normalizedLeaveTypeCode]?.display ||
+      employee.leave_summary?.items?.find(
+        (item) =>
+          normalizeLeaveTypeCode(item.leave_type_code) === normalizedLeaveTypeCode
+      )?.display ||
+      '-'
+    );
+  };
+
   const getEmployeeCells = (
     tab: SubTab,
     employee: EmployeeManagementEmployeeItem,
     index: number
-  ) => {
+  ): EmployeeCell[] => {
     const childBreakdown = employee.child_counts || EMPTY_CHILD_COUNTS;
     const children = employee.children || [];
     const discipline = employee.discipline_summary?.monthly_data || {};
@@ -1202,7 +1279,7 @@ export default function EmployeeManagementReportPage() {
         { key: 'dependent_cert', content: childBreakdown.dependent_cert },
         { key: 'dependent_diploma_degree', content: childBreakdown.dependent_diploma_degree },
         { key: 'dependent_graduated', content: childBreakdown.dependent_graduated },
-      ] as const;
+      ];
     }
 
     if (tab === 'leave') {
@@ -1223,17 +1300,14 @@ export default function EmployeeManagementReportPage() {
         { key: 'marital_status', content: employee.marital_status || '-' },
         { key: 'tenure_years', content: formatTenure(employee.tenure_years), className: 'text-center' },
         { key: 'job_title_grade_level', content: employee.job_title_grade_level || '-' },
-        { key: 'absence', content: getLeaveDisplay(employee.leave_summary?.absence), className: 'text-center' },
-        { key: 'annual', content: getLeaveDisplay(employee.leave_summary?.annual), className: 'text-center' },
-        { key: 'medical', content: getLeaveDisplay(employee.leave_summary?.medical), className: 'text-center' },
-        { key: 'hospitalization', content: getLeaveDisplay(employee.leave_summary?.hospitalization), className: 'text-center' },
-        { key: 'compassionate', content: getLeaveDisplay(employee.leave_summary?.compassionate), className: 'text-center' },
-        { key: 'marriage', content: getLeaveDisplay(employee.leave_summary?.marriage), className: 'text-center' },
-        { key: 'hajj', content: getLeaveDisplay(employee.leave_summary?.hajj), className: 'text-center' },
-        { key: 'paternity', content: getLeaveDisplay(employee.leave_summary?.paternity), className: 'text-center' },
-        { key: 'maternity', content: getLeaveDisplay(employee.leave_summary?.maternity), className: 'text-center' },
-        { key: 'meeting_seminar', content: getLeaveDisplay(employee.leave_summary?.meeting_seminar), className: 'text-center' },
-      ] as const;
+        ...leaveColumns
+          .filter((column) => column.leaveTypeCode)
+          .map((column) => ({
+            key: column.key,
+            content: getEmployeeLeaveDisplay(employee, column.leaveTypeCode),
+            className: 'text-center',
+          })),
+      ];
     }
 
     if (tab === 'tax') {
@@ -1255,7 +1329,7 @@ export default function EmployeeManagementReportPage() {
         { key: 'child_3_nric', content: children[2]?.nric || '-' },
         { key: 'child_4_name', content: children[3]?.full_name || '-' },
         { key: 'child_4_nric', content: children[3]?.nric || '-' },
-      ] as const;
+      ];
     }
 
     return [
@@ -1269,7 +1343,7 @@ export default function EmployeeManagementReportPage() {
         { key: `${month}_w4`, content: discipline[month]?.[3] ?? 0, className: 'text-center' },
       ]),
       { key: 'summary', content: getDisciplineSummary(employee.discipline_summary?.monthly_data), className: 'text-xs' },
-    ] as const;
+    ];
   };
 
   const getVisibleDisciplineMonthGroups = () =>
@@ -1365,7 +1439,7 @@ export default function EmployeeManagementReportPage() {
         worksheet['!cols'] = buildAoaColumnWidths(aoa);
         XLSX.utils.book_append_sheet(workbook, worksheet, 'Discipline');
       } else {
-        const visibleColumnsForTab = LISTING_COLUMN_LABELS[subTab].filter(
+        const visibleColumnsForTab = listingColumnLabels[subTab].filter(
           (column) => currentVisibleColumns[column.key]
         );
         const rows = filteredListingEmployees.map((employee, index) => {
@@ -1416,7 +1490,7 @@ export default function EmployeeManagementReportPage() {
     if (subTab !== 'discipline') {
       return (
         <TableRow className="bg-slate-50 hover:bg-slate-50">
-          {LISTING_COLUMN_LABELS[subTab].map((column:any) =>
+          {listingColumnLabels[subTab].map((column) =>
             currentVisibleColumns[column.key] ? (
               <TableHead key={column.key} className="border-b border-r border-slate-200 bg-slate-50">
                 {column.label}
@@ -1483,7 +1557,7 @@ export default function EmployeeManagementReportPage() {
 
     return (
       <TableRow key={employee.id}>
-        {cells.map((cell:any) =>
+        {cells.map((cell) =>
           currentVisibleColumns[cell.key] ? (
             <TableCell
               key={cell.key}
@@ -2355,7 +2429,7 @@ export default function EmployeeManagementReportPage() {
                             <p className="text-xs font-semibold text-slate-700">Visible Columns</p>
                           </div>
                           <div className="max-h-80 space-y-2 overflow-y-auto px-4 py-3">
-                            {LISTING_COLUMN_LABELS[subTab].map((column) => (
+                            {listingColumnLabels[subTab].map((column) => (
                               <label
                                 key={column.key}
                                 className="flex cursor-pointer items-center gap-2"
@@ -2364,7 +2438,7 @@ export default function EmployeeManagementReportPage() {
                                   type="checkbox"
                                   checked={currentVisibleColumns[column.key]}
                                   onChange={() => {
-                                    setVisibleColumns((prev:any) => ({
+                                    setVisibleColumns((prev) => ({
                                       ...prev,
                                       [subTab]: {
                                         ...prev[subTab],

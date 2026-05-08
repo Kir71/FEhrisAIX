@@ -95,17 +95,33 @@ export interface EmployeeManagementChildItem {
 }
 
 export interface EmployeeManagementLeaveCategoryItem {
+  leave_type_id?: number | null;
   leave_type_code?: string | null;
   leave_type_name?: string | null;
+  is_paid?: boolean | null;
+  max_consecutive_days?: number | null;
+  requires_medical_cert?: boolean | null;
   entitled_days?: number | null;
   used_days?: number | null;
   balance_days?: number | null;
   display?: string | null;
 }
 
+export interface EmployeeManagementLeaveTypeItem {
+  id: number | null;
+  code?: string | null;
+  description?: string | null;
+  is_paid?: boolean | null;
+  max_consecutive_days?: number | null;
+  requires_medical_cert?: boolean | null;
+  is_active?: boolean | null;
+}
+
 export interface EmployeeManagementLeaveSummary {
   year: number;
-  absence?:EmployeeManagementLeaveCategoryItem | null;
+  by_code?: Record<string, EmployeeManagementLeaveCategoryItem>;
+  items?: EmployeeManagementLeaveCategoryItem[];
+  absence?: EmployeeManagementLeaveCategoryItem | null;
   annual?: EmployeeManagementLeaveCategoryItem | null;
   medical?: EmployeeManagementLeaveCategoryItem | null;
   hospitalization?: EmployeeManagementLeaveCategoryItem | null;
@@ -192,6 +208,7 @@ export interface EmployeeManagementReportData {
     code?: string | null;
     name?: string | null;
   };
+  leave_types: EmployeeManagementLeaveTypeItem[];
   filtersApplied: {
     company_id: number | null;
     branch_id: number | null;
