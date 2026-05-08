@@ -256,6 +256,7 @@ const LEAVE_COLUMNS = [
   { key: 'marital_status', label: 'Marital Status' },
   { key: 'tenure_years', label: 'Year of Service' },
   { key: 'job_title_grade_level', label: 'Ranking' },
+  { key: 'absence', label: 'Absence L. (U / Enti)' },
   { key: 'annual', label: 'Annual L. (U / Enti)' },
   { key: 'medical', label: 'Medical L. (U / Enti)' },
   { key: 'hospitalization', label: 'Hospitalization L. (U / Enti)' },
@@ -1222,6 +1223,7 @@ export default function EmployeeManagementReportPage() {
         { key: 'marital_status', content: employee.marital_status || '-' },
         { key: 'tenure_years', content: formatTenure(employee.tenure_years), className: 'text-center' },
         { key: 'job_title_grade_level', content: employee.job_title_grade_level || '-' },
+        { key: 'absence', content: getLeaveDisplay(employee.leave_summary?.absence), className: 'text-center' },
         { key: 'annual', content: getLeaveDisplay(employee.leave_summary?.annual), className: 'text-center' },
         { key: 'medical', content: getLeaveDisplay(employee.leave_summary?.medical), className: 'text-center' },
         { key: 'hospitalization', content: getLeaveDisplay(employee.leave_summary?.hospitalization), className: 'text-center' },
@@ -1629,23 +1631,23 @@ export default function EmployeeManagementReportPage() {
                       : 'Select year to view branch metrics.'}
                   </p>
                   <div className="overflow-hidden rounded-md border border-slate-200">
-                    <Table>
-                      <TableHeader className="bg-[#006684]">
-                        <TableRow className="hover:bg-[#006684]">
-                          <TableHead className="border-b border-r border-slate-200 text-white">Branch</TableHead>
-                          <TableHead className="border-b border-r border-slate-200 text-center text-white">
+                    <Table className="text-xs">
+                      <TableHeader className="bg-slate-100">
+                        <TableRow className="bg-slate-100 hover:bg-slate-100">
+                          <TableHead className="border-b border-r border-slate-200 font-semibold text-slate-700">Branch</TableHead>
+                          <TableHead className="border-b border-r border-slate-200 text-center font-semibold text-slate-700">
                             Total Active
                           </TableHead>
-                          <TableHead className="border-b border-r border-slate-200 text-center text-white">
+                          <TableHead className="border-b border-r border-slate-200 text-center font-semibold text-slate-700">
                             Total Newly Join
                           </TableHead>
-                          <TableHead className="border-b border-r border-slate-200 text-center text-white">
+                          <TableHead className="border-b border-r border-slate-200 text-center font-semibold text-slate-700">
                             Total Resigned
                           </TableHead>
-                          <TableHead className="border-b border-r border-slate-200 text-center text-white">
+                          <TableHead className="border-b border-r border-slate-200 text-center font-semibold text-slate-700">
                             Turnover Rate
                           </TableHead>
-                          <TableHead className="border-b border-r border-slate-200 text-center text-white">
+                          <TableHead className="border-b border-r border-slate-200 text-center font-semibold text-slate-700">
                             Discipline Rate
                           </TableHead>
                         </TableRow>
@@ -1672,22 +1674,22 @@ export default function EmployeeManagementReportPage() {
                         ) : branchBreakdownRows.length ? (
                           branchBreakdownRows.map((row) => (
                             <TableRow key={row.name}>
-                              <TableCell className="border-b border-r border-slate-200 font-medium">
+                              <TableCell className="border-b border-r border-slate-200 text-slate-700">
                                 {row.name}
                               </TableCell>
-                              <TableCell className="border-b border-r border-slate-200 text-center">
+                              <TableCell className="border-b border-r border-slate-200 text-center text-slate-700">
                                 {formatNumber(row.totalActive)}
                               </TableCell>
-                              <TableCell className="border-b border-r border-slate-200 text-center">
+                              <TableCell className="border-b border-r border-slate-200 text-center text-slate-700">
                                 {formatNumber(row.totalNewlyJoin)}
                               </TableCell>
-                              <TableCell className="border-b border-r border-slate-200 text-center">
+                              <TableCell className="border-b border-r border-slate-200 text-center text-slate-700">
                                 {formatNumber(row.totalResigned)}
                               </TableCell>
-                              <TableCell className="border-b border-r border-slate-200 text-center">
+                              <TableCell className="border-b border-r border-slate-200 text-center text-slate-700">
                                 {formatPercent(row.turnoverRate)}
                               </TableCell>
-                              <TableCell className="border-b border-r border-slate-200 text-center">
+                              <TableCell className="border-b border-r border-slate-200 text-center text-slate-700">
                                 {formatPercent(row.disciplineRate)}
                               </TableCell>
                             </TableRow>
@@ -2190,9 +2192,10 @@ export default function EmployeeManagementReportPage() {
                         Search
                       </Button>
                       <Button
+                        variant="outline"
                         onClick={handleExport}
                         disabled={exporting}
-                        className="bg-[#006684] px-3 text-white hover:bg-[#00506a]"
+                        className="h-10 min-w-[150px]"
                         title="Export to Excel"
                         aria-label="Export to Excel"
                       >

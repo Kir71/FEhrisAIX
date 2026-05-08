@@ -105,6 +105,7 @@ export interface EmployeeManagementLeaveCategoryItem {
 
 export interface EmployeeManagementLeaveSummary {
   year: number;
+  absence?:EmployeeManagementLeaveCategoryItem | null;
   annual?: EmployeeManagementLeaveCategoryItem | null;
   medical?: EmployeeManagementLeaveCategoryItem | null;
   hospitalization?: EmployeeManagementLeaveCategoryItem | null;
