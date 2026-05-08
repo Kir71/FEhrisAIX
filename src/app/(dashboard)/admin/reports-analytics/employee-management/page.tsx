@@ -1961,7 +1961,7 @@ export default function EmployeeManagementReportPage() {
                   <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
                     <div>
                       <Label className="mb-1.5 block text-sm font-medium text-slate-700">
-                        Employee No
+                        Employee 
                       </Label>
                       <div className="relative">
                         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
