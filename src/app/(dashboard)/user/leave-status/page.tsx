@@ -704,7 +704,7 @@ export default function LeaveStatusPage() {
                 {completeProfile?.leaveEntitlements &&
                   completeProfile.leaveEntitlements.length > 0 &&
                   completeProfile.leaveEntitlements[0]?.year && (
-                    <p className="text-xs font-medium text-slate-600 mt-1">
+                    <p className="text-sm font-semibold mt-1">
                       Year: {completeProfile.leaveEntitlements[0].year}
                     </p>
                   )}
@@ -717,22 +717,38 @@ export default function LeaveStatusPage() {
                 {Object.entries(
                   completeProfile.leaveEntitlements[0].entitlements
                 )
-                  .filter(([code, entitlement]) => entitlement.leave_type_id !== 3 && entitlement.leave_type_id !== 7)
                   .map(([code, entitlement]) => (
-                    <Card key={code} className="border border-slate-200">
-                      <CardContent className="pt-6 space-y-3">
-                        <div>
-                          <h4 className="font-semibold text-sm text-slate-900">
+                    <Card key={code} className="border">
+                      <CardContent className="pt-4 pb-4 space-y-2">
+                        <div className="flex items-start justify-between">
+                          <h4 className="font-semibold text-sm">
                             {entitlement.leave_type_name}
                           </h4>
+                          {entitlement.is_paid && (
+                            <Badge variant="secondary" className="text-xs">
+                              Paid
+                            </Badge>
+                          )}
                         </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-xs font-medium text-slate-600">
-                            Total Entitlement:
-                          </span>
-                          <span className="text-sm font-semibold text-slate-900">
-                            {entitlement.entitled_days} days
-                          </span>
+                        <div className="space-y-1 text-sm">
+                          <div className="flex justify-between items-center">
+                            <span className="text-muted-foreground">
+                              Total Entitlement:
+                            </span>
+                            <span className="font-semibold">
+                              {entitlement.entitled_days} days
+                            </span>
+                          </div>
+                          {entitlement.max_consecutive_days > 0 && (
+                            <div className="flex justify-between items-center">
+                              <span className="text-muted-foreground">
+                                Max Consecutive:
+                              </span>
+                              <span className="font-medium">
+                                {entitlement.max_consecutive_days} days
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </CardContent>
                     </Card>
@@ -740,8 +756,8 @@ export default function LeaveStatusPage() {
               </div>
             ) : (
               <div className="text-center py-12">
-                <FileText className="h-12 w-12 mx-auto mb-4 opacity-50 text-muted-foreground" />
-                <p className="text-sm text-muted-foreground">
+                <CalendarIcon className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
+                <p className="text-muted-foreground">
                   No leave entitlement data available
                 </p>
               </div>
