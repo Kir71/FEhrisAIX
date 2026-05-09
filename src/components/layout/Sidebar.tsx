@@ -355,7 +355,7 @@ export function Sidebar() {
       // Route based on module ID using environment variables
       switch (module.module_id) {
         case 1: // SSO
-          url_link = `${process.env.NEXT_PUBLIC_SSO_URL}${token}`;
+          url_link = `${process.env.NEXT_PUBLIC_SSO_URL}${sessionId}`;
           break;
 
         case 2: // HRIS
@@ -378,7 +378,7 @@ export function Sidebar() {
           url_link = result.data.modulePath + '?token=' + token;
       }
 
-      window.location.href = new URL(url_link).toString();
+      window.open(new URL(url_link).toString(), '_blank');
     } else {
       alert(
         `Failed to navigate to ${module.module_name}. Please contact System Administrator.`
