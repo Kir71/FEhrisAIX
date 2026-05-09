@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { Menu, ChevronDown, LogOut, User, LockKeyhole, Maximize2, Minimize2, Bell, LayoutGrid } from 'lucide-react';
+import { Menu, ChevronDown, LogOut, User, LockKeyhole, Maximize2, Minimize2, Bell, LayoutGrid, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSidebarStore } from '@/lib/stores/ui/sidebar.store';
 import { useLayoutStore } from '@/lib/stores/ui/layout.store';
@@ -12,7 +12,13 @@ import { useSubordinateLeaveApplicationsStore } from '@/lib/stores/leave-approva
 import { useNotificationStore } from '@/lib/stores/employee/notifications-store';
 import { Button } from '@/components/ui/button';
 import { getAccessTokenByApp, getUserById } from '@/services/api/applications';
-import Image from 'next/image';
+
+const MODULE_COLOR_MAP: Record<string, { bg: string; ring: string; text: string }> = {
+  HRIS: { bg: '#7c3aed', ring: 'rgba(124,58,237,0.2)', text: '#7c3aed' },
+  TRAX: { bg: '#ea580c', ring: 'rgba(234,88,12,0.2)',  text: '#ea580c' },
+  VINEX: { bg: '#059669', ring: 'rgba(5,150,105,0.2)',  text: '#059669' },
+  RC:   { bg: '#dc2626', ring: 'rgba(220,38,38,0.2)',  text: '#dc2626' },
+};
 
 interface AllowedModule {
   module_id: number;
@@ -34,6 +40,7 @@ export function Header({ title }: HeaderProps) {
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [allowedModules, setAllowedModules] = useState<AllowedModule[]>([]);
   const [modulesLoading, setModulesLoading] = useState(true);
+  const [appLinkBusy, setAppLinkBusy] = useState<number | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationRef = useRef<HTMLDivElement>(null);
 
@@ -219,19 +226,9 @@ export function Header({ title }: HeaderProps) {
     }
   };
 
-  // Get icon filename for a module
-  const getModuleIcon = (moduleCode: string): string => {
-    const iconMap: { [key: string]: string } = {
-      'SSO_APP': 'sso_icon.png',
-      'TRAX_APP': 'trax_icon.png',
-      'VINEX_APP': 'vinex_icon.png',
-      'RC_APP': 'rc_icon.png',
-    };
-    return iconMap[moduleCode] || 'sso_icon.png';
-  };
-
   // Handle module navigation
   const handleModuleClick = async (module: AllowedModule) => {
+    if (appLinkBusy !== null) return;
     const SSOToken = storage.getItem('sso_token') as string;
     const decodedToken = decodeJWT(SSOToken);
     const sso_user_id = decodedToken?.userId;
@@ -242,45 +239,49 @@ export function Header({ title }: HeaderProps) {
       return;
     }
 
-    const result = await getAccessTokenByApp(
-      sso_username,
-      module.module_name,
-      module.module_id,
-      sso_user_id
-    );
-
-    if (result.status !== 'error') {
-      const token = result.data.token;
-      const decodedAccessToken = decodeJWT(token);
-      const sessionId = decodedAccessToken?.sessionId;
-      let url_link: string;
-
-      // Route based on module ID using environment variables
-      switch (module.module_id) {
-        case 1: // SSO
-          url_link = `${process.env.NEXT_PUBLIC_SSO_URL}${token}`;
-          break;
-        case 2: // HRIS
-          url_link = `${process.env.NEXT_PUBLIC_HRIS_URL}${sessionId}`;
-          break;
-        case 3: // TRAX
-          url_link = `${process.env.NEXT_PUBLIC_TRAX_URL}${sessionId}`;
-          break;
-        case 4: // VINEX
-          url_link = `${process.env.NEXT_PUBLIC_VINEX_URL}${sessionId}`;
-          break;
-        case 5: // RC
-          url_link = `${process.env.NEXT_PUBLIC_RC_URL}${sessionId}`;
-          break;
-        default:
-          url_link = result.data.modulePath + '?token=' + token;
-      }
-
-      window.open(new URL(url_link).toString(), '_blank', 'noopener,noreferrer');
-    } else {
-      alert(
-        `Failed to navigate to ${module.module_name}. Please contact System Administrator.`
+    setAppLinkBusy(module.module_id);
+    try {
+      const result = await getAccessTokenByApp(
+        sso_username,
+        module.module_name,
+        module.module_id,
+        sso_user_id
       );
+
+      if (result.status !== 'error') {
+        const token = result.data.token;
+        const decodedAccessToken = decodeJWT(token);
+        const sessionId = decodedAccessToken?.sessionId;
+        let url_link: string;
+
+        switch (module.module_id) {
+          case 1: // SSO
+            url_link = `${process.env.NEXT_PUBLIC_SSO_URL}${token}`;
+            break;
+          case 2: // HRIS
+            url_link = `${process.env.NEXT_PUBLIC_HRIS_URL}${sessionId}`;
+            break;
+          case 3: // TRAX
+            url_link = `${process.env.NEXT_PUBLIC_TRAX_URL}${sessionId}`;
+            break;
+          case 4: // VINEX
+            url_link = `${process.env.NEXT_PUBLIC_VINEX_URL}${sessionId}`;
+            break;
+          case 5: // RC
+            url_link = `${process.env.NEXT_PUBLIC_RC_URL}${sessionId}`;
+            break;
+          default:
+            url_link = result.data.modulePath + '?token=' + token;
+        }
+
+        window.open(new URL(url_link).toString(), '_blank', 'noopener,noreferrer');
+      } else {
+        alert(`Failed to navigate to ${module.module_name}. Please contact System Administrator.`);
+      }
+    } catch (err) {
+      console.error('Failed to open application:', err);
+    } finally {
+      setAppLinkBusy(null);
     }
   };
 
@@ -309,26 +310,53 @@ export function Header({ title }: HeaderProps) {
         <Menu className="h-5 w-5" />
       </button>
 
-      {/* Application Logos */}
-      <div className="hidden sm:flex items-center gap-2">
-        {!modulesLoading && allowedModules.map((module) => (
-          <button
-            key={module.module_id}
-            onClick={() => handleModuleClick(module)}
-            title={module.module_name}
-            className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900"
-          >
-            <Image
-              src={`/icon/applications/${getModuleIcon(module.module_code)}`}
-              alt={module.module_name}
-              width={16}
-              height={16}
-              className="h-4 w-4"
-            />
-            <span className="hidden md:inline">{module.module_name}</span>
-          </button>
-        ))}
-      </div>
+      {/* Application Quick Links */}
+      {!modulesLoading && allowedModules.length > 0 && (
+        <div className="hidden sm:flex items-center gap-0.5 border-l border-[var(--color-border)] pl-3">
+          <span className="mr-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-400 select-none">Apps</span>
+          {allowedModules.map((module) => {
+            const colors = MODULE_COLOR_MAP[module.module_name];
+            const isLoading = appLinkBusy === module.module_id;
+            return (
+              <button
+                key={module.module_id}
+                onClick={() => handleModuleClick(module)}
+                disabled={appLinkBusy !== null}
+                title={module.module_name}
+                style={colors ? {
+                  '--app-bg': colors.bg,
+                  '--app-ring': colors.ring,
+                } as React.CSSProperties : undefined}
+                className={cn(
+                  'group relative flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-all duration-150',
+                  'border border-transparent hover:border-[var(--app-ring,#e2e8f0)]',
+                  'bg-[var(--color-surface-secondary)] hover:bg-[color-mix(in_srgb,var(--app-bg,#64748b)_8%,white)]',
+                  'text-slate-500 hover:text-[var(--app-bg,#0f172a)]',
+                  'disabled:opacity-40 disabled:cursor-not-allowed',
+                  isLoading && 'opacity-70'
+                )}
+              >
+                {isLoading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <span
+                    className="flex h-4 w-4 items-center justify-center rounded text-[9px] font-bold text-white leading-none shrink-0"
+                    style={colors ? { backgroundColor: colors.bg } : { backgroundColor: '#64748b' }}
+                  >
+                    {module.module_name.charAt(0)}
+                  </span>
+                )}
+                <span>{module.module_name}</span>
+                {/* Active dot indicator on hover */}
+                <span
+                  className="absolute bottom-0.5 left-1/2 h-0.5 w-0 -translate-x-1/2 rounded-full transition-all duration-150 group-hover:w-4"
+                  style={colors ? { backgroundColor: colors.bg } : undefined}
+                />
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Page title */}
       {title && (
