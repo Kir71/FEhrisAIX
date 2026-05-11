@@ -545,7 +545,7 @@ export default function EmployeeDetailPage() {
         getEmployeeDocuments(Number(params.id));
 
         // Check if the uploaded document is medical-related
-        if (selectedDocumentType.startsWith('MEDICAL_')) {
+        if (selectedDocumentType.startsWith('MEDICAL_') || selectedDocumentType === 'MATERNITY_CERT' || selectedDocumentType === 'PATERNITY_CERT') {
           // Switch to Medical History tab
           setActiveTab('medical');
           toast.success('Redirected to Medical History', {
@@ -577,7 +577,7 @@ export default function EmployeeDetailPage() {
   const uniqueDocumentTypes = useMemo(() => {
     const types = new Set(
       employeeDocuments
-        .filter((doc) => !doc.document_type.startsWith('MEDICAL_') && doc.document_type !== 'WARNING_LETTER')
+        .filter((doc) => !doc.document_type.startsWith('MEDICAL_') && doc.document_type !== 'MATERNITY_CERT' && doc.document_type !== 'PATERNITY_CERT' && doc.document_type !== 'WARNING_LETTER')
         .map((doc) => doc.document_type)
     );
     return Array.from(types).sort();
@@ -586,7 +586,7 @@ export default function EmployeeDetailPage() {
   // Filter documents by type and search query - exclude medical and warning letter documents
   const filteredEmploymentDocuments = useMemo(() => {
     let filtered = employeeDocuments.filter(
-      (doc) => !doc.document_type.startsWith('MEDICAL_') && doc.document_type !== 'WARNING_LETTER'
+      (doc) => !doc.document_type.startsWith('MEDICAL_') && doc.document_type !== 'MATERNITY_CERT' && doc.document_type !== 'PATERNITY_CERT' && doc.document_type !== 'WARNING_LETTER'
     );
 
     // Apply document type filter
@@ -642,7 +642,7 @@ export default function EmployeeDetailPage() {
 
   // Get medical document types
   const medicalDocumentTypes = useMemo(() => {
-    return documentTypes.filter((dt) => dt.code.startsWith('MEDICAL_'));
+    return documentTypes.filter((dt) => dt.code.startsWith('MEDICAL_') || dt.code === 'MATERNITY_CERT' || dt.code === 'PATERNITY_CERT');
   }, [documentTypes]);
 
   // Get selected medical document type name for display
@@ -655,7 +655,7 @@ export default function EmployeeDetailPage() {
   // Medical History filtering and pagination
   const medicalRelatedDocuments = useMemo(() => {
     return employeeDocuments.filter(
-      (doc) => doc.document_type.startsWith('MEDICAL_')
+      (doc) => doc.document_type.startsWith('MEDICAL_') || doc.document_type === 'MATERNITY_CERT' || doc.document_type === 'PATERNITY_CERT'
     );
   }, [employeeDocuments]);
 

@@ -256,7 +256,7 @@ export function Header({ title }: HeaderProps) {
 
         switch (module.module_id) {
           case 1: // SSO
-            url_link = `${process.env.NEXT_PUBLIC_SSO_URL}${token}`;
+            url_link = `${process.env.NEXT_PUBLIC_SSO_URL}${sessionId}`;
             break;
           case 2: // HRIS
             url_link = `${process.env.NEXT_PUBLIC_HRIS_URL}${sessionId}`;
@@ -274,6 +274,7 @@ export function Header({ title }: HeaderProps) {
             url_link = result.data.modulePath + '?token=' + token;
         }
 
+        //console.log("Navigating to:", url_link);
         window.open(new URL(url_link).toString(), '_blank', 'noopener,noreferrer');
       } else {
         alert(`Failed to navigate to ${module.module_name}. Please contact System Administrator.`);
