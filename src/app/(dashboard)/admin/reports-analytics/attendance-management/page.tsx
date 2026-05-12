@@ -143,26 +143,28 @@ const WORK_START_MINUTES = 8 * 60 + 30;
 const WORK_END_MINUTES = 17 * 60 + 30;
 const HALF_DAY_MIN_SHORT_MINUTES = 4 * 60;
 const HALF_DAY_MAX_SHORT_MINUTES = 5 * 60;
-const AFTERNOON_START_MINUTES = 12 * 60 + 1;
-const NOON_END_MINUTES = 12 * 60;
+const MORNING_END_MINUTES = 12 * 60 + 29;
+const MIDDAY_START_MINUTES = 12 * 60 + 30;
+const MIDDAY_END_MINUTES = 13 * 60 + 30;
+const AFTERNOON_START_MINUTES = 13 * 60 + 31;
 const SLOT_DEFINITIONS = [
   { key: 'before0830', label: '<= 8:30', start: 0, end: WORK_START_MINUTES },
   {
-    key: '0831to1200',
-    label: '8:31 - 12:00',
+    key: '0831to1229',
+    label: '8:31 - 12:29',
     start: WORK_START_MINUTES + 1,
-    end: NOON_END_MINUTES,
+    end: MORNING_END_MINUTES,
   },
   {
-    key: '1201to1500',
-    label: '12:01 - 3:00',
+    key: '1230to1330',
+    label: '12:30 - 1:30',
+    start: MIDDAY_START_MINUTES,
+    end: MIDDAY_END_MINUTES,
+  },
+  {
+    key: '1331to1730',
+    label: '1:31 - 5:30',
     start: AFTERNOON_START_MINUTES,
-    end: 15 * 60,
-  },
-  {
-    key: '1501to1730',
-    label: '3:01 - 5:30',
-    start: 15 * 60 + 1,
     end: WORK_END_MINUTES,
   },
   {
@@ -453,14 +455,14 @@ const getDistinctPunchSlotKeys = (allPunches: AttendancePunchEntry[]): SlotKey[]
 const hasEnoughSlotsForHalfDay = (slotKeys: SlotKey[]) => slotKeys.length >= 2;
 
 const isMorningHalfDayPattern = (slotKeys: SlotKey[]) =>
-  slotKeys.some((slotKey) => slotKey === 'before0830' || slotKey === '0831to1200') &&
-  slotKeys.some((slotKey) => slotKey === '1201to1500') &&
-  !slotKeys.some((slotKey) => slotKey === '1501to1730' || slotKey === 'after1731');
+  slotKeys.some((slotKey) => slotKey === 'before0830' || slotKey === '0831to1229') &&
+  slotKeys.some((slotKey) => slotKey === '1230to1330') &&
+  !slotKeys.some((slotKey) => slotKey === '1331to1730' || slotKey === 'after1731');
 
 const isAfternoonHalfDayPattern = (slotKeys: SlotKey[]) =>
-  !slotKeys.some((slotKey) => slotKey === 'before0830' || slotKey === '0831to1200') &&
-  slotKeys.some((slotKey) => slotKey === '1201to1500') &&
-  slotKeys.some((slotKey) => slotKey === '1501to1730' || slotKey === 'after1731');
+  !slotKeys.some((slotKey) => slotKey === 'before0830' || slotKey === '0831to1229') &&
+  slotKeys.some((slotKey) => slotKey === '1230to1330') &&
+  slotKeys.some((slotKey) => slotKey === '1331to1730' || slotKey === 'after1731');
 
 const deriveSuggestAction = (
   status: AttendanceStatus,
