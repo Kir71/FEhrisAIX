@@ -2047,7 +2047,7 @@ export default function EmployeeManagementReportPage() {
                               handleSearch();
                             }
                           }}
-                          placeholder="Employee no"
+                          placeholder="Employee No"
                           className="h-9 pl-9"
                         />
                       </div>
