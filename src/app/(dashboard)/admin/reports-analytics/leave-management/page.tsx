@@ -188,12 +188,15 @@ const normalizeLeaveTypeKey = (value?: string | null) =>
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '') || 'unknown_leave_type';
 
-const formatPercentage = (value: number) => `${value.toFixed(2)}%`;
-const formatLeaveColumnLabel = (value: string) =>
+const stripLeaveWord = (value: string) =>
   value
     .replace(/\bleave\b/gi, '')
     .replace(/\s{2,}/g, ' ')
-    .trim() || 'Leave Type';
+    .trim();
+
+const formatPercentage = (value: number) => `${value.toFixed(2)}%`;
+const formatLeaveColumnLabel = (value: string) =>
+  stripLeaveWord(value) || 'Leave Type';
 
 const getVisiblePageNumbers = (currentPage: number, totalPages: number) =>
   Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
@@ -972,7 +975,7 @@ export default function LeaveManagementReportPage() {
       });
 
       const leaveTypeSheetRows = leaveTypeRows.map((item) => ({
-        'Leave Type': item.leave_type,
+        Type: stripLeaveWord(item.leave_type) || item.leave_type,
         Applications: item.count,
         'Total Days': item.total_days,
         Percentage: formatPercentage(item.percentage),
@@ -2985,7 +2988,7 @@ export default function LeaveManagementReportPage() {
                         <Table>
                           <TableHeader>
                             <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
-                              <TableHead>Leave Type</TableHead>
+                              <TableHead>Type</TableHead>
                               <TableHead className="text-center">Applications</TableHead>
                               <TableHead className="text-center">Total Days</TableHead>
                               <TableHead className="text-center">Percentage</TableHead>
@@ -2994,7 +2997,9 @@ export default function LeaveManagementReportPage() {
                           <TableBody>
                             {paginatedLeaveTypeRows.map((item) => (
                               <TableRow key={item.leave_type_id}>
-                                <TableCell className="font-medium">{item.leave_type}</TableCell>
+                                <TableCell className="font-medium">
+                                  {stripLeaveWord(item.leave_type) || item.leave_type}
+                                </TableCell>
                                 <TableCell className="text-center">{item.count}</TableCell>
                                 <TableCell className="text-center">{item.total_days}</TableCell>
                                 <TableCell className="text-center">
