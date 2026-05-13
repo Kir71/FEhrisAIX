@@ -188,12 +188,17 @@ const normalizeLeaveTypeKey = (value?: string | null) =>
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '') || 'unknown_leave_type';
 
-const formatPercentage = (value: number) => `${value.toFixed(2)}%`;
-const formatLeaveColumnLabel = (value: string) =>
+const stripLeaveWord = (value: string) =>
   value
     .replace(/\bleave\b/gi, '')
     .replace(/\s{2,}/g, ' ')
-    .trim() || 'Leave Type';
+    .trim();
+
+const formatPercentage = (value: number) => `${value.toFixed(2)}%`;
+const formatLeaveColumnLabel = (value: string) =>
+  stripLeaveWord(value) || 'Leave Type';
+const formatEmployeeLeaveMetricLabel = (value: string) =>
+  `${formatLeaveColumnLabel(value)} (Used / Enti.)`;
 
 const getVisiblePageNumbers = (currentPage: number, totalPages: number) =>
   Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
@@ -972,7 +977,7 @@ export default function LeaveManagementReportPage() {
       });
 
       const leaveTypeSheetRows = leaveTypeRows.map((item) => ({
-        'Leave Type': item.leave_type,
+        Type: stripLeaveWord(item.leave_type) || item.leave_type,
         Applications: item.count,
         'Total Days': item.total_days,
         Percentage: formatPercentage(item.percentage),
@@ -1029,7 +1034,7 @@ export default function LeaveManagementReportPage() {
 
         entitlementColumns.forEach((column) => {
           const metric = item.leaveMetrics[column.key];
-          row[formatLeaveColumnLabel(column.name)] = metric
+          row[formatEmployeeLeaveMetricLabel(column.name)] = metric
             ? metric.display || `${metric.usedDays}/${metric.entitledDays}`
             : '-';
         });
@@ -2834,7 +2839,7 @@ export default function LeaveManagementReportPage() {
                       onTouchEnd={endStatusTableDrag}
                       onTouchCancel={endStatusTableDrag}
                     >
-                      <table className="min-w-max caption-bottom text-sm">
+                      <table className="w-max min-w-full caption-bottom text-sm">
                         <TableHeader>
                           <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
                             {visibleStatusColumns.status && <TableHead>Status</TableHead>}
@@ -2985,7 +2990,7 @@ export default function LeaveManagementReportPage() {
                         <Table>
                           <TableHeader>
                             <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
-                              <TableHead>Leave Type</TableHead>
+                              <TableHead>Type</TableHead>
                               <TableHead className="text-center">Applications</TableHead>
                               <TableHead className="text-center">Total Days</TableHead>
                               <TableHead className="text-center">Percentage</TableHead>
@@ -2994,7 +2999,9 @@ export default function LeaveManagementReportPage() {
                           <TableBody>
                             {paginatedLeaveTypeRows.map((item) => (
                               <TableRow key={item.leave_type_id}>
-                                <TableCell className="font-medium">{item.leave_type}</TableCell>
+                                <TableCell className="font-medium">
+                                  {stripLeaveWord(item.leave_type) || item.leave_type}
+                                </TableCell>
                                 <TableCell className="text-center">{item.count}</TableCell>
                                 <TableCell className="text-center">{item.total_days}</TableCell>
                                 <TableCell className="text-center">
@@ -3807,7 +3814,7 @@ export default function LeaveManagementReportPage() {
                                           className="h-4 w-4 rounded border-slate-300"
                                         />
                                         <span className="text-xs text-slate-700">
-                                          {formatLeaveColumnLabel(column.name)} (U / Enti)
+                                          {formatEmployeeLeaveMetricLabel(column.name)}
                                         </span>
                                       </label>
                                     ))
@@ -3872,7 +3879,10 @@ export default function LeaveManagementReportPage() {
                                   key={column.key}
                                   className="h-10 px-2 text-center align-middle font-medium leading-4 text-muted-foreground whitespace-normal break-words"
                                 >
-                                  {formatLeaveColumnLabel(column.name)+` (U / Enti)`}
+                                  <span className="block">
+                                    {formatLeaveColumnLabel(column.name)}
+                                  </span>
+                                  <span className="block">(Used / Enti.)</span>
                                 </th>
                               ))}
                             </tr>
