@@ -190,10 +190,10 @@ const normalizeLeaveTypeKey = (value?: string | null) =>
 
 const formatPercentage = (value: number) => `${value.toFixed(2)}%`;
 const formatLeaveColumnLabel = (value: string) =>
-  `${value
+  value
     .replace(/\bleave\b/gi, '')
     .replace(/\s{2,}/g, ' ')
-    .trim() || 'Leave Type'} L.`;
+    .trim() || 'Leave Type';
 
 const getVisiblePageNumbers = (currentPage: number, totalPages: number) =>
   Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
@@ -330,6 +330,16 @@ const updateBreakdownMap = (
   map.set(groupKey, current);
 };
 
+const getApplicableEntitlementColumns = <
+  T extends { entitlementCounts: Record<string, number> },
+>(
+  columns: EntitlementColumn[],
+  rows: T[]
+) =>
+  columns.filter((column) =>
+    rows.some((row) => Number(row.entitlementCounts[column.key] || 0) > 0)
+  );
+
 export default function LeaveManagementReportPage() {
   // Stores
   const {
@@ -427,8 +437,6 @@ export default function LeaveManagementReportPage() {
     employeeName: true,
     department: true,
     division: true,
-    applications: true,
-    totalDays: true,
   });
   const [visibleStatusColumns, setVisibleStatusColumns] = useState({
     status: true,
@@ -955,7 +963,7 @@ export default function LeaveManagementReportPage() {
           'Total Days': item.total_days,
         };
 
-        entitlementColumns.forEach((column) => {
+        statusEntitlementColumns.forEach((column) => {
           row[formatLeaveColumnLabel(column.name)] =
             item.entitlementCounts[column.key] || 0;
         });
@@ -988,7 +996,7 @@ export default function LeaveManagementReportPage() {
           'Total Days': item.total_days,
         };
 
-        entitlementColumns.forEach((column) => {
+        departmentEntitlementColumns.forEach((column) => {
           row[formatLeaveColumnLabel(column.name)] =
             item.entitlementCounts[column.key] || 0;
         });
@@ -1003,7 +1011,7 @@ export default function LeaveManagementReportPage() {
           'Total Days': item.total_days,
         };
 
-        entitlementColumns.forEach((column) => {
+        divisionEntitlementColumns.forEach((column) => {
           row[formatLeaveColumnLabel(column.name)] =
             item.entitlementCounts[column.key] || 0;
         });
@@ -1017,8 +1025,6 @@ export default function LeaveManagementReportPage() {
           'Employee Name': item.employee_name,
           Department: item.department_name || '-',
           Division: item.division_name || '-',
-          Applications: item.total_applications,
-          'Total Days': item.total_days,
         };
 
         entitlementColumns.forEach((column) => {
@@ -1361,6 +1367,21 @@ export default function LeaveManagementReportPage() {
     );
   }, [divisionRows, divisionSearchTerm]);
 
+  const statusEntitlementColumns = useMemo(
+    () => getApplicableEntitlementColumns(entitlementColumns, statusRows),
+    [entitlementColumns, statusRows]
+  );
+
+  const departmentEntitlementColumns = useMemo(
+    () => getApplicableEntitlementColumns(entitlementColumns, departmentRows),
+    [departmentRows, entitlementColumns]
+  );
+
+  const divisionEntitlementColumns = useMemo(
+    () => getApplicableEntitlementColumns(entitlementColumns, divisionRows),
+    [divisionRows, entitlementColumns]
+  );
+
   const branchRows = useMemo(() => {
     return (reportData?.summary.by_branch || []).map((item, index) => {
       const breakdown =
@@ -1604,14 +1625,16 @@ export default function LeaveManagementReportPage() {
 
   const visibleStatusEntitlementColumns = useMemo(
     () =>
-      entitlementColumns.filter((column) => !hiddenStatusEntitlementColumns[column.key]),
-    [entitlementColumns, hiddenStatusEntitlementColumns]
+      statusEntitlementColumns.filter((column) => !hiddenStatusEntitlementColumns[column.key]),
+    [hiddenStatusEntitlementColumns, statusEntitlementColumns]
   );
 
   const visibleDepartmentEntitlementColumns = useMemo(
     () =>
-      entitlementColumns.filter((column) => !hiddenDepartmentEntitlementColumns[column.key]),
-    [entitlementColumns, hiddenDepartmentEntitlementColumns]
+      departmentEntitlementColumns.filter(
+        (column) => !hiddenDepartmentEntitlementColumns[column.key]
+      ),
+    [departmentEntitlementColumns, hiddenDepartmentEntitlementColumns]
   );
 
   const detailsTableColumns = useMemo(
@@ -1637,8 +1660,10 @@ export default function LeaveManagementReportPage() {
 
   const visibleDivisionEntitlementColumns = useMemo(
     () =>
-      entitlementColumns.filter((column) => !hiddenDivisionEntitlementColumns[column.key]),
-    [entitlementColumns, hiddenDivisionEntitlementColumns]
+      divisionEntitlementColumns.filter(
+        (column) => !hiddenDivisionEntitlementColumns[column.key]
+      ),
+    [divisionEntitlementColumns, hiddenDivisionEntitlementColumns]
   );
 
   const employeeTableColumns = useMemo(
@@ -1647,8 +1672,6 @@ export default function LeaveManagementReportPage() {
       { key: 'employeeName', width: 220, visible: visibleEmployeeColumns.employeeName },
       { key: 'department', width: 180, visible: visibleEmployeeColumns.department },
       { key: 'division', width: 180, visible: visibleEmployeeColumns.division },
-      { key: 'applications', width: 120, visible: visibleEmployeeColumns.applications },
-      { key: 'totalDays', width: 120, visible: visibleEmployeeColumns.totalDays },
       ...visibleEmployeeEntitlementColumns.map((column) => ({
         key: `entitlement-${column.key}`,
         width: 140,
@@ -2757,12 +2780,12 @@ export default function LeaveManagementReportPage() {
                                   <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                                     Leave Type Columns
                                   </p>
-                                  {entitlementColumns.length === 0 ? (
+                                  {statusEntitlementColumns.length === 0 ? (
                                     <p className="text-xs text-slate-500">
                                       No leave type columns available
                                     </p>
                                   ) : (
-                                    entitlementColumns.map((column) => (
+                                    statusEntitlementColumns.map((column) => (
                                       <label
                                         key={column.key}
                                         className="flex cursor-pointer items-center gap-2"
@@ -3208,12 +3231,12 @@ export default function LeaveManagementReportPage() {
                                   <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                                     Leave Type Columns
                                   </p>
-                                  {entitlementColumns.length === 0 ? (
+                                  {departmentEntitlementColumns.length === 0 ? (
                                     <p className="text-xs text-slate-500">
                                       No leave type columns available
                                     </p>
                                   ) : (
-                                    entitlementColumns.map((column) => (
+                                    departmentEntitlementColumns.map((column) => (
                                       <label
                                         key={column.key}
                                         className="flex cursor-pointer items-center gap-2"
@@ -3475,12 +3498,12 @@ export default function LeaveManagementReportPage() {
                                   <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                                     Leave Type Columns
                                   </p>
-                                  {entitlementColumns.length === 0 ? (
+                                  {divisionEntitlementColumns.length === 0 ? (
                                     <p className="text-xs text-slate-500">
                                       No leave type columns available
                                     </p>
                                   ) : (
-                                    entitlementColumns.map((column) => (
+                                    divisionEntitlementColumns.map((column) => (
                                       <label
                                         key={column.key}
                                         className="flex cursor-pointer items-center gap-2"
@@ -3844,16 +3867,6 @@ export default function LeaveManagementReportPage() {
                                   Division
                                 </th>
                               )}
-                              {visibleEmployeeColumns.applications && (
-                                <th className="h-10 px-2 text-center align-middle font-medium text-muted-foreground">
-                                  Applications
-                                </th>
-                              )}
-                              {visibleEmployeeColumns.totalDays && (
-                                <th className="h-10 px-2 text-center align-middle font-medium text-muted-foreground">
-                                  Total Days
-                                </th>
-                              )}
                               {visibleEmployeeEntitlementColumns.map((column) => (
                                 <th
                                   key={column.key}
@@ -3937,16 +3950,6 @@ export default function LeaveManagementReportPage() {
                                 {visibleEmployeeColumns.division && (
                                   <td className="border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
                                     {item.division_name || '-'}
-                                  </td>
-                                )}
-                                {visibleEmployeeColumns.applications && (
-                                  <td className="border-b border-slate-200 p-2 text-center align-middle">
-                                    {item.total_applications}
-                                  </td>
-                                )}
-                                {visibleEmployeeColumns.totalDays && (
-                                  <td className="border-b border-slate-200 p-2 text-center align-middle">
-                                    {item.total_days}
                                   </td>
                                 )}
                                 {visibleEmployeeEntitlementColumns.map((column) => {
