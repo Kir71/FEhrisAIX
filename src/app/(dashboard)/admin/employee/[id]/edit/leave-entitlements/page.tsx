@@ -32,12 +32,27 @@ export default function EditLeaveBalancePage() {
     loading: entitlementsLoading,
   } = useLeaveEntitlementStore();
 
-  const { completeProfile } = useEmployeeStore();
+  const { completeProfile, getEmployeeCompleteProfile } = useEmployeeStore();
 
   const [leaveBalances, setLeaveBalances] = useState<Record<number, string>>(
     {}
   );
   const [submitting, setSubmitting] = useState(false);
+  const employeeGenderId = completeProfile?.personalInfo?.gender_id;
+  const employeeMaritalStatusId = completeProfile?.personalInfo?.marital_status_id;
+
+  const getEntitlementMetaByCode = (leaveTypeCode: string) =>
+    selectedEntitlement?.entitlements_array?.find(
+      (item) => item.leave_type_code === leaveTypeCode
+    ) as
+      | {
+          is_gender_eligible?: boolean;
+          gender_restriction_reason?: string;
+          is_consecutive?: boolean;
+          requires_consecutive_days?: boolean;
+          max_consecutive_days?: number;
+        }
+      | undefined;
 
   // Reset selected entitlement when component mounts or employee ID changes
   useEffect(() => {
@@ -45,16 +60,21 @@ export default function EditLeaveBalancePage() {
     setLeaveBalances({});
   }, [employeeId, resetSelectedEntitlement]);
 
-  // Fetch leave types and entitlement
-  // Fetch leave types and entitlement
+  // Fetch leave types and employee profile for the selected employee
   useEffect(() => {
     getAllLeaveTypes();
+    if (employeeId) {
+      getEmployeeCompleteProfile(employeeId);
+    }
+  }, [getAllLeaveTypes, getEmployeeCompleteProfile, employeeId]);
 
+  // Fetch entitlement once year is available from employee profile
+  useEffect(() => {
     if (completeProfile?.leaveEntitlements?.[0]?.year) {
       const currentYear = completeProfile.leaveEntitlements[0].year;
       getLeaveEntitlementById(employeeId, currentYear);
     }
-  }, [getAllLeaveTypes, getLeaveEntitlementById, employeeId, completeProfile]);
+  }, [getLeaveEntitlementById, employeeId, completeProfile]);
 
   // Populate form when data is available
   useEffect(() => {
@@ -62,10 +82,40 @@ export default function EditLeaveBalancePage() {
       //console.log("selectedEntitlement", selectedEntitlement)
       const balances: Record<number, string> = {};
 
-      leaveTypes.forEach((leaveType) => {
+      activeLeaveTypes.forEach((leaveType) => {
+        const entitlementMeta = getEntitlementMetaByCode(leaveType.code);
         const entitlement = selectedEntitlement.entitlements[leaveType.code];
+        const isGenderEligible =
+          entitlementMeta?.is_gender_eligible ??
+          (leaveType as { is_gender_eligible?: boolean }).is_gender_eligible ??
+          true;
+        const isConsecutive = Boolean(
+          entitlementMeta?.is_consecutive ??
+            entitlementMeta?.requires_consecutive_days ??
+            (leaveType as { is_consecutive?: boolean; requires_consecutive_days?: boolean })
+              .is_consecutive ??
+            (leaveType as { is_consecutive?: boolean; requires_consecutive_days?: boolean })
+              .requires_consecutive_days
+        );
+
+        if (!isGenderEligible) {
+          balances[leaveType.id] = '0';
+          return;
+        }
+
         if (entitlement) {
-          balances[leaveType.id] = entitlement.entitled_days.toString();
+          const parsedEntitledDays = Number(entitlement.entitled_days || 0);
+          if (isConsecutive) {
+            const maxDays = Number(
+              entitlementMeta?.max_consecutive_days ?? leaveType.max_consecutive_days ?? 0
+            );
+            balances[leaveType.id] = String(
+              Math.min(Math.max(parsedEntitledDays, 0), maxDays)
+            );
+            return;
+          }
+
+          balances[leaveType.id] = String(Math.max(parsedEntitledDays, 0));
         }
       });
 
@@ -95,10 +145,53 @@ export default function EditLeaveBalancePage() {
     try {
       const entitlementsPayload: Record<string, number> = {};
 
-      leaveTypes.forEach((leaveType) => {
+      activeLeaveTypes.forEach((leaveType) => {
+        const entitlementMeta = getEntitlementMetaByCode(leaveType.code);
+        const isGenderEligible =
+          entitlementMeta?.is_gender_eligible ??
+          (leaveType as { is_gender_eligible?: boolean }).is_gender_eligible ??
+          true;
+        const restrictionReason =
+          entitlementMeta?.gender_restriction_reason ||
+          (leaveType as { gender_restriction_reason?: string }).gender_restriction_reason ||
+          `Leave type ${leaveType.code} is not eligible for this employee.`;
+
+        if (!isGenderEligible) {
+          const attemptedDays = Number.parseFloat(leaveBalances[leaveType.id] || '0');
+          if (!Number.isNaN(attemptedDays) && attemptedDays > 0) {
+            toast.error('Validation Error', { description: restrictionReason });
+            throw new Error('GENDER_ELIGIBILITY_BLOCKED');
+          }
+          return;
+        }
+
+        const isConsecutive = Boolean(
+          entitlementMeta?.is_consecutive ??
+            entitlementMeta?.requires_consecutive_days ??
+            (leaveType as { is_consecutive?: boolean; requires_consecutive_days?: boolean })
+              .is_consecutive ??
+            (leaveType as { is_consecutive?: boolean; requires_consecutive_days?: boolean })
+              .requires_consecutive_days
+        );
+
         const days = leaveBalances[leaveType.id];
         if (days && days.trim() !== '') {
-          entitlementsPayload[leaveType.code] = Number.parseFloat(days);
+          const parsed = Number.parseFloat(days);
+          if (Number.isNaN(parsed)) return;
+
+          if (isConsecutive) {
+            const maxDays = Number(
+              entitlementMeta?.max_consecutive_days ??
+                leaveType.max_consecutive_days ??
+                0
+            );
+            entitlementsPayload[leaveType.code] = Math.min(
+              Math.max(parsed, 0),
+              maxDays
+            );
+          } else {
+            entitlementsPayload[leaveType.code] = parsed;
+          }
         }
       });
 
@@ -123,6 +216,9 @@ export default function EditLeaveBalancePage() {
         });
       }
     } catch (error) {
+      if (error instanceof Error && error.message === 'GENDER_ELIGIBILITY_BLOCKED') {
+        return;
+      }
       toast.error('Error', {
         description: 'An unexpected error occurred.',
       });
@@ -144,7 +240,62 @@ export default function EditLeaveBalancePage() {
     );
   }
 
-  const activeLeaveTypes = leaveTypes.filter((lt) => lt.is_active);
+  const activeLeaveTypes = leaveTypes.filter((lt) => {
+    if (!lt.is_active) return false;
+
+    // Hide leave type if backend sets gender restriction and it does not match employee gender.
+    const leaveTypeGenderFlag = (lt as { is_gender?: number | null }).is_gender;
+    if (
+      leaveTypeGenderFlag !== null &&
+      leaveTypeGenderFlag !== undefined &&
+      employeeGenderId !== null &&
+      employeeGenderId !== undefined &&
+      leaveTypeGenderFlag !== employeeGenderId
+    ) {
+      return false;
+    }
+
+    // Hide leave type when backend marital restriction exists and does not match employee marital status.
+    // Example: MAR may return `is_married=false` (single only) in employee-context responses.
+    const leaveTypeMarriedFlag = (lt as { is_married?: boolean | null }).is_married;
+    if (
+      leaveTypeMarriedFlag !== null &&
+      leaveTypeMarriedFlag !== undefined &&
+      employeeMaritalStatusId !== null &&
+      employeeMaritalStatusId !== undefined
+    ) {
+      const isEmployeeMarried = employeeMaritalStatusId === 2;
+      if (leaveTypeMarriedFlag !== isEmployeeMarried) {
+        return false;
+      }
+    }
+
+    const entitlementMeta = getEntitlementMetaByCode(lt.code);
+
+    // Hide HAJ only when employee-context hajj eligibility explicitly says false.
+    // Prefer entitlement meta flag; fallback to leave-type flag only when meta is absent.
+    if (lt.code === 'HAJ') {
+      const entitlementHajjFlag = (
+        entitlementMeta as { is_hajj?: boolean | null } | undefined
+      )?.is_hajj;
+      const leaveTypeHajjFlag = (lt as { is_hajj?: boolean | null }).is_hajj;
+      const effectiveHajjFlag =
+        entitlementHajjFlag !== undefined && entitlementHajjFlag !== null
+          ? entitlementHajjFlag
+          : leaveTypeHajjFlag;
+
+      if (effectiveHajjFlag === false) {
+        return false;
+      }
+    }
+
+    const isGenderEligible =
+      entitlementMeta?.is_gender_eligible ??
+      (lt as { is_gender_eligible?: boolean }).is_gender_eligible ??
+      true;
+    if (!isGenderEligible) return false;
+    return true;
+  });
 
   return (
     <div className="min-h-screen bg-background">
@@ -184,32 +335,94 @@ export default function EditLeaveBalancePage() {
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {activeLeaveTypes.map((leaveType) => (
-                    <div
-                      key={leaveType.id}
-                      className="flex items-center gap-4 p-3 bg-white rounded-lg border"
-                    >
-                      <div className="flex-1">
-                        <Label className="text-sm font-medium text-gray-900">
-                          {leaveType.description}
-                        </Label>
-                        <p className="text-xs text-gray-500 mt-0.5">
-                          {leaveType.is_paid ? 'Paid' : 'Unpaid'} • Code:{' '}
-                          {leaveType.code}
-                        </p>
-                      </div>
-                      <div className="w-24">
-                        <Input
-                          type="number"
-                          min="0"
-                          placeholder="Days"
-                          className="h-8 text-sm px-3"
-                          value={leaveBalances[leaveType.id] || ''}
-                          onChange={(e) =>
-                            handleInputChange(leaveType.id, e.target.value)
-                          }
-                        />
-                      </div>
-                    </div>
+                    (() => {
+                      const entitlementMeta = getEntitlementMetaByCode(leaveType.code);
+                      const isConsecutive = Boolean(
+                        entitlementMeta?.is_consecutive ??
+                          entitlementMeta?.requires_consecutive_days ??
+                          (leaveType as {
+                            is_consecutive?: boolean;
+                            requires_consecutive_days?: boolean;
+                          }).is_consecutive ??
+                          (leaveType as {
+                            is_consecutive?: boolean;
+                            requires_consecutive_days?: boolean;
+                          }).requires_consecutive_days
+                      );
+                      const isGenderEligible =
+                        entitlementMeta?.is_gender_eligible ??
+                        (leaveType as { is_gender_eligible?: boolean }).is_gender_eligible ??
+                        true;
+                      const restrictionReason =
+                        entitlementMeta?.gender_restriction_reason ||
+                        (leaveType as { gender_restriction_reason?: string }).gender_restriction_reason ||
+                        'Not eligible for this employee';
+                      const maxDays = Number(
+                        entitlementMeta?.max_consecutive_days ??
+                          leaveType.max_consecutive_days ??
+                          0
+                      );
+
+                      return (
+                        <div
+                          key={leaveType.id}
+                          className="flex items-center gap-4 p-3 bg-white rounded-lg border"
+                        >
+                          <div className="flex-1">
+                            <Label className="text-sm font-medium text-gray-900">
+                              {leaveType.description}
+                            </Label>
+                            <p className="text-xs text-gray-500 mt-0.5">
+                              {leaveType.is_paid ? 'Paid' : 'Unpaid'} • Code:{' '}
+                              {leaveType.code}
+                            </p>
+                            {isConsecutive && (
+                              <p className="text-xs text-amber-700 mt-1">
+                                Max allowed: {maxDays} day{maxDays === 1 ? '' : 's'}.
+                              </p>
+                            )}
+                            {!isGenderEligible && (
+                              <p className="text-xs text-red-600 mt-1">
+                                {restrictionReason}
+                              </p>
+                            )}
+                          </div>
+                          <div className="w-24">
+                            <Input
+                              type="number"
+                              min="0"
+                              max={isConsecutive ? maxDays : undefined}
+                              placeholder="Days"
+                              className="h-8 text-sm px-3"
+                              value={leaveBalances[leaveType.id] || ''}
+                              onChange={(e) => {
+                                if (!isGenderEligible) {
+                                  handleInputChange(leaveType.id, '0');
+                                  return;
+                                }
+
+                                if (!isConsecutive) {
+                                  handleInputChange(leaveType.id, e.target.value);
+                                  return;
+                                }
+
+                                const nextValue = e.target.value;
+                                if (nextValue === '') {
+                                  handleInputChange(leaveType.id, '');
+                                  return;
+                                }
+
+                                const parsed = Number.parseFloat(nextValue);
+                                if (Number.isNaN(parsed)) return;
+                                const clamped = Math.min(Math.max(parsed, 0), maxDays);
+                                handleInputChange(leaveType.id, String(clamped));
+                              }}
+                              disabled={!isGenderEligible}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })()
                   ))}
                 </div>
               )}

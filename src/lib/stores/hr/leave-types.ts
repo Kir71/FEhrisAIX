@@ -13,6 +13,8 @@ interface LeaveType {
   code: string;
   description: string;
   is_paid: boolean;
+  is_consecutive?: boolean;
+  requires_consecutive_days?: boolean;
   max_consecutive_days: number;
   requires_medical_cert: boolean;
   is_active: boolean;
@@ -50,6 +52,8 @@ interface UpdateLeaveTypePayload {
   code?: string;
   description?: string;
   is_paid?: boolean;
+  is_consecutive?: boolean;
+  requires_consecutive_days?: boolean;
   max_consecutive_days?: number;
   requires_medical_cert?: boolean;
   is_active?: boolean;
@@ -86,8 +90,15 @@ export const useLeaveTypeStore = create<LeaveTypeState>((set, get) => ({
       const response = await getAllLeaveTypes();
       if (response.ok) {
         const fullResponse = response.data as LeaveTypeListObject;
+        const normalizedLeaveTypes = fullResponse.data.leaveTypes.map((item) => ({
+          ...item,
+          is_consecutive:
+            item.is_consecutive ??
+            item.requires_consecutive_days ??
+            (item.max_consecutive_days || 0) > 0,
+        }));
         set({
-          leaveTypes: fullResponse.data.leaveTypes,
+          leaveTypes: normalizedLeaveTypes,
           loading: false,
         });
       } else {
@@ -111,8 +122,16 @@ export const useLeaveTypeStore = create<LeaveTypeState>((set, get) => ({
       const response = await getLeaveTypeById(id);
       if (response.ok) {
         const fullResponse = response.data as LeaveTypeDetailObject;
+        const leaveType = fullResponse.data.leaveType;
+        const normalizedLeaveType = {
+          ...leaveType,
+          is_consecutive:
+            leaveType.is_consecutive ??
+            leaveType.requires_consecutive_days ??
+            (leaveType.max_consecutive_days || 0) > 0,
+        };
         set({
-          selectedLeaveType: fullResponse.data.leaveType,
+          selectedLeaveType: normalizedLeaveType,
           loading: false,
         });
       } else {

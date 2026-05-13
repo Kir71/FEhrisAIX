@@ -82,27 +82,6 @@ export default function LeaveRequestPage() {
   const [isUploading, setIsUploading] = useState(false);
   const [generatedDocumentNo, setGeneratedDocumentNo] = useState<string>('');
 
-  // Add a helper to get the selected leave type code
-  const getSelectedLeaveTypeCode = () => {
-    const selectedLeave = availableLeaveTypes.find(
-      (leave) => leave.leave_type_name === selectedLeaveType
-    );
-    return selectedLeave?.leave_type_code || '';
-  };
-
-  // Leave types that use consecutive calendar days (including weekends/holidays)
-  const LEAVE_TYPES_CONSECUTIVE_DAYS = [3, 5, 6, 8, 10, 11];
-  // 3: Compassionate Leave
-  // 5: Hajj Leave
-  // 6: Hospitalization Leave
-  // 8: Marriage Leave
-  // 10: Maternity Leave
-  // 11: Paternity Leave
-
-  const usesConsecutiveDays = (leaveTypeId: number): boolean => {
-    return LEAVE_TYPES_CONSECUTIVE_DAYS.includes(leaveTypeId);
-  };
-
   // Leave types that require document attachment
   const LEAVE_TYPES_REQUIRING_DOCUMENT = [3, 5, 6, 7, 8, 9, 10, 11];
   // 3: Compassionate Leave
@@ -367,7 +346,7 @@ export default function LeaveRequestPage() {
       let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
 
       // If leave type uses consecutive days, skip API call
-      if (usesConsecutiveDays(selectedLeaveTypeId)) {
+      if (isConsecutiveLeave) {
         if (leaveDuration === 'half_day_am' || leaveDuration === 'half_day_pm') {
           diffDays = diffDays * 0.5;
         }
@@ -418,6 +397,35 @@ export default function LeaveRequestPage() {
   const availableLeaveTypes =
     completeProfile?.availableLeaveTypes?.leave_types_array || [];
 
+  const selectedLeaveTypeData = availableLeaveTypes.find(
+    (leave) => leave.leave_type_id === selectedLeaveTypeId
+  );
+
+  const isConsecutiveLeave = Boolean(
+    selectedLeaveTypeData &&
+      (
+        (selectedLeaveTypeData as { is_consecutive?: boolean }).is_consecutive ??
+        selectedLeaveTypeData.max_consecutive_days > 0
+      )
+  );
+
+  const consecutiveDaysLimit = selectedLeaveTypeData?.max_consecutive_days || 0;
+
+  const getAutoEndDateForConsecutive = (
+    startDateValue: string,
+    maxConsecutiveDays: number
+  ) => {
+    if (!startDateValue || maxConsecutiveDays <= 0) return '';
+    const start = new Date(startDateValue);
+    start.setDate(start.getDate() + maxConsecutiveDays - 1);
+    return start.toISOString().split('T')[0];
+  };
+
+  // Add a helper to get the selected leave type code
+  const getSelectedLeaveTypeCode = () => {
+    return selectedLeaveTypeData?.leave_type_code || '';
+  };
+
   const backupPersonOptions = employees.map((emp) => ({
     value: emp.id,
     label: `${emp.first_name} ${emp.last_name}`,
@@ -439,6 +447,21 @@ export default function LeaveRequestPage() {
 
   const approverName =
     completeProfile?.employmentInfo?.manager_name || 'Not assigned';
+
+  useEffect(() => {
+    if (!startDate) return;
+    if (!isConsecutiveLeave) return;
+    if (consecutiveDaysLimit <= 0) return;
+
+    const autoEndDate = getAutoEndDateForConsecutive(startDate, consecutiveDaysLimit);
+    if (autoEndDate && endDate !== autoEndDate) {
+      setEndDate(autoEndDate);
+    }
+
+    if (leaveDuration !== 'full_day') {
+      setLeaveDuration('full_day');
+    }
+  }, [startDate, isConsecutiveLeave, consecutiveDaysLimit, endDate, leaveDuration]);
 
   const handleFileUpload = async (selectedFile: File) => {
     if (!startDate || !endDate) {
@@ -515,6 +538,25 @@ export default function LeaveRequestPage() {
                                 onSelect={() => {
                                   setSelectedLeaveType(leave.leave_type_name);
                                   setSelectedLeaveTypeId(leave.leave_type_id);
+                                  const leaveIsConsecutive = Boolean(
+                                    (
+                                      leave as {
+                                        is_consecutive?: boolean;
+                                        max_consecutive_days?: number;
+                                      }
+                                    ).is_consecutive ?? (leave.max_consecutive_days || 0) > 0
+                                  );
+                                  if (leaveIsConsecutive) {
+                                    setLeaveDuration('full_day');
+                                    if (startDate && (leave.max_consecutive_days || 0) > 0) {
+                                      setEndDate(
+                                        getAutoEndDateForConsecutive(
+                                          startDate,
+                                          leave.max_consecutive_days || 0
+                                        )
+                                      );
+                                    }
+                                  }
                                   setOpenLeaveType(false);
                                 }}
                               >
@@ -559,7 +601,18 @@ export default function LeaveRequestPage() {
                         id="startDate"
                         type="date"
                         value={startDate}
-                        onChange={(e) => setStartDate(e.target.value)}
+                        onChange={(e) => {
+                          const nextStartDate = e.target.value;
+                          setStartDate(nextStartDate);
+                          if (isConsecutiveLeave && consecutiveDaysLimit > 0) {
+                            setEndDate(
+                              getAutoEndDateForConsecutive(
+                                nextStartDate,
+                                consecutiveDaysLimit
+                              )
+                            );
+                          }
+                        }}
                         required
                         className="pl-10"
                       />
@@ -576,6 +629,7 @@ export default function LeaveRequestPage() {
                         onChange={(e) => setEndDate(e.target.value)}
                         required
                         min={startDate}
+                        disabled={isConsecutiveLeave}
                         className="pl-10"
                       />
                       <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
@@ -599,7 +653,7 @@ export default function LeaveRequestPage() {
                       variant={leaveDuration === 'half_day_am' ? 'default' : 'outline'}
                       className={`flex-1 ${leaveDuration === 'half_day_am' ? 'bg-blue-600 text-white hover:bg-blue-700' : ''}`}
                       onClick={() => setLeaveDuration('half_day_am')}
-                      disabled={!startDate || !endDate || startDate !== endDate}
+                      disabled={isConsecutiveLeave || !startDate || !endDate || startDate !== endDate}
                     >
                       Half Day A.M.
                     </Button>
@@ -608,11 +662,16 @@ export default function LeaveRequestPage() {
                       variant={leaveDuration === 'half_day_pm' ? 'default' : 'outline'}
                       className={`flex-1 ${leaveDuration === 'half_day_pm' ? 'bg-blue-600 text-white hover:bg-blue-700' : ''}`}
                       onClick={() => setLeaveDuration('half_day_pm')}
-                      disabled={!startDate || !endDate || startDate !== endDate}
+                      disabled={isConsecutiveLeave || !startDate || !endDate || startDate !== endDate}
                     >
                       Half Day P.M.
                     </Button>
                   </div>
+                  {isConsecutiveLeave && (
+                    <p className="text-xs text-muted-foreground">
+                      End date is auto-filled and half day is disabled for consecutive leave.
+                    </p>
+                  )}
                   {startDate && endDate && startDate !== endDate && (
                     <p className="text-xs text-muted-foreground">
                       Half day options are only available for single day leave
@@ -630,7 +689,7 @@ export default function LeaveRequestPage() {
                       readOnly
                       className="bg-gray-50"
                     />
-                    {usesConsecutiveDays(selectedLeaveTypeId) && (
+                    {isConsecutiveLeave && (
                       <p className="text-xs text-muted-foreground">
                         * Includes weekends and public holidays (consecutive days)
                       </p>
