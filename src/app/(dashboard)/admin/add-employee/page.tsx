@@ -153,25 +153,26 @@ export default function AddEmployeePage() {
 
   // ── Refs for section elements ─────────────────────────────────────────────────
   const sectionRefs = useRef<Partial<Record<SectionKey, HTMLDivElement>>>({});
+  const stickyNavRef = useRef<HTMLDivElement | null>(null);
   const step3Ref = useRef<HTMLDivElement | null>(null);
 
   // ── Auto-highlight active tab on scroll ──────────────────────────────────────
-  const HEADER_OFFSET = 120;
-
   useEffect(() => {
     if (activeTab !== 'manual') return;
 
     const handleScroll = () => {
-      const scrollPosition = window.scrollY + HEADER_OFFSET;
+      const navBottom = stickyNavRef.current?.getBoundingClientRect().bottom ?? 120;
+      const threshold = navBottom + 8;
       const keys = MANUAL_SECTIONS.map((s) => s.key);
 
       for (let i = keys.length - 1; i >= 0; i--) {
-        const el = sectionRefs.current[keys[i]];
-        if (el && el.offsetTop <= scrollPosition) {
+        const el = document.getElementById(keys[i]);
+        if (el && el.getBoundingClientRect().top <= threshold) {
           setActiveSection(keys[i]);
-          break;
+          return;
         }
       }
+      setActiveSection('employment');
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -180,10 +181,12 @@ export default function AddEmployeePage() {
 
   // ── Scroll-to-section on tab click ───────────────────────────────────────────
   const scrollToSection = (key: SectionKey) => {
-    const el = sectionRefs.current[key];
+    const el = document.getElementById(key);
     if (!el) return;
     setActiveSection(key);
-    el.scrollIntoView({ behavior: 'smooth' });
+    const navBottom = stickyNavRef.current?.getBoundingClientRect().bottom ?? 120;
+    const elementTop = el.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: elementTop - navBottom - 8, behavior: 'smooth' });
   };
 
   // ── Popover helpers ───────────────────────────────────────────────────────────
@@ -897,7 +900,7 @@ export default function AddEmployeePage() {
       <div className="border border-slate-200 bg-white rounded-lg overflow-clip">
 
         {/* ── Sticky Tabs Navigation ── */}
-        <div className="sticky top-14 z-20 bg-white border-b border-slate-200">
+        <div ref={stickyNavRef} className="sticky top-14 z-20 bg-white border-b border-slate-200">
           <div className="flex">
             {(['ocr', 'manual'] as const).map((tab) => (
               <button
