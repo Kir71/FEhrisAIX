@@ -155,12 +155,15 @@ export default function AddEmployeePage() {
   const sectionRefs = useRef<Partial<Record<SectionKey, HTMLDivElement>>>({});
   const stickyNavRef = useRef<HTMLDivElement | null>(null);
   const step3Ref = useRef<HTMLDivElement | null>(null);
+  const isProgrammaticScroll = useRef(false);
+  const programmaticScrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Auto-highlight active tab on scroll ──────────────────────────────────────
   useEffect(() => {
     if (activeTab !== 'manual') return;
 
     const handleScroll = () => {
+      if (isProgrammaticScroll.current) return;
       const navBottom = stickyNavRef.current?.getBoundingClientRect().bottom ?? 120;
       const threshold = navBottom + 8;
       const keys = MANUAL_SECTIONS.map((s) => s.key);
@@ -184,6 +187,11 @@ export default function AddEmployeePage() {
     const el = document.getElementById(key);
     if (!el) return;
     setActiveSection(key);
+    isProgrammaticScroll.current = true;
+    if (programmaticScrollTimer.current) clearTimeout(programmaticScrollTimer.current);
+    programmaticScrollTimer.current = setTimeout(() => {
+      isProgrammaticScroll.current = false;
+    }, 800);
     const navBottom = stickyNavRef.current?.getBoundingClientRect().bottom ?? 120;
     const elementTop = el.getBoundingClientRect().top + window.scrollY;
     window.scrollTo({ top: elementTop - navBottom - 8, behavior: 'smooth' });
