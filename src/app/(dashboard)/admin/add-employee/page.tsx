@@ -920,7 +920,9 @@ export default function AddEmployeePage() {
 
           {activeTab === 'manual' && (
             <div className="flex gap-0 overflow-x-auto border-t border-slate-200 bg-slate-50">
-              {MANUAL_SECTIONS.map(({ key }) => (
+              {MANUAL_SECTIONS.filter(({ key }) =>
+                ['employment', 'personal'].includes(key) || ocrExtractedData !== null
+              ).map(({ key }) => (
                 <button
                   key={key}
                   type="button"
@@ -1035,7 +1037,7 @@ export default function AddEmployeePage() {
               </div>
 
               {/* ── Address ── */}
-              <div id="address" ref={setSectionRef('address')} className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]">
+              {ocrExtractedData && (<div id="address" ref={setSectionRef('address')} className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]">
                 <div className="pr-4">
                   <h2 className="text-lg font-semibold text-slate-900 mb-2">Address</h2>
                   <p className="text-sm text-slate-600">Residential address and location details.</p>
@@ -1050,10 +1052,10 @@ export default function AddEmployeePage() {
                     <div className="space-y-2"><Label htmlFor="postcode">Postcode</Label><Input id="postcode" className="w-full h-8 text-sm px-3" value={currentEmployee.postcode || ''} onChange={(e) => updateCurrentEmployee({ postcode: e.target.value })} placeholder="Enter postcode" /></div>
                   </div>
                 </div>
-              </div>
+              </div>)}
 
               {/* ── Career History ── */}
-              <div id="career" ref={setSectionRef('career')} className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]">
+              {ocrExtractedData && (<div id="career" ref={setSectionRef('career')} className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]">
                 <div className="pr-4">
                   <h2 className="text-lg font-semibold text-slate-900 mb-2">Career History</h2>
                   <p className="text-sm text-slate-600">Previous employment and work experience.</p>
@@ -1168,10 +1170,10 @@ export default function AddEmployeePage() {
                     <p className="text-sm text-slate-400 text-center py-4">No career history added yet.</p>
                   )}
                 </div>
-              </div>
+              </div>)}
 
               {/* ── Education ── */}
-              <div id="education" ref={setSectionRef('education')} className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]">
+              {ocrExtractedData && (<div id="education" ref={setSectionRef('education')} className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]">
                 <div className="pr-4">
                   <h2 className="text-lg font-semibold text-slate-900 mb-2">Education</h2>
                   <p className="text-sm text-slate-600">Academic qualifications and certifications.</p>
@@ -1275,10 +1277,10 @@ export default function AddEmployeePage() {
                     <p className="text-sm text-slate-400 text-center py-4">No education history added yet.</p>
                   )}
                 </div>
-              </div>
+              </div>)}
 
               {/* ── Family Members ── */}
-              <div id="family" ref={setSectionRef('family')} className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]">
+              {ocrExtractedData && (<div id="family" ref={setSectionRef('family')} className="p-6 grid grid-cols-3 gap-6 scroll-mt-[90px]">
                 <div className="pr-4">
                   <h2 className="text-lg font-semibold text-slate-900 mb-2">Family Members</h2>
                   <p className="text-sm text-slate-600">Dependants, next of kin and emergency contacts.</p>
@@ -1381,7 +1383,7 @@ export default function AddEmployeePage() {
                     <p className="text-sm text-slate-400 text-center py-4">No family members added yet.</p>
                   )}
                 </div>
-              </div>
+              </div>)}
 
             </div>
           )}
