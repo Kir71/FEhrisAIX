@@ -560,15 +560,15 @@ export default function EmployeeManagementReportPage() {
       if (normalizedSearch) {
         const searchableValues = [
           employee.employee_no,
-          employee.employee_name,
-          employee.first_name,
-          employee.last_name,
-          employee.email,
-          employee.branch_name,
-          employee.department_name,
-          employee.division_name,
-          employee.job_title,
-          employee.manager_name,
+          // employee.employee_name,
+          // employee.first_name,
+          // employee.last_name,
+          // employee.email,
+          // employee.branch_name,
+          // employee.department_name,
+          // employee.division_name,
+          // employee.job_title,
+          // employee.manager_name,
         ]
           .filter(Boolean)
           .map((value) => String(value).toLowerCase());
@@ -2035,7 +2035,7 @@ export default function EmployeeManagementReportPage() {
                   <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
                     <div>
                       <Label className="mb-1.5 block text-sm font-medium text-slate-700">
-                        Employee 
+                        Employee No
                       </Label>
                       <div className="relative">
                         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -2047,7 +2047,7 @@ export default function EmployeeManagementReportPage() {
                               handleSearch();
                             }
                           }}
-                          placeholder="Employee no, name, email..."
+                          placeholder="Employee no"
                           className="h-9 pl-9"
                         />
                       </div>
