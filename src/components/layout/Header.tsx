@@ -134,7 +134,9 @@ export function Header({ title }: HeaderProps) {
     try {
       logout();
       setDropdownOpen(false);
-      router.push('/sso/');
+      window.location.href =
+        process.env.NEXT_PUBLIC_SIGNOUT_URL ||
+        'https://sso.jurunilai.com?signout=Y';
     } catch (error) {
       console.error('Logout failed:', error);
     }
