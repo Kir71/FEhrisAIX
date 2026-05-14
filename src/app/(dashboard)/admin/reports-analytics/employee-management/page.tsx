@@ -77,6 +77,7 @@ type ListingColumn = {
   label: string;
   leaveTypeCode?: string;
   group?: 'Normal' | 'Disabled';
+  isAnnualPart?: 'AL' | 'EL' | 'Total';
 };
 type EmployeeCell = {
   key: string;
@@ -291,6 +292,7 @@ const TAX_COLUMNS = [
 const DISCIPLINE_COLUMNS = [
   { key: 'employee_no', label: 'Emp ID' },
   { key: 'employee_name', label: 'Name' },
+  { key: 'year', label: 'Year' },
   { key: 'total', label: 'Total' },
   ...MONTH_KEYS.flatMap((month) => [
     { key: `${month}_w1`, label: `${month.slice(0, 3).toUpperCase()} W1` },
@@ -392,7 +394,7 @@ const getLeaveColumnLabel = (leaveType: EmployeeManagementLeaveTypeItem) => {
     leaveType.description || leaveType.code
   );
 
-  return `${baseLabel} L. (U / Enti)`;
+  return `${baseLabel}`;
 };
 
 const getEmployeeDisplayName = (employee: EmployeeManagementEmployeeItem) =>
@@ -517,16 +519,51 @@ export default function EmployeeManagementReportPage() {
     return probationEndingSoon.slice(start, start + SPOTLIGHT_PAGE_SIZE);
   }, [probationEndingSoon, spotlightPages.probation]);
   const leaveColumns = useMemo<ListingColumn[]>(
-    () => [
-      ...LEAVE_STATIC_COLUMNS,
-      ...(report?.leave_types || []).map((leaveType) => ({
-        key: buildLeaveColumnKey(leaveType.code),
-        label: getLeaveColumnLabel(leaveType),
-        leaveTypeCode: normalizeLeaveTypeCode(leaveType.code),
-      })),
-    ],
+    () => {
+      const dynamicLeaveColumns: ListingColumn[] = (report?.leave_types || []).map((leaveType) => {
+        const normalizedCode = normalizeLeaveTypeCode(leaveType.code);
+        const key = buildLeaveColumnKey(leaveType.code);
+
+        if (normalizedCode === 'ALL' || normalizedCode === 'AL') {
+          return { key, label: 'AL', leaveTypeCode: normalizedCode, isAnnualPart: 'AL' as const };
+        }
+
+        if (normalizedCode === 'ELL' || normalizedCode === 'EL') {
+          return { key, label: 'EL', leaveTypeCode: normalizedCode, isAnnualPart: 'EL' as const };
+        }
+
+        return {
+          key,
+          label: getLeaveColumnLabel(leaveType),
+          leaveTypeCode: normalizedCode,
+        };
+      });
+
+      const hasAL = dynamicLeaveColumns.some((column) => column.isAnnualPart === 'AL');
+      const hasEL = dynamicLeaveColumns.some((column) => column.isAnnualPart === 'EL');
+
+      if (hasAL && hasEL) {
+        const elIndex = dynamicLeaveColumns.findIndex((column) => column.isAnnualPart === 'EL');
+        dynamicLeaveColumns.splice(elIndex + 1, 0, {
+          key: 'annual_total',
+          label: 'Total',
+          isAnnualPart: 'Total',
+        });
+      }
+
+      return [...LEAVE_STATIC_COLUMNS, ...dynamicLeaveColumns];
+    },
     [report?.leave_types]
   );
+  const orderedLeaveColumns = useMemo<ListingColumn[]>(() => {
+    const staticKeys = new Set<string>(LEAVE_STATIC_COLUMNS.map((column) => column.key));
+    const staticColumns = leaveColumns.filter((column) => staticKeys.has(column.key));
+    const dynamicColumns = leaveColumns.filter((column) => !staticKeys.has(column.key));
+    const annualColumns = dynamicColumns.filter((column) => column.isAnnualPart);
+    const otherLeaveColumns = dynamicColumns.filter((column) => !column.isAnnualPart);
+
+    return [...staticColumns, ...annualColumns, ...otherLeaveColumns];
+  }, [leaveColumns]);
   const taxChildColumnCount = useMemo(
     () =>
       Math.max(
@@ -551,11 +588,11 @@ export default function EmployeeManagementReportPage() {
   const listingColumnLabels = useMemo(
     () => ({
       details: DETAIL_COLUMNS,
-      leave: leaveColumns,
+      leave: orderedLeaveColumns,
       tax: taxColumns,
       discipline: DISCIPLINE_COLUMNS,
     }),
-    [leaveColumns, taxColumns]
+    [orderedLeaveColumns, taxColumns]
   );
   const filteredListingEmployees = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -1033,7 +1070,7 @@ export default function EmployeeManagementReportPage() {
   useEffect(() => {
     setVisibleColumns((prev) => {
       const nextLeaveVisibility = Object.fromEntries(
-        leaveColumns.map((column) => [column.key, prev.leave[column.key] ?? true])
+        orderedLeaveColumns.map((column) => [column.key, prev.leave[column.key] ?? true])
       );
       const currentKeys = Object.keys(prev.leave);
       const nextKeys = Object.keys(nextLeaveVisibility);
@@ -1050,7 +1087,7 @@ export default function EmployeeManagementReportPage() {
         leave: nextLeaveVisibility,
       };
     });
-  }, [leaveColumns]);
+  }, [orderedLeaveColumns]);
 
   useEffect(() => {
     setVisibleColumns((prev) => {
@@ -1073,6 +1110,33 @@ export default function EmployeeManagementReportPage() {
       };
     });
   }, [taxColumns]);
+
+  useEffect(() => {
+    setVisibleColumns((prev) => {
+      const nextDisciplineVisibility = Object.fromEntries(
+        DISCIPLINE_COLUMNS.map((column) => [
+          column.key,
+          prev.discipline[column.key] ?? true,
+        ])
+      );
+      const currentKeys = Object.keys(prev.discipline);
+      const nextKeys = Object.keys(nextDisciplineVisibility);
+      const unchanged =
+        currentKeys.length === nextKeys.length &&
+        nextKeys.every(
+          (key) => prev.discipline[key] === nextDisciplineVisibility[key]
+        );
+
+      if (unchanged) {
+        return prev;
+      }
+
+      return {
+        ...prev,
+        discipline: nextDisciplineVisibility,
+      };
+    });
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -1270,14 +1334,93 @@ export default function EmployeeManagementReportPage() {
       return '-';
     }
 
-    return (
-      employee.leave_summary?.by_code?.[normalizedLeaveTypeCode]?.display ||
-      employee.leave_summary?.items?.find(
-        (item) =>
-          normalizeLeaveTypeCode(item.leave_type_code) === normalizedLeaveTypeCode
-      )?.display ||
-      '-'
+    if (normalizedLeaveTypeCode === 'ALL' || normalizedLeaveTypeCode === 'AL') {
+      const annualFromItems = employee.leave_summary?.items?.find((item) => {
+        const code = normalizeLeaveTypeCode(item.leave_type_code);
+        return code === 'ALL' || code === 'AL';
+      }) as
+        | ({
+            used_days?: number | string | null;
+            entitled_days?: number | string | null;
+            ell_used_days?: number | string | null;
+            display?: string | null;
+          } & Record<string, unknown>)
+        | undefined;
+      const annualFromByCode = (
+        employee.leave_summary?.by_code?.ALL || employee.leave_summary?.by_code?.AL
+      ) as
+        | ({
+            used_days?: number | string | null;
+            entitled_days?: number | string | null;
+            ell_used_days?: number | string | null;
+            display?: string | null;
+          } & Record<string, unknown>)
+        | undefined;
+      const annual = annualFromItems || annualFromByCode;
+
+      if (annual) {
+        const used = Number(annual.used_days ?? 0);
+        const ellUsed = Number(annual.ell_used_days ?? 0);
+        const entitled = Number(annual.entitled_days ?? 0);
+        const adjustedUsed = Math.max(used - ellUsed, 0);
+        return `${adjustedUsed}`;
+      }
+    }
+
+    if (normalizedLeaveTypeCode === 'ELL' || normalizedLeaveTypeCode === 'EL') {
+      const annualFromItems = employee.leave_summary?.items?.find((item) => {
+        const code = normalizeLeaveTypeCode(item.leave_type_code);
+        return code === 'ALL' || code === 'AL';
+      }) as
+        | ({
+            ell_used_days?: number | string | null;
+            entitled_days?: number | string | null;
+          } & Record<string, unknown>)
+        | undefined;
+      const annualFromByCode = (
+        employee.leave_summary?.by_code?.ALL || employee.leave_summary?.by_code?.AL
+      ) as
+        | ({
+            ell_used_days?: number | string | null;
+            entitled_days?: number | string | null;
+          } & Record<string, unknown>)
+        | undefined;
+      const ellUsedDays = annualFromItems?.ell_used_days ?? annualFromByCode?.ell_used_days;
+      const entitledDays = annualFromItems?.entitled_days ?? annualFromByCode?.entitled_days;
+      if (ellUsedDays !== null && ellUsedDays !== undefined && ellUsedDays !== '') {
+        return `${ellUsedDays}`;
+      }
+    }
+
+    const equivalentCodes =
+      normalizedLeaveTypeCode === 'ALL' || normalizedLeaveTypeCode === 'AL'
+        ? ['ALL', 'AL']
+        : normalizedLeaveTypeCode === 'ELL' || normalizedLeaveTypeCode === 'EL'
+          ? ['ELL', 'EL']
+          : [normalizedLeaveTypeCode];
+    const itemFromArray = employee.leave_summary?.items?.find((item) =>
+      equivalentCodes.includes(normalizeLeaveTypeCode(item.leave_type_code))
     );
+    const itemFromByCode = equivalentCodes
+      .map((code) => employee.leave_summary?.by_code?.[code])
+      .find(Boolean);
+    return itemFromArray?.display || itemFromByCode?.display || '-';
+  };
+
+  const getAnnualTotalDisplay = (employee: EmployeeManagementEmployeeItem) => {
+    const annualFromItems = employee.leave_summary?.items?.find((item) => {
+      const code = normalizeLeaveTypeCode(item.leave_type_code);
+      return code === 'ALL' || code === 'AL';
+    });
+    const annualFromByCode =
+      employee.leave_summary?.by_code?.ALL || employee.leave_summary?.by_code?.AL;
+    const annual = annualFromItems || annualFromByCode;
+    if (annual?.display) {
+      return annual.display;
+    }
+    const annualUsed = Number(annual?.used_days ?? 0);
+    const annualEntitled = Number(annual?.entitled_days ?? 0);
+    return `${annualUsed}/${annualEntitled}`;
   };
 
   const getEmployeeCells = (
@@ -1364,22 +1507,28 @@ export default function EmployeeManagementReportPage() {
         { key: 'marital_status', content: employee.marital_status || '-' },
         { key: 'tenure_years', content: formatTenure(employee.tenure_years), className: 'text-center' },
         { key: 'job_title_grade_level', content: employee.job_title_grade_level || '-' },
-        ...leaveColumns
-          .filter((column) => column.leaveTypeCode)
+        ...orderedLeaveColumns
+          .filter((column) => column.leaveTypeCode || column.key === 'annual_total')
           .map((column) => ({
             key: column.key,
-            content: getEmployeeLeaveDisplay(employee, column.leaveTypeCode),
+            content:
+              column.key === 'annual_total'
+                ? getAnnualTotalDisplay(employee)
+                : getEmployeeLeaveDisplay(employee, column.leaveTypeCode),
             className: 'text-center',
           })),
       ];
     }
 
     if (tab === 'tax') {
+      const totalChildren = Array.isArray(children)
+        ? children.length
+        : Number(employee.no_of_children ?? 0);
       return [
         { key: 'row_no', content: index + 1, className: 'font-medium' },
         { key: 'employee_name', content: getEmployeeDisplayName(employee) },
         { key: 'marital_status', content: employee.marital_status || '-' },
-        { key: 'no_of_children', content: employee.no_of_children ?? 0 },
+        { key: 'no_of_children', content: totalChildren },
         { key: 'below18', content: childBreakdown.below18 },
         { key: 'spm', content: childBreakdown.spm },
         { key: 'cert', content: childBreakdown.cert },
@@ -1401,6 +1550,7 @@ export default function EmployeeManagementReportPage() {
     return [
       { key: 'employee_no', content: employee.employee_no, className: 'font-medium' },
       { key: 'employee_name', content: getEmployeeDisplayName(employee) },
+      { key: 'year', content: report?.filtersApplied?.discipline_year ?? '-' },
       { key: 'total', content: employee.discipline_summary?.total ?? 0, className: 'text-center font-medium' },
       ...MONTH_KEYS.flatMap((month) => [
         { key: `${month}_w1`, content: discipline[month]?.[0] ?? 0, className: 'text-center' },
@@ -1451,6 +1601,14 @@ export default function EmployeeManagementReportPage() {
           aoa[1][columnIndex] = '';
           merges.push({ s: { r: 0, c: columnIndex }, e: { r: 1, c: columnIndex } });
           orderedKeys.push('employee_name');
+          columnIndex += 1;
+        }
+
+        if (currentVisibleColumns.year) {
+          aoa[0][columnIndex] = 'Year';
+          aoa[1][columnIndex] = '';
+          merges.push({ s: { r: 0, c: columnIndex }, e: { r: 1, c: columnIndex } });
+          orderedKeys.push('year');
           columnIndex += 1;
         }
 
@@ -1553,6 +1711,62 @@ export default function EmployeeManagementReportPage() {
   };
 
   const renderListingHeader = () => {
+    if (subTab === 'leave') {
+      const visibleLeaveColumns = orderedLeaveColumns.filter(
+        (column) => currentVisibleColumns[column.key]
+      );
+      const staticKeys = new Set<string>(LEAVE_STATIC_COLUMNS.map((column) => column.key));
+      const staticColumns = visibleLeaveColumns.filter((column) => staticKeys.has(column.key));
+      const annualColumns = visibleLeaveColumns.filter((column) => column.isAnnualPart);
+      const otherLeaveColumns = visibleLeaveColumns.filter(
+        (column) => !staticKeys.has(column.key) && !column.isAnnualPart
+      );
+
+      return (
+        <>
+          <TableRow className="bg-slate-50 hover:bg-slate-50">
+            {staticColumns.map((column) => (
+              <TableHead
+                key={column.key}
+                rowSpan={2}
+                className="border-b border-r border-slate-200 bg-slate-50 text-center align-middle"
+              >
+                {column.label}
+              </TableHead>
+            ))}
+            {annualColumns.length > 0 ? (
+              <TableHead
+                colSpan={annualColumns.length}
+                className="border-b border-r border-slate-200 bg-slate-50 text-center"
+              >
+                Annual (Used/Entl.)
+              </TableHead>
+            ) : null}
+            {otherLeaveColumns.map((column) => (
+              <TableHead
+                key={column.key}
+                rowSpan={2}
+                className="border-b border-r border-slate-200 bg-slate-50 text-center align-middle"
+              >
+                <div>{column.label}</div>
+                <div className="text-xs text-slate-500">(Used/Entl.)</div>
+              </TableHead>
+            ))}
+          </TableRow>
+          <TableRow className="bg-slate-50 hover:bg-slate-50">
+            {annualColumns.map((column) => (
+              <TableHead
+                key={column.key}
+                className="border-b border-r border-slate-200 bg-slate-50 text-center"
+              >
+                {column.label}
+              </TableHead>
+            ))}
+          </TableRow>
+        </>
+      );
+    }
+
     if (subTab === 'tax' || subTab === 'details') {
       const activeColumns = listingColumnLabels[subTab].filter(
         (column) => currentVisibleColumns[column.key]
@@ -1654,20 +1868,6 @@ export default function EmployeeManagementReportPage() {
       );
     }
 
-    if (subTab !== 'discipline') {
-      return (
-        <TableRow className="bg-slate-50 hover:bg-slate-50">
-          {listingColumnLabels[subTab].map((column) =>
-            currentVisibleColumns[column.key] ? (
-              <TableHead key={column.key} className="border-b border-r border-slate-200 bg-slate-50">
-                {column.label}
-              </TableHead>
-            ) : null
-          )}
-        </TableRow>
-      );
-    }
-
     const monthGroups = getVisibleDisciplineMonthGroups();
 
     return (
@@ -1678,6 +1878,9 @@ export default function EmployeeManagementReportPage() {
           ) : null}
           {currentVisibleColumns.employee_name ? (
             <TableHead rowSpan={monthGroups.length ? 2 : 1} className="border-b border-r border-slate-200 bg-slate-50">Name</TableHead>
+          ) : null}
+          {currentVisibleColumns.year ? (
+            <TableHead rowSpan={monthGroups.length ? 2 : 1} className="border-b border-r border-slate-200 bg-slate-50 text-center">Year</TableHead>
           ) : null}
           {currentVisibleColumns.total ? (
             <TableHead
