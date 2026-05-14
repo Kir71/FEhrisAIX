@@ -275,7 +275,8 @@ export function DisciplineTab({ employeeId }: DisciplineTabProps) {
             {/* Chart Section - Full Width Below */}
             <div className="space-y-6">
               {/* Year Selector */}
-              <div>
+              <div className="flex items-center gap-4">
+                <p>Year:</p>
                 <Select value={selectedYear} onValueChange={setSelectedYear}>
                   <SelectTrigger className="w-[120px]">
                     <SelectValue placeholder="Select year" />
