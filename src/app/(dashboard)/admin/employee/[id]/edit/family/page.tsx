@@ -413,7 +413,7 @@ export default function EditFamilyMemberPage() {
                     htmlFor="is_dependent"
                     className="font-normal cursor-pointer"
                   >
-                    Is Dependent
+                    Is Disabled / OKU
                   </Label>
                 </div>
 

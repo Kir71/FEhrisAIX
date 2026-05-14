@@ -37,6 +37,8 @@ interface LeaveType {
   code: string;
   description: string;
   is_paid: boolean;
+  is_consecutive?: boolean;
+  requires_consecutive_days?: boolean;
   max_consecutive_days: number;
   requires_medical_cert: boolean;
   is_active: boolean;
@@ -76,6 +78,7 @@ export default function LeavePage() {
     code: '',
     description: '',
     is_paid: false,
+    is_consecutive: false,
     max_consecutive_days: 0,
     requires_medical_cert: false,
     is_active: true,
@@ -121,6 +124,7 @@ export default function LeavePage() {
       code: '',
       description: '',
       is_paid: false,
+      is_consecutive: false,
       max_consecutive_days: 0,
       requires_medical_cert: false,
       is_active: true,
@@ -141,6 +145,7 @@ export default function LeavePage() {
         code: item.code,
         description: item.description || '',
         is_paid: item.is_paid,
+        is_consecutive: item.is_consecutive ?? item.requires_consecutive_days ?? false,
         max_consecutive_days: item.max_consecutive_days || 0,
         requires_medical_cert: item.requires_medical_cert,
         is_active: item.is_active,
@@ -174,11 +179,22 @@ export default function LeavePage() {
           }
         }
       } else if (activeTab === 'types') {
+        if (formData.is_consecutive && formData.max_consecutive_days <= 0) {
+          toast.error('Validation Error', {
+            description: 'Max Consecutive Days is required when Consecutive Days Required is enabled.',
+          });
+          return;
+        }
+
         const submitData = {
           code: formData.code,
           description: formData.description,
           is_paid: formData.is_paid,
-          max_consecutive_days: formData.max_consecutive_days,
+          is_consecutive: formData.is_consecutive,
+          requires_consecutive_days: formData.is_consecutive,
+          max_consecutive_days: formData.is_consecutive
+            ? formData.max_consecutive_days
+            : 0,
           requires_medical_cert: formData.requires_medical_cert,
           is_active: formData.is_active,
         };
@@ -392,6 +408,9 @@ export default function LeavePage() {
                         Paid Leave
                       </th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Consecutive Days
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Max Days
                       </th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -440,6 +459,11 @@ export default function LeavePage() {
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                             <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${item.is_paid ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
                               {item.is_paid ? 'Yes' : 'No'}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${item.is_consecutive ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
+                              {item.is_consecutive ? 'Yes' : 'No'}
                             </span>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
@@ -543,16 +567,37 @@ export default function LeavePage() {
                       onCheckedChange={(checked) => setFormData({ ...formData, requires_medical_cert: checked })}
                     />
                   </div>
+
+                  <div className="flex items-center justify-between p-3 border border-slate-200 rounded-lg">
+                    <Label htmlFor="requires_consecutive_days" className="text-sm font-medium text-slate-900">
+                      Consecutive Days Required
+                    </Label>
+                    <Switch
+                      id="requires_consecutive_days"
+                      checked={formData.is_consecutive}
+                      onCheckedChange={(checked) =>
+                        setFormData({
+                          ...formData,
+                          is_consecutive: checked,
+                          max_consecutive_days: checked ? formData.max_consecutive_days : 0,
+                        })
+                      }
+                    />
+                  </div>
                 </div>
 
                 {/* Max Consecutive Days */}
                 <div className="space-y-2">
-                  <Label htmlFor="max_consecutive_days">Max Consecutive Days</Label>
+                  <Label htmlFor="max_consecutive_days">
+                    Max Consecutive Days {formData.is_consecutive ? '*' : ''}
+                  </Label>
                   <Input
                     id="max_consecutive_days"
                     type="number"
                     min="0"
                     value={formData.max_consecutive_days}
+                    required={formData.is_consecutive}
+                    disabled={!formData.is_consecutive}
                     onChange={(e) =>
                       setFormData({ ...formData, max_consecutive_days: parseInt(e.target.value) || 0 })
                     }
