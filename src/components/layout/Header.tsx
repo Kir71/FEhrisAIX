@@ -516,10 +516,10 @@ export function Header({ title }: HeaderProps) {
                 <User className="h-4 w-4 text-slate-400" />
                 <span>Profile</span>
               </button>
-              <button onClick={handleChangePasswordClick} className="flex w-full items-center gap-3 px-4 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50">
+              {/* <button onClick={handleChangePasswordClick} className="flex w-full items-center gap-3 px-4 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50">
                 <LockKeyhole className="h-4 w-4 text-slate-400" />
                 <span>Change Password</span>
-              </button>
+              </button> */}
             </div>
 
             {/* Divider */}
