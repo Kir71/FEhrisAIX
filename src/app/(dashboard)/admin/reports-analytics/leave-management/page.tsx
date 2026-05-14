@@ -1659,7 +1659,7 @@ export default function LeaveManagementReportPage() {
     });
   }, [employeeRows, employeeSearchTerm]);
 
-  const visibleEmployeeEntitlementColumns = useMemo(
+  const visibleEmployeeEntitlementColumns:any = useMemo(
     () =>
       entitlementColumns.filter((column) => !hiddenEmployeeEntitlementColumns[column.key]),
     [entitlementColumns, hiddenEmployeeEntitlementColumns]
@@ -1667,7 +1667,7 @@ export default function LeaveManagementReportPage() {
 
   const visibleEmployeeAnnualEntitlementColumn = useMemo(
     () =>
-      visibleEmployeeEntitlementColumns.find((column) => isAnnualLeaveGroupColumn(column)) ||
+      visibleEmployeeEntitlementColumns.find((column:any) => isAnnualLeaveGroupColumn(column)) ||
       null,
     [visibleEmployeeEntitlementColumns]
   );
@@ -1675,7 +1675,7 @@ export default function LeaveManagementReportPage() {
   const employeeEntitlementDisplayColumns = useMemo<EmployeeEntitlementDisplayColumn[]>(() => {
     let annualGroupAdded = false;
 
-    return visibleEmployeeEntitlementColumns.flatMap((column) => {
+    return visibleEmployeeEntitlementColumns.flatMap((column:any) => {
       if (isAnnualLeaveGroupColumn(column)) {
         if (annualGroupAdded) {
           return [];
