@@ -104,6 +104,7 @@ export interface EmployeeManagementLeaveCategoryItem {
   requires_medical_cert?: boolean | null;
   entitled_days?: number | null;
   used_days?: number | null;
+  ell_used_days?: number | null;
   balance_days?: number | null;
   display?: string | null;
 }

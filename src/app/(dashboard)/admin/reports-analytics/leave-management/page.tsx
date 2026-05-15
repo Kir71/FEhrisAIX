@@ -1,7 +1,6 @@
 'use client';
 
-import type React from 'react';
-import { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Search,
   Filter,
@@ -163,10 +162,15 @@ type EmployeeLeaveMetric = {
   leaveTypeName: string;
   leaveTypeCode?: string | null;
   usedDays: number;
+  ellUsedDays: number;
   balanceDays: number;
   entitledDays: number;
   display?: string | null;
 };
+
+type EmployeeEntitlementDisplayColumn =
+  | { kind: 'annual-group' }
+  | { kind: 'standard'; column: EntitlementColumn };
 
 type LeaveTypeTrendPoint = {
   month: string;
@@ -199,6 +203,38 @@ const formatLeaveColumnLabel = (value: string) =>
   stripLeaveWord(value) || 'Leave Type';
 const formatEmployeeLeaveMetricLabel = (value: string) =>
   `${formatLeaveColumnLabel(value)} (Used / Enti.)`;
+const isAnnualLeaveGroupColumn = (
+  column: Pick<EntitlementColumn, 'name' | 'code'>
+) =>
+  (column.code || '').trim().toUpperCase() === 'ALL' ||
+  formatLeaveColumnLabel(column.name).toLowerCase() === 'annual';
+const isEmergencyLeaveStandaloneColumn = (
+  column: Pick<EntitlementColumn, 'name' | 'code'>
+) => (column.code || '').trim().toUpperCase() === 'EL';
+const formatEmployeeAnnualAlUsedDays = (metric?: EmployeeLeaveMetric | null) => {
+  if (!metric) {
+    return '-';
+  }
+
+  return String(Math.max(Number(metric.usedDays || 0) - Number(metric.ellUsedDays || 0), 0));
+};
+const formatEmployeeAnnualEllUsedDays = (metric?: EmployeeLeaveMetric | null) =>
+  metric ? String(metric.ellUsedDays) : '-';
+const formatEmployeeAnnualTotal = (annualMetric?: EmployeeLeaveMetric | null) => {
+  if (!annualMetric) {
+    return '-';
+  }
+
+  if (annualMetric.display) {
+    return annualMetric.display;
+  }
+
+  const totalUsedDays =
+    Number(annualMetric.usedDays || 0) + Number(annualMetric.ellUsedDays || 0);
+  const entitledDays = Number(annualMetric.entitledDays || 0);
+
+  return entitledDays > 0 ? `${totalUsedDays}/${entitledDays}` : String(totalUsedDays);
+};
 
 const getVisiblePageNumbers = (currentPage: number, totalPages: number) =>
   Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
@@ -252,6 +288,7 @@ const getLeaveMetricFromCategory = (
     leaveTypeName: category.leave_type_name || category.leave_type_code || 'Unknown',
     leaveTypeCode: category.leave_type_code,
     usedDays: Number(category.used_days || 0),
+    ellUsedDays: Number(category.ell_used_days || 0),
     balanceDays: Number(category.balance_days || 0),
     entitledDays: Number(category.entitled_days || 0),
     display: category.display || null,
@@ -1622,10 +1659,46 @@ export default function LeaveManagementReportPage() {
     });
   }, [employeeRows, employeeSearchTerm]);
 
-  const visibleEmployeeEntitlementColumns = useMemo(
+  const visibleEmployeeEntitlementColumns:any = useMemo(
     () =>
       entitlementColumns.filter((column) => !hiddenEmployeeEntitlementColumns[column.key]),
     [entitlementColumns, hiddenEmployeeEntitlementColumns]
+  );
+
+  const visibleEmployeeAnnualEntitlementColumn = useMemo(
+    () =>
+      visibleEmployeeEntitlementColumns.find((column:any) => isAnnualLeaveGroupColumn(column)) ||
+      null,
+    [visibleEmployeeEntitlementColumns]
+  );
+
+  const employeeEntitlementDisplayColumns = useMemo<EmployeeEntitlementDisplayColumn[]>(() => {
+    let annualGroupAdded = false;
+
+    return visibleEmployeeEntitlementColumns.flatMap((column:any) => {
+      if (isAnnualLeaveGroupColumn(column)) {
+        if (annualGroupAdded) {
+          return [];
+        }
+
+        annualGroupAdded = true;
+
+        return [{ kind: 'annual-group' as const }];
+      }
+
+      if (
+        isEmergencyLeaveStandaloneColumn(column) &&
+        visibleEmployeeAnnualEntitlementColumn
+      ) {
+        return [];
+      }
+
+      return [{ kind: 'standard' as const, column }];
+    });
+  }, [visibleEmployeeAnnualEntitlementColumn, visibleEmployeeEntitlementColumns]);
+
+  const hasEmployeeAnnualGroup = employeeEntitlementDisplayColumns.some(
+    (entry) => entry.kind === 'annual-group'
   );
 
   const visibleStatusEntitlementColumns = useMemo(
@@ -1677,13 +1750,23 @@ export default function LeaveManagementReportPage() {
       { key: 'employeeName', width: 220, visible: visibleEmployeeColumns.employeeName },
       { key: 'department', width: 180, visible: visibleEmployeeColumns.department },
       { key: 'division', width: 180, visible: visibleEmployeeColumns.division },
-      ...visibleEmployeeEntitlementColumns.map((column) => ({
-        key: `entitlement-${column.key}`,
-        width: 140,
-        visible: true,
-      })),
+      ...employeeEntitlementDisplayColumns.flatMap((entry) =>
+        entry.kind === 'annual-group'
+          ? [
+              { key: 'annual-al', width: 64, visible: true },
+              { key: 'annual-el', width: 64, visible: true },
+              { key: 'annual-total', width: 96, visible: true },
+            ]
+          : [
+              {
+                key: `entitlement-${entry.column.key}`,
+                width: 140,
+                visible: true,
+              },
+            ]
+      ),
     ].filter((column) => column.visible),
-    [visibleEmployeeColumns, visibleEmployeeEntitlementColumns]
+    [employeeEntitlementDisplayColumns, visibleEmployeeColumns]
   );
 
   const employeeTableWidth = useMemo(
@@ -1693,7 +1776,10 @@ export default function LeaveManagementReportPage() {
 
   const employeeVisibleColumnCount =
     Object.values(visibleEmployeeColumns).filter(Boolean).length +
-    visibleEmployeeEntitlementColumns.length;
+    employeeEntitlementDisplayColumns.reduce(
+      (count, entry) => count + (entry.kind === 'annual-group' ? 3 : 1),
+      0
+    );
   const departmentVisibleColumnCount =
     Object.values(visibleDepartmentColumns).filter(Boolean).length +
     visibleDepartmentEntitlementColumns.length;
@@ -2462,49 +2548,49 @@ export default function LeaveManagementReportPage() {
                           </colgroup>
                           <thead className="[&_tr]:border-b">
                             <tr className={REPORT_TABLE_HEADER_ROW_CLASS}>
-                              <th className="h-10 w-12 min-w-12 px-2 text-left align-middle font-medium text-muted-foreground">
+                              <th className="h-10 w-12 min-w-12 border-b border-r border-slate-200 bg-slate-50 px-2 text-left align-middle font-medium text-muted-foreground">
                                 No
                               </th>
-                              <th className="h-10 min-w-[220px] px-2 text-left align-middle font-medium text-muted-foreground">
+                              <th className="h-10 min-w-[220px] border-b border-r border-slate-200 bg-slate-50 px-2 text-left align-middle font-medium text-muted-foreground">
                                 Employee
                               </th>
                               {visibleColumns.department && (
-                                <th className="h-10 min-w-[180px] px-2 text-left align-middle font-medium text-muted-foreground">
+                                <th className="h-10 min-w-[180px] border-b border-r border-slate-200 bg-slate-50 px-2 text-left align-middle font-medium text-muted-foreground">
                                   Department
                                 </th>
                               )}
                               {visibleColumns.division && (
-                                <th className="h-10 min-w-[180px] px-2 text-left align-middle font-medium text-muted-foreground">
+                                <th className="h-10 min-w-[180px] border-b border-r border-slate-200 bg-slate-50 px-2 text-left align-middle font-medium text-muted-foreground">
                                   Division
                                 </th>
                               )}
                               {visibleColumns.leaveType && (
-                                <th className="h-10 min-w-[180px] px-2 text-left align-middle font-medium text-muted-foreground">
+                                <th className="h-10 min-w-[180px] border-b border-r border-slate-200 bg-slate-50 px-2 text-left align-middle font-medium text-muted-foreground">
                                   Leave Type
                                 </th>
                               )}
                               {visibleColumns.duration && (
-                                <th className="h-10 min-w-[150px] px-2 text-left align-middle font-medium text-muted-foreground">
+                                <th className="h-10 min-w-[150px] border-b border-r border-slate-200 bg-slate-50 px-2 text-left align-middle font-medium text-muted-foreground">
                                   Duration
                                 </th>
                               )}
                               {visibleColumns.leaveDuration && (
-                                <th className="h-10 min-w-[180px] px-2 text-left align-middle font-medium text-muted-foreground">
+                                <th className="h-10 min-w-[180px] border-b border-r border-slate-200 bg-slate-50 px-2 text-left align-middle font-medium text-muted-foreground">
                                   Leave Duration
                                 </th>
                               )}
                               {visibleColumns.status && (
-                                <th className="h-10 min-w-[180px] px-2 text-left align-middle font-medium text-muted-foreground">
+                                <th className="h-10 min-w-[180px] border-b border-r border-slate-200 bg-slate-50 px-2 text-left align-middle font-medium text-muted-foreground">
                                   Status
                                 </th>
                               )}
                               {visibleColumns.applied && (
-                                <th className="h-10 min-w-[180px] px-2 text-left align-middle font-medium text-muted-foreground">
+                                <th className="h-10 min-w-[180px] border-b border-r border-slate-200 bg-slate-50 px-2 text-left align-middle font-medium text-muted-foreground">
                                   Applied
                                 </th>
                               )}
                               {visibleColumns.approvedBy && (
-                                <th className="h-10 min-w-[220px] px-2 text-left align-middle font-medium text-muted-foreground">
+                                <th className="h-10 min-w-[220px] border-b border-r border-slate-200 bg-slate-50 px-2 text-left align-middle font-medium text-muted-foreground">
                                   Approved By
                                 </th>
                               )}
@@ -2566,30 +2652,30 @@ export default function LeaveManagementReportPage() {
                                 key={`${item.id}-${index}`}
                                 className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
                               >
-                                <td className="w-12 min-w-12 border-b border-slate-200 p-2 align-middle text-muted-foreground">
+                                <td className="w-12 min-w-12 border-b border-r border-slate-200 p-2 align-middle text-muted-foreground">
                                   {(currentPage - 1) * pageSize + index + 1}
                                 </td>
-                                <td className="min-w-[220px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
+                                <td className="min-w-[220px] border-b border-r border-slate-200 p-2 align-middle whitespace-normal break-words">
                                   <div>
                                     <p className="font-medium">{item.employee_name}</p>
                                     <p className="text-xs text-muted-foreground">{item.employee_no}</p>
                                   </div>
                                 </td>
-                                {visibleColumns.department && (
-                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
+                              {visibleColumns.department && (
+                                  <td className="min-w-[180px] border-b border-r border-slate-200 p-2 align-middle whitespace-normal break-words">
                                     <span className="text-sm">{item.department_name || '-'}</span>
                                   </td>
                                 )}
                                 {visibleColumns.division && (
-                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
+                                  <td className="min-w-[180px] border-b border-r border-slate-200 p-2 align-middle whitespace-normal break-words">
                                     <span className="text-sm">{item.division_name || '-'}</span>
                                   </td>
                                 )}
                                 {visibleColumns.leaveType && (
-                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words">{item.leave_type}</td>
+                                  <td className="min-w-[180px] border-b border-r border-slate-200 p-2 align-middle whitespace-normal break-words">{item.leave_type}</td>
                                 )}
                                 {visibleColumns.duration && (
-                                  <td className="min-w-[150px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
+                                  <td className="min-w-[150px] border-b border-r border-slate-200 p-2 align-middle whitespace-normal break-words">
                                     <div>
                                       <p className="text-sm">{formatDate(item.start_date)}</p>
                                       <p className="text-xs text-muted-foreground">to {formatDate(item.end_date)}</p>
@@ -2597,22 +2683,22 @@ export default function LeaveManagementReportPage() {
                                   </td>
                                 )}
                                 {visibleColumns.leaveDuration && (
-                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
+                                  <td className="min-w-[180px] border-b border-r border-slate-200 p-2 align-middle whitespace-normal break-words">
                                     {item.total_days} Days ({formatDayType(item.day_type)})
                                   </td>
                                 )}
                                 {visibleColumns.status && (
-                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
+                                  <td className="min-w-[180px] border-b border-r border-slate-200 p-2 align-middle whitespace-normal break-words">
                                     {getStatusBadge(item.status_code, item.status)}
                                   </td>
                                 )}
                                 {visibleColumns.applied && (
-                                  <td className="min-w-[180px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words text-sm">
+                                  <td className="min-w-[180px] border-b border-r border-slate-200 p-2 align-middle whitespace-normal break-words text-sm">
                                     {formatDateTime(item.applied_at)}
                                   </td>
                                 )}
                                 {visibleColumns.approvedBy && (
-                                  <td className="min-w-[220px] border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
+                                  <td className="min-w-[220px] border-b border-r border-slate-200 p-2 align-middle whitespace-normal break-words">
                                     {item.approved_by_name ? (
                                       <div className="max-w-full">
                                         <p className="text-sm break-words">{item.approved_by_name}</p>
@@ -2842,15 +2928,19 @@ export default function LeaveManagementReportPage() {
                       <table className="w-max min-w-full caption-bottom text-sm">
                         <TableHeader>
                           <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
-                            {visibleStatusColumns.status && <TableHead>Status</TableHead>}
+                            {visibleStatusColumns.status && (
+                              <TableHead className="border-b border-r border-slate-200 bg-slate-50">
+                                Status
+                              </TableHead>
+                            )}
                             {visibleStatusColumns.applications && (
-                              <TableHead className="text-center">Applications</TableHead>
+                              <TableHead className="border-b border-r border-slate-200 bg-slate-50 text-center">Applications</TableHead>
                             )}
                             {visibleStatusColumns.totalDays && (
-                              <TableHead className="text-center">Total Days</TableHead>
+                              <TableHead className="border-b border-r border-slate-200 bg-slate-50 text-center">Total Days</TableHead>
                             )}
                             {visibleStatusEntitlementColumns.map((column) => (
-                              <TableHead key={column.key} className="text-center">
+                              <TableHead key={column.key} className="border-b border-r border-slate-200 bg-slate-50 text-center">
                                 {formatLeaveColumnLabel(column.name)}
                               </TableHead>
                             ))}
@@ -2860,20 +2950,20 @@ export default function LeaveManagementReportPage() {
                           {paginatedStatusRows.map((item) => (
                             <TableRow key={item.status_id}>
                               {visibleStatusColumns.status && (
-                                <TableCell>
+                                <TableCell className="border-b border-r border-slate-200">
                                   {getStatusBadge(item.status_code, item.status)}
                                 </TableCell>
                               )}
                               {visibleStatusColumns.applications && (
-                                <TableCell className="text-center font-medium">
+                                <TableCell className="border-b border-r border-slate-200 text-center font-medium">
                                   {item.count}
                                 </TableCell>
                               )}
                               {visibleStatusColumns.totalDays && (
-                                <TableCell className="text-center">{item.total_days}</TableCell>
+                                <TableCell className="border-b border-r border-slate-200 text-center">{item.total_days}</TableCell>
                               )}
                               {visibleStatusEntitlementColumns.map((column) => (
-                                <TableCell key={column.key} className="text-center">
+                                <TableCell key={column.key} className="border-b border-r border-slate-200 text-center">
                                   {item.entitlementCounts[column.key] || 0}
                                 </TableCell>
                               ))}
@@ -2990,21 +3080,21 @@ export default function LeaveManagementReportPage() {
                         <Table>
                           <TableHeader>
                             <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
-                              <TableHead>Type</TableHead>
-                              <TableHead className="text-center">Applications</TableHead>
-                              <TableHead className="text-center">Total Days</TableHead>
-                              <TableHead className="text-center">Percentage</TableHead>
+                              <TableHead className="border-b border-r border-slate-200 bg-slate-50">Type</TableHead>
+                              <TableHead className="border-b border-r border-slate-200 bg-slate-50 text-center">Applications</TableHead>
+                              <TableHead className="border-b border-r border-slate-200 bg-slate-50 text-center">Total Days</TableHead>
+                              <TableHead className="border-b border-r border-slate-200 bg-slate-50 text-center">Percentage</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
                             {paginatedLeaveTypeRows.map((item) => (
                               <TableRow key={item.leave_type_id}>
-                                <TableCell className="font-medium">
+                                <TableCell className="border-b border-r border-slate-200 font-medium">
                                   {stripLeaveWord(item.leave_type) || item.leave_type}
                                 </TableCell>
-                                <TableCell className="text-center">{item.count}</TableCell>
-                                <TableCell className="text-center">{item.total_days}</TableCell>
-                                <TableCell className="text-center">
+                                <TableCell className="border-b border-r border-slate-200 text-center">{item.count}</TableCell>
+                                <TableCell className="border-b border-r border-slate-200 text-center">{item.total_days}</TableCell>
+                                <TableCell className="border-b border-r border-slate-200 text-center">
                                   {formatPercentage(item.percentage)}
                                 </TableCell>
                               </TableRow>
@@ -3287,16 +3377,16 @@ export default function LeaveManagementReportPage() {
                         <TableHeader>
                           <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
                             {visibleDepartmentColumns.department && (
-                              <TableHead>Department</TableHead>
+                              <TableHead className="border-b border-r border-slate-200 bg-slate-50">Department</TableHead>
                             )}
                             {visibleDepartmentColumns.applications && (
-                              <TableHead className="text-center">Applications</TableHead>
+                              <TableHead className="border-b border-r border-slate-200 bg-slate-50 text-center">Applications</TableHead>
                             )}
                             {visibleDepartmentColumns.totalDays && (
-                              <TableHead className="text-center">Total Days</TableHead>
+                              <TableHead className="border-b border-r border-slate-200 bg-slate-50 text-center">Total Days</TableHead>
                             )}
                             {visibleDepartmentEntitlementColumns.map((column) => (
-                              <TableHead key={column.key} className="text-center">
+                              <TableHead key={column.key} className="border-b border-r border-slate-200 bg-slate-50 text-center">
                                 {formatLeaveColumnLabel(column.name)}
                               </TableHead>
                             ))}
@@ -3316,18 +3406,18 @@ export default function LeaveManagementReportPage() {
                             paginatedDepartmentRows.map((item, index) => (
                               <TableRow key={item.department_id || `dept-${index}`}>
                                 {visibleDepartmentColumns.department && (
-                                  <TableCell className="font-medium">
+                                  <TableCell className="border-b border-r border-slate-200 font-medium">
                                     {item.department_name || 'Unassigned'}
                                   </TableCell>
                                 )}
                                 {visibleDepartmentColumns.applications && (
-                                  <TableCell className="text-center">{item.count}</TableCell>
+                                  <TableCell className="border-b border-r border-slate-200 text-center">{item.count}</TableCell>
                                 )}
                                 {visibleDepartmentColumns.totalDays && (
-                                  <TableCell className="text-center">{item.total_days}</TableCell>
+                                  <TableCell className="border-b border-r border-slate-200 text-center">{item.total_days}</TableCell>
                                 )}
                                 {visibleDepartmentEntitlementColumns.map((column) => (
-                                  <TableCell key={column.key} className="text-center">
+                                  <TableCell key={column.key} className="border-b border-r border-slate-200 text-center">
                                     {item.entitlementCounts[column.key] || 0}
                                   </TableCell>
                                 ))}
@@ -3554,16 +3644,16 @@ export default function LeaveManagementReportPage() {
                         <TableHeader>
                           <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
                             {visibleDivisionColumns.division && (
-                              <TableHead>Division</TableHead>
+                              <TableHead className="border-b border-r border-slate-200 bg-slate-50">Division</TableHead>
                             )}
                             {visibleDivisionColumns.applications && (
-                              <TableHead className="text-center">Applications</TableHead>
+                              <TableHead className="border-b border-r border-slate-200 bg-slate-50 text-center">Applications</TableHead>
                             )}
                             {visibleDivisionColumns.totalDays && (
-                              <TableHead className="text-center">Total Days</TableHead>
+                              <TableHead className="border-b border-r border-slate-200 bg-slate-50 text-center">Total Days</TableHead>
                             )}
                             {visibleDivisionEntitlementColumns.map((column) => (
-                              <TableHead key={column.key} className="text-center">
+                              <TableHead key={column.key} className="border-b border-r border-slate-200 bg-slate-50 text-center">
                                 {formatLeaveColumnLabel(column.name)}
                               </TableHead>
                             ))}
@@ -3583,18 +3673,18 @@ export default function LeaveManagementReportPage() {
                             paginatedDivisionRows.map((item, index) => (
                               <TableRow key={item.division_id || `div-${index}`}>
                                 {visibleDivisionColumns.division && (
-                                  <TableCell className="font-medium">
+                                  <TableCell className="border-b border-r border-slate-200 font-medium">
                                     {item.division_name || 'Unassigned'}
                                   </TableCell>
                                 )}
                                 {visibleDivisionColumns.applications && (
-                                  <TableCell className="text-center">{item.count}</TableCell>
+                                  <TableCell className="border-b border-r border-slate-200 text-center">{item.count}</TableCell>
                                 )}
                                 {visibleDivisionColumns.totalDays && (
-                                  <TableCell className="text-center">{item.total_days}</TableCell>
+                                  <TableCell className="border-b border-r border-slate-200 text-center">{item.total_days}</TableCell>
                                 )}
                                 {visibleDivisionEntitlementColumns.map((column) => (
-                                  <TableCell key={column.key} className="text-center">
+                                  <TableCell key={column.key} className="border-b border-r border-slate-200 text-center">
                                     {item.entitlementCounts[column.key] || 0}
                                   </TableCell>
                                 ))}
@@ -3855,37 +3945,74 @@ export default function LeaveManagementReportPage() {
                           <thead className="[&_tr]:border-b">
                             <tr className={REPORT_TABLE_HEADER_ROW_CLASS}>
                               {visibleEmployeeColumns.employeeNo && (
-                                <th className="h-10 px-2 text-left align-middle font-medium text-muted-foreground whitespace-normal break-words">
+                                <th
+                                  rowSpan={hasEmployeeAnnualGroup ? 2 : 1}
+                                  className="h-10 border-b border-r border-slate-200 bg-slate-50 px-2 text-left align-middle font-medium text-muted-foreground whitespace-normal break-words"
+                                >
                                   Employee No
                                 </th>
                               )}
                               {visibleEmployeeColumns.employeeName && (
-                                <th className="h-10 px-2 text-left align-middle font-medium text-muted-foreground whitespace-normal break-words">
+                                <th
+                                  rowSpan={hasEmployeeAnnualGroup ? 2 : 1}
+                                  className="h-10 border-b border-r border-slate-200 bg-slate-50 px-2 text-left align-middle font-medium text-muted-foreground whitespace-normal break-words"
+                                >
                                   Employee Name
                                 </th>
                               )}
                               {visibleEmployeeColumns.department && (
-                                <th className="h-10 px-2 text-left align-middle font-medium text-muted-foreground whitespace-normal break-words">
+                                <th
+                                  rowSpan={hasEmployeeAnnualGroup ? 2 : 1}
+                                  className="h-10 border-b border-r border-slate-200 bg-slate-50 px-2 text-left align-middle font-medium text-muted-foreground whitespace-normal break-words"
+                                >
                                   Department
                                 </th>
                               )}
                               {visibleEmployeeColumns.division && (
-                                <th className="h-10 px-2 text-left align-middle font-medium text-muted-foreground whitespace-normal break-words">
+                                <th
+                                  rowSpan={hasEmployeeAnnualGroup ? 2 : 1}
+                                  className="h-10 border-b border-r border-slate-200 bg-slate-50 px-2 text-left align-middle font-medium text-muted-foreground whitespace-normal break-words"
+                                >
                                   Division
                                 </th>
                               )}
-                              {visibleEmployeeEntitlementColumns.map((column) => (
-                                <th
-                                  key={column.key}
-                                  className="h-10 px-2 text-center align-middle font-medium leading-4 text-muted-foreground whitespace-normal break-words"
-                                >
-                                  <span className="block">
-                                    {formatLeaveColumnLabel(column.name)}
-                                  </span>
-                                  <span className="block">(Used / Enti.)</span>
-                                </th>
-                              ))}
+                              {employeeEntitlementDisplayColumns.map((entry) =>
+                                entry.kind === 'annual-group' ? (
+                                  <th
+                                    key="annual-group"
+                                    colSpan={3}
+                                    className="h-10 border-b border-r border-slate-200 bg-slate-50 px-2 text-center align-middle font-medium leading-4 text-muted-foreground whitespace-normal break-words"
+                                  >
+                                    <span className="block">Annual</span>
+                                    <span className="block">(Used / Enti.)</span>
+                                  </th>
+                                ) : (
+                                  <th
+                                    key={entry.column.key}
+                                    rowSpan={hasEmployeeAnnualGroup ? 2 : 1}
+                                    className="h-10 border-b border-r border-slate-200 bg-slate-50 px-2 text-center align-middle font-medium leading-4 text-muted-foreground whitespace-normal break-words"
+                                  >
+                                    <span className="block">
+                                      {formatLeaveColumnLabel(entry.column.name)}
+                                    </span>
+                                    <span className="block">(Used / Enti.)</span>
+                                  </th>
+                                )
+                              )}
                             </tr>
+                            {hasEmployeeAnnualGroup && (
+                              <tr className={REPORT_TABLE_HEADER_ROW_CLASS}>
+                                <th className="h-10 border-b border-r border-slate-200 bg-slate-50 px-2 text-center align-middle font-medium text-muted-foreground">
+                                  AL
+                                </th>
+                                <th className="h-10 border-b border-r border-slate-200 bg-slate-50 px-2 text-center align-middle font-medium text-muted-foreground">
+                                  EL
+                                </th>
+                                <th className="h-10 border-b border-r border-slate-200 bg-slate-50 px-2 text-center align-middle font-medium text-muted-foreground">
+                                  Total
+                                </th>
+                              </tr>
+                            )}
                           </thead>
                         </table>
                       </div>
@@ -3943,32 +4070,55 @@ export default function LeaveManagementReportPage() {
                                 className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
                               >
                                 {visibleEmployeeColumns.employeeNo && (
-                                  <td className="border-b border-slate-200 p-2 align-middle font-medium whitespace-normal break-words">
+                                  <td className="border-b border-r border-slate-200 p-2 align-middle font-medium whitespace-normal break-words">
                                     {item.employee_no}
                                   </td>
                                 )}
                                 {visibleEmployeeColumns.employeeName && (
-                                  <td className="border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
+                                  <td className="border-b border-r border-slate-200 p-2 align-middle whitespace-normal break-words">
                                     {item.employee_name}
                                   </td>
                                 )}
                                 {visibleEmployeeColumns.department && (
-                                  <td className="border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
+                                  <td className="border-b border-r border-slate-200 p-2 align-middle whitespace-normal break-words">
                                     {item.department_name || '-'}
                                   </td>
                                 )}
                                 {visibleEmployeeColumns.division && (
-                                  <td className="border-b border-slate-200 p-2 align-middle whitespace-normal break-words">
+                                  <td className="border-b border-r border-slate-200 p-2 align-middle whitespace-normal break-words">
                                     {item.division_name || '-'}
                                   </td>
                                 )}
-                                {visibleEmployeeEntitlementColumns.map((column) => {
-                                  const metric = item.leaveMetrics[column.key];
+                                {employeeEntitlementDisplayColumns.map((entry) => {
+                                  if (entry.kind === 'annual-group') {
+                                    const annualMetric =
+                                      visibleEmployeeAnnualEntitlementColumn
+                                        ? item.leaveMetrics[
+                                            visibleEmployeeAnnualEntitlementColumn.key
+                                          ]
+                                        : null;
+
+                                    return (
+                                      <React.Fragment key="annual-group">
+                                        <td className="border-b border-r border-slate-200 p-2 text-center align-middle">
+                                          {formatEmployeeAnnualAlUsedDays(annualMetric)}
+                                        </td>
+                                        <td className="border-b border-r border-slate-200 p-2 text-center align-middle">
+                                          {formatEmployeeAnnualEllUsedDays(annualMetric)}
+                                        </td>
+                                        <td className="border-b border-r border-slate-200 p-2 text-center align-middle">
+                                          {formatEmployeeAnnualTotal(annualMetric)}
+                                        </td>
+                                      </React.Fragment>
+                                    );
+                                  }
+
+                                  const metric = item.leaveMetrics[entry.column.key];
 
                                   return (
                                     <td
-                                      key={column.key}
-                                      className="border-b border-slate-200 p-2 text-center align-middle"
+                                      key={entry.column.key}
+                                      className="border-b border-r border-slate-200 p-2 text-center align-middle"
                                     >
                                       {metric
                                         ? metric.display || `${metric.usedDays}/${metric.entitledDays}`
@@ -4146,12 +4296,14 @@ export default function LeaveManagementReportPage() {
                       <Table className="min-w-max">
                         <TableHeader>
                           <TableRow className={REPORT_TABLE_HEADER_ROW_CLASS}>
-                            {visibleBranchColumns.branch && <TableHead>Branch</TableHead>}
+                            {visibleBranchColumns.branch && (
+                              <TableHead className="border-b border-r border-slate-200 bg-slate-50">Branch</TableHead>
+                            )}
                             {visibleBranchColumns.applications && (
-                              <TableHead className="text-center">Applications</TableHead>
+                              <TableHead className="border-b border-r border-slate-200 bg-slate-50 text-center">Applications</TableHead>
                             )}
                             {visibleBranchColumns.totalDays && (
-                              <TableHead className="text-center">Total Days</TableHead>
+                              <TableHead className="border-b border-r border-slate-200 bg-slate-50 text-center">Total Days</TableHead>
                             )}
                           </TableRow>
                         </TableHeader>
@@ -4169,15 +4321,15 @@ export default function LeaveManagementReportPage() {
                             paginatedBranchRows.map((item, index) => (
                               <TableRow key={item.branch_id || `div-${index}`}>
                                 {visibleBranchColumns.branch && (
-                                  <TableCell className="font-medium">
+                                  <TableCell className="border-b border-r border-slate-200 font-medium">
                                     {item.branch_name || 'Unassigned'}
                                   </TableCell>
                                 )}
                                 {visibleBranchColumns.applications && (
-                                  <TableCell className="text-center">{item.count}</TableCell>
+                                  <TableCell className="border-b border-r border-slate-200 text-center">{item.count}</TableCell>
                                 )}
                                 {visibleBranchColumns.totalDays && (
-                                  <TableCell className="text-center">{item.total_days}</TableCell>
+                                  <TableCell className="border-b border-r border-slate-200 text-center">{item.total_days}</TableCell>
                                 )}
                               </TableRow>
                             ))
