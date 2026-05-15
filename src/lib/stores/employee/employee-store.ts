@@ -570,6 +570,7 @@ interface FamilyMember {
   address: string | null;
   date_of_birth: string | null;
   is_dependent: boolean;
+  is_disable?: boolean;
   is_emergency_contact: boolean;
   relationship_code: string;
   relationship_name: string;

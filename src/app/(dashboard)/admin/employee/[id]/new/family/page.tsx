@@ -59,6 +59,7 @@ export default function NewFamilyMemberPage() {
     address: '',
     date_of_birth: '',
     is_dependent: false,
+    is_disabled: false,
     is_emergency_contact: false,
   });
 
@@ -92,6 +93,7 @@ export default function NewFamilyMemberPage() {
         address: formData.address || undefined,
         date_of_birth: formData.date_of_birth || undefined,
         is_dependent: formData.is_dependent,
+        is_disabled: formData.is_disabled,
         is_emergency_contact: formData.is_emergency_contact,
       };
 
@@ -338,7 +340,7 @@ export default function NewFamilyMemberPage() {
 
               {/* Checkboxes */}
               <div className="space-y-4">
-                <div className="flex items-center space-x-2">
+                  <div className="flex items-center space-x-2">
                   <Checkbox
                     id="is_dependent"
                     checked={formData.is_dependent}
@@ -351,6 +353,25 @@ export default function NewFamilyMemberPage() {
                   />
                   <Label
                     htmlFor="is_dependent"
+                    className="font-normal cursor-pointer"
+                  >
+                    Is Dependent
+                  </Label>
+                </div>
+
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="is_disabled"
+                    checked={formData.is_disabled}
+                    onCheckedChange={(checked) =>
+                      setFormData({
+                        ...formData,
+                        is_disabled: checked as boolean,
+                      })
+                    }
+                  />
+                  <Label
+                    htmlFor="is_disabled"
                     className="font-normal cursor-pointer"
                   >
                     Is Disabled / OKU

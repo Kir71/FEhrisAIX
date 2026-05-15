@@ -51,6 +51,7 @@ export interface FamilyMember {
   employer: string;
   address: string;
   is_dependent: boolean;
+  is_disable?: boolean;
   is_emergency_contact: boolean;
 }
 

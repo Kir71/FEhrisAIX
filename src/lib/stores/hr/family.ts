@@ -23,6 +23,7 @@ export interface FamilyMember {
   address: string | null;
   date_of_birth: string | null;
   is_dependent: boolean;
+  is_disabled: boolean;
   is_emergency_contact: boolean;
   created_at?: string;
   updated_at?: string;
@@ -61,6 +62,7 @@ interface CreateFamilyMemberPayload {
   address?: string;
   date_of_birth?: string;
   is_dependent: boolean;
+  is_disabled: boolean;
   is_emergency_contact: boolean;
 }
 
@@ -76,6 +78,7 @@ interface UpdateFamilyMemberPayload {
   address?: string;
   date_of_birth?: string;
   is_dependent?: boolean;
+  is_disabled?: boolean;
   is_emergency_contact?: boolean;
 }
 
