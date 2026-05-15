@@ -33,6 +33,7 @@ export interface Employee {
   manager_name: string | null;
   job_title_id: number | null;
   job_title: string | null;
+  job_title_grade_level: string | null;
   department_id: number | null;
   department_name: string | null;
   division_id: number | null;
@@ -570,7 +571,7 @@ interface FamilyMember {
   address: string | null;
   date_of_birth: string | null;
   is_dependent: boolean;
-  is_disable?: boolean;
+  is_disabled?: boolean;
   is_emergency_contact: boolean;
   relationship_code: string;
   relationship_name: string;

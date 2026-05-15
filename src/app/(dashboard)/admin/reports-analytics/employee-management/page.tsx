@@ -243,6 +243,7 @@ const DETAIL_COLUMNS = [
   { key: 'spouse_working_status', label: 'Spouse Working Status' },
   { key: 'spouse_company', label: 'Spouse Company' },
   { key: 'spouse_income_tax', label: 'Spouse Income Tax' },
+  { key: 'family_dependen_count', label: 'Total dependent family' },
   { key: 'no_of_children', label: 'Total No of Children' },
   { key: 'no_of_children_normal', label: 'No of Children (Normal)', group: 'Normal' },
   { key: 'normal_below18', label: 'No of Children below 18', group: 'Normal' },
@@ -251,7 +252,7 @@ const DETAIL_COLUMNS = [
   { key: 'normal_diploma_degree', label: 'No of Children above 18+ Diploma / Degree', group: 'Normal' },
   { key: 'normal_graduated', label: 'No of Children Graduated', group: 'Normal' },
   { key: 'no_of_children_disabled', label: 'No of Children (Disable)', group: 'Disabled' },
-  { key: 'disabled_below18', label: 'No of Children below 18 Tahun', group: 'Disabled' },
+  { key: 'disabled_below18', label: 'No of Children below 18 ', group: 'Disabled' },
   { key: 'disabled_spm', label: 'No of Children above 18+ SPM', group: 'Disabled' },
   { key: 'disabled_cert', label: 'No of Children above 18+ Cert', group: 'Disabled' },
   { key: 'disabled_diploma_degree', label: 'No of Children above 18+ Diploma / Degree', group: 'Disabled' },
@@ -1437,19 +1438,123 @@ export default function EmployeeManagementReportPage() {
     const discipline = employee.discipline_summary?.monthly_data || {};
 
     if (tab === 'details') {
-      const childrenDependent = (
-        employee as { children_dependent?: Array<unknown> }
-      ).children_dependent;
-      const childrenNotDependent = (
-        employee as { children_not_dependent?: Array<unknown> }
-      ).children_not_dependent;
-      const dependentCount = Array.isArray(childrenDependent)
-        ? childrenDependent.length
-        : children.filter((child) => child.is_dependent === true).length;
-      const normalCount = Array.isArray(childrenNotDependent)
-        ? childrenNotDependent.length
-        : children.filter((child) => child.is_dependent !== true).length;
-      const totalChildrenCount = normalCount + dependentCount;
+      const getChildAge = (dateOfBirth?: string | null) => {
+        if (!dateOfBirth) {
+          return null;
+        }
+        const dob = new Date(`${dateOfBirth}T12:00:00`);
+        if (Number.isNaN(dob.getTime())) {
+          return null;
+        }
+        const now = new Date();
+        let age = now.getFullYear() - dob.getFullYear();
+        const monthDiff = now.getMonth() - dob.getMonth();
+        if (
+          monthDiff < 0 ||
+          (monthDiff === 0 && now.getDate() < dob.getDate())
+        ) {
+          age -= 1;
+        }
+        return age;
+      };
+      const normalizeEducationCode = (code?: string | null) =>
+        (code || '').trim().toUpperCase();
+      const disabledChildren = children.filter(
+        (child) => child.is_disabled === true
+      );
+      const normalChildren = children.filter(
+        (child) => child.is_disabled !== true
+      );
+      const disabledCount = disabledChildren.length;
+      const disabledBreakdown = disabledChildren
+        .reduce(
+          (acc, child) => {
+            const age = getChildAge(child.date_of_birth);
+            const educationCode = normalizeEducationCode(child.education_code);
+
+            if (age !== null && age < 18) {
+              acc.below18 += 1;
+              return acc;
+            }
+
+            if (educationCode.includes('SPM')) {
+              acc.spm += 1;
+              return acc;
+            }
+
+            if (educationCode.includes('CERT')) {
+              acc.cert += 1;
+              return acc;
+            }
+
+            if (
+              educationCode.includes('DIP') ||
+              educationCode.includes('DEG') ||
+              educationCode.includes('DIPLOMA') ||
+              educationCode.includes('DEGREE')
+            ) {
+              acc.diploma_degree += 1;
+              return acc;
+            }
+
+            if (educationCode === 'GRAD') {
+              acc.graduated += 1;
+            }
+            return acc;
+          },
+          {
+            below18: 0,
+            spm: 0,
+            cert: 0,
+            diploma_degree: 0,
+            graduated: 0,
+          }
+        );
+      const normalCount = normalChildren.length;
+      const normalBreakdown = normalChildren.reduce(
+        (acc, child) => {
+          const age = getChildAge(child.date_of_birth);
+          const educationCode = normalizeEducationCode(child.education_code);
+
+          if (age !== null && age < 18) {
+            acc.below18 += 1;
+            return acc;
+          }
+
+          if (educationCode.includes('SPM')) {
+            acc.spm += 1;
+            return acc;
+          }
+
+          if (educationCode.includes('CERT')) {
+            acc.cert += 1;
+            return acc;
+          }
+
+          if (
+            educationCode.includes('DIP') ||
+            educationCode.includes('DEG') ||
+            educationCode.includes('DIPLOMA') ||
+            educationCode.includes('DEGREE')
+          ) {
+            acc.diploma_degree += 1;
+            return acc;
+          }
+
+          if (educationCode === 'GRAD') {
+            acc.graduated += 1;
+          }
+          return acc;
+        },
+        {
+          below18: 0,
+          spm: 0,
+          cert: 0,
+          diploma_degree: 0,
+          graduated: 0,
+        }
+      );
+      const totalChildrenCount = children.length;
 
       return [
         { key: 'employee_no', content: employee.employee_no, className: 'font-medium' },
@@ -1473,19 +1578,20 @@ export default function EmployeeManagementReportPage() {
         { key: 'spouse_working_status', content: employee.spouse_working_status || '-' },
         { key: 'spouse_company', content: employee.spouse_company || '-' },
         { key: 'spouse_income_tax', content: employee.spouse_income_tax || employee.tax_no || '-' },
+        { key: 'family_dependen_count', content: Number(employee.family_dependent_count ?? 0) },
         { key: 'no_of_children', content: totalChildrenCount },
         { key: 'no_of_children_normal', content: normalCount },
-        { key: 'normal_below18', content: childBreakdown.below18 },
-        { key: 'normal_spm', content: childBreakdown.spm },
-        { key: 'normal_cert', content: childBreakdown.cert },
-        { key: 'normal_diploma_degree', content: childBreakdown.diploma_degree },
-        { key: 'normal_graduated', content: childBreakdown.graduated },
-        { key: 'no_of_children_disabled', content: dependentCount },
-        { key: 'disabled_below18', content: childBreakdown.dependent },
-        { key: 'disabled_spm', content: childBreakdown.dependent_spm },
-        { key: 'disabled_cert', content: childBreakdown.dependent_cert },
-        { key: 'disabled_diploma_degree', content: childBreakdown.dependent_diploma_degree },
-        { key: 'disabled_graduated', content: childBreakdown.dependent_graduated },
+        { key: 'normal_below18', content: normalBreakdown.below18 },
+        { key: 'normal_spm', content: normalBreakdown.spm },
+        { key: 'normal_cert', content: normalBreakdown.cert },
+        { key: 'normal_diploma_degree', content: normalBreakdown.diploma_degree },
+        { key: 'normal_graduated', content: normalBreakdown.graduated },
+        { key: 'no_of_children_disabled', content: disabledCount },
+        { key: 'disabled_below18', content: disabledBreakdown.below18 },
+        { key: 'disabled_spm', content: disabledBreakdown.spm },
+        { key: 'disabled_cert', content: disabledBreakdown.cert },
+        { key: 'disabled_diploma_degree', content: disabledBreakdown.diploma_degree },
+        { key: 'disabled_graduated', content: disabledBreakdown.graduated },
       ];
     }
 
@@ -1796,6 +1902,7 @@ export default function EmployeeManagementReportPage() {
               'spouse_working_status',
               'spouse_company',
               'spouse_income_tax',
+              'family_dependen_count',
               'no_of_children',
             ];
 

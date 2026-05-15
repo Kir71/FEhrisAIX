@@ -1244,6 +1244,11 @@ export default function EmployeeDetailPage() {
                               Dependent
                             </Badge>
                           )}
+                          {member.is_disabled && (
+                            <Badge variant="secondary" className="text-xs">
+                              Disabled / OKU 
+                            </Badge>
+                          )}
                           {member.is_emergency_contact && (
                             <Badge
                               variant="secondary"
@@ -1384,6 +1389,12 @@ export default function EmployeeDetailPage() {
                     <p className="text-sm text-muted-foreground">Job Title</p>
                     <p className="font-medium">
                       {employmentInfo?.job_title || 'N/A'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Corporate Ranking</p>
+                    <p className="font-medium">
+                      {employmentInfo?.job_title_grade_level || 'N/A'}
                     </p>
                   </div>
                   <div>
