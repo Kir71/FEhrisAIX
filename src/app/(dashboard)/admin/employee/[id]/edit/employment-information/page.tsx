@@ -67,6 +67,7 @@ export default function EditEmploymentInformationPage() {
   const [formData, setFormData] = useState<{
     employment_type_id: number;
     job_title_id: number;
+    job_title_grade_level: string;
     qualification_id: number;
     division_id: number;
     department_id: number;
@@ -89,6 +90,7 @@ export default function EditEmploymentInformationPage() {
   }>({
     employment_type_id: 0,
     job_title_id: 0,
+    job_title_grade_level: '',
     qualification_id: 0,
     division_id: 0,
     department_id: 0,
@@ -117,6 +119,18 @@ export default function EditEmploymentInformationPage() {
   const closePopover = (key: string) => {
     setOpenPopovers((prev) => ({ ...prev, [key]: false }));
   };
+
+  const getJobTitleRanking = (
+    jobTitle?: {
+      corporate_ranking_name?: string | null;
+      grade_level?: string | null;
+      job_title_grade_level?: string | null;
+    } | null
+  ) =>
+    jobTitle?.corporate_ranking_name ||
+    jobTitle?.grade_level ||
+    jobTitle?.job_title_grade_level ||
+    '';
 
   const ComboBox = ({
     items,
@@ -243,6 +257,7 @@ export default function EditEmploymentInformationPage() {
       setFormData({
         employment_type_id: empInfo.employment_type_id || 0,
         job_title_id: empInfo.job_title_id || 0,
+        job_title_grade_level: empInfo.job_title_grade_level || '',
         qualification_id: empInfo.qualification_id || 0,
         division_id: empInfo.division_id || 0,
         department_id: empInfo.department_id || 0,
@@ -295,6 +310,27 @@ export default function EditEmploymentInformationPage() {
       getManagersList(completeProfile.basicInfo.company_id);
     }
   }, [completeProfile?.basicInfo?.company_id, getManagersList]);
+
+  useEffect(() => {
+    if (!formData.job_title_id) {
+      if (formData.job_title_grade_level !== '') {
+        setFormData((prev) => ({ ...prev, job_title_grade_level: '' }));
+      }
+      return;
+    }
+
+    const selectedJobTitle = jobTitles.find(
+      (title) => title.id === formData.job_title_id
+    );
+    const nextRanking = getJobTitleRanking(selectedJobTitle);
+
+    if (formData.job_title_grade_level !== nextRanking) {
+      setFormData((prev) => ({
+        ...prev,
+        job_title_grade_level: nextRanking,
+      }));
+    }
+  }, [formData.job_title_id, formData.job_title_grade_level, jobTitles]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -443,13 +479,33 @@ export default function EditEmploymentInformationPage() {
                   <ComboBox
                     items={jobTitles}
                     value={formData.job_title_id}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, job_title_id: value })
-                    }
+                    onValueChange={(value) => {
+                      const selectedJobTitle = jobTitles.find(
+                        (title) => title.id === value
+                      );
+                      setFormData({
+                        ...formData,
+                        job_title_id: value,
+                        job_title_grade_level:
+                          getJobTitleRanking(selectedJobTitle),
+                      });
+                    }}
                     placeholder="Select job title"
                     displayKey="description"
                     valueKey="id"
                     popoverKey="job_title"
+                  />
+                </div>
+
+                {/* Corporate Ranking */}
+                <div className="space-y-2">
+                  <Label htmlFor="job_title_grade_level">Corporate Ranking</Label>
+                  <Input
+                    id="job_title_grade_level"
+                    value={formData.job_title_grade_level}
+                    placeholder="Corporate Ranking"
+                    disabled
+                    readOnly
                   />
                 </div>
 

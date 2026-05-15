@@ -67,6 +67,7 @@ export interface EmployeeFormData {
   division: string;
   branch: string;
   jobTitle: string;
+  corporateRanking: string;
   employmentType: string;
   joined_date: string;
   current_reporting_to: string;
@@ -156,6 +157,7 @@ const initialEmployeeData: EmployeeFormData = {
   division: '',
   branch: '',
   jobTitle: '',
+  corporateRanking: '',
   employmentType: '',
   joined_date: '',
   current_reporting_to: '',

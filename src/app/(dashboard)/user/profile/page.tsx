@@ -505,6 +505,12 @@ export default function ProfilePage() {
                   value={employmentInfo?.job_title || 'N/A'}
                 />
 
+                {/* Job Ranking */}
+                <InfoRow
+                  label="Corporate Ranking"
+                  value={employmentInfo?.job_title_grade_level || 'N/A'}
+                />
+
                 {/* Department */}
                 <InfoRow
                   label="Department"

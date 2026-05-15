@@ -788,12 +788,40 @@ export default function AddEmployeePage() {
   useEffect(() => { if (currentEmployee.branch) updateCurrentEmployee({ department: '', division: '' }); }, [currentEmployee.branch]);
   useEffect(() => { if (currentEmployee.country) updateCurrentEmployee({ state: '', city: '' }); }, [currentEmployee.country, countries]);
   useEffect(() => { if (currentEmployee.state) updateCurrentEmployee({ city: '' }); }, [currentEmployee.state, states]);
+  useEffect(() => {
+    if (!currentEmployee.jobTitle) {
+      if (currentEmployee.corporateRanking !== '') {
+        updateCurrentEmployee({ corporateRanking: '' });
+      }
+      return;
+    }
+
+    const selectedJobTitle = jobTitles.find(
+      (job) => job.description === currentEmployee.jobTitle
+    );
+    const nextRanking = getJobTitleRanking(selectedJobTitle);
+
+    if (currentEmployee.corporateRanking !== nextRanking) {
+      updateCurrentEmployee({ corporateRanking: nextRanking });
+    }
+  }, [currentEmployee.jobTitle, currentEmployee.corporateRanking, jobTitles]);
 
   // ── Filtered lists ────────────────────────────────────────────────────────────
   const getFilteredRegions = () => { const co = companies.find((c) => c.name === currentEmployee.company); return co ? regions.filter((r) => r.company_id === co.id) : []; };
   const getFilteredBranches = () => { const rg = regions.find((r) => r.name === currentEmployee.region); return rg ? branches.filter((b) => b.region_id === rg.id) : []; };
   const getFilteredStates = () => { const co = countries.find((c) => c.name === currentEmployee.country); return co ? states.filter((s) => s.country_id === co.id) : []; };
   const getFilteredCities = () => { const st = states.find((s) => s.name === currentEmployee.state); return st ? cities.filter((c) => c.state_id === st.id) : []; };
+  const getJobTitleRanking = (
+    jobTitle?: {
+      corporate_ranking_name?: string | null;
+      grade_level?: string | null;
+      job_title_grade_level?: string | null;
+    } | null
+  ) =>
+    jobTitle?.corporate_ranking_name ||
+    jobTitle?.grade_level ||
+    jobTitle?.job_title_grade_level ||
+    '';
 
   // ── Save ──────────────────────────────────────────────────────────────────────
   const handleSave = async () => {
@@ -975,7 +1003,14 @@ export default function AddEmployeePage() {
                       <div className="space-y-2"><Label>Branch</Label><ComboBox items={getFilteredBranches()} value={currentEmployee.branch || ''} onValueChange={(v) => updateCurrentEmployee({ branch: v })} placeholder={!currentEmployee.region ? 'Select region first' : branchesLoading ? 'Loading...' : 'Select branch'} displayKey="name" valueKey="name" popoverKey="branch" disabled={!currentEmployee.region || branchesLoading} /></div>
                       <div className="space-y-2"><Label>Division</Label><ComboBox items={divisions} value={currentEmployee.division || ''} onValueChange={(v) => updateCurrentEmployee({ division: v })} placeholder={!currentEmployee.branch ? 'Select branch first' : divisionsLoading ? 'Loading...' : 'Select division'} displayKey="name" valueKey="name" popoverKey="division" disabled={!currentEmployee.branch || divisionsLoading} /></div>
                       <div className="space-y-2"><Label>Department</Label><ComboBox items={departments} value={currentEmployee.department || ''} onValueChange={(v) => updateCurrentEmployee({ department: v })} placeholder={!currentEmployee.branch ? 'Select branch first' : departmentsLoading ? 'Loading...' : 'Select department'} displayKey="name" valueKey="name" popoverKey="department" disabled={!currentEmployee.branch || departmentsLoading} /></div>
-                      <div className="space-y-2"><Label>Job Title</Label><ComboBox items={jobTitles} value={currentEmployee.jobTitle || ''} onValueChange={(v) => updateCurrentEmployee({ jobTitle: v })} placeholder="Select job title" displayKey="description" valueKey="description" popoverKey="jobTitle" /></div>
+                      <div className="space-y-2"><Label>Job Title</Label><ComboBox items={jobTitles} value={currentEmployee.jobTitle || ''} onValueChange={(v) => {
+                        const selectedJobTitle = jobTitles.find((job) => job.description === v);
+                        updateCurrentEmployee({
+                          jobTitle: v,
+                          corporateRanking: getJobTitleRanking(selectedJobTitle),
+                        });
+                      }} placeholder="Select job title" displayKey="description" valueKey="description" popoverKey="jobTitle" /></div>
+                      <div className="space-y-2"><Label htmlFor="corporateRanking">Corporate Ranking</Label><Input id="corporateRanking" className="w-full h-8 text-sm px-3" value={currentEmployee.corporateRanking || ''} placeholder="Corporate Ranking" disabled readOnly /></div>
                       <div className="space-y-2"><Label>Employment Type</Label><ComboBox items={employmentTypes} value={currentEmployee.employmentType || ''} onValueChange={(v) => updateCurrentEmployee({ employmentType: v })} placeholder="Select employment type" displayKey="description" valueKey="code" popoverKey="employmentType" /></div>
                       <div className="space-y-2"><Label htmlFor="joinedDate">Join Date <span className="text-red-500">*</span></Label><Input id="joinedDate" type="date" className="w-full h-8 text-sm px-3" value={currentEmployee.joined_date || ''} onChange={(e) => updateCurrentEmployee({ joined_date: e.target.value })} /></div>
                       <div className="space-y-2"><Label>Reporting To</Label><ComboBox items={managers} value={currentEmployee.current_reporting_to || ''} onValueChange={(v) => updateCurrentEmployee({ current_reporting_to: v })} placeholder={!currentEmployee.company ? 'Select company first' : managersLoading ? 'Loading...' : 'Select manager'} displayKey="full_name" valueKey="id" popoverKey="reportingTo" disabled={!currentEmployee.company || managersLoading} /></div>

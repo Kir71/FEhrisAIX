@@ -92,6 +92,7 @@ export interface EmployeeManagementChildItem {
   date_of_birth?: string | null;
   education_code?: string | null;
   is_dependent?: boolean;
+  is_disabled?: boolean;
 }
 
 export interface EmployeeManagementLeaveCategoryItem {
@@ -191,6 +192,7 @@ export interface EmployeeManagementEmployeeItem {
   spouse_working_status?: string | null;
   spouse_company?: string | null;
   spouse_income_tax?: string | null;
+  family_dependent_count?: number | null;
   religion?: string | null;
   marital_status?: string | null;
   img_url?: string | null;
