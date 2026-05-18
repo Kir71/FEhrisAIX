@@ -247,6 +247,14 @@ export default function EmployeeDetailPage() {
   const [selectedMedicalDocumentId, setSelectedMedicalDocumentId] = useState<number | null>(null);
   const [deleteMedicalDocumentDialogOpen, setDeleteMedicalDocumentDialogOpen] = useState(false);
   const [isDeletingMedicalDocument, setIsDeletingMedicalDocument] = useState(false);
+  const numberOfChildren = useMemo(() => {
+    const familyMembers = completeProfile?.familyMembers;
+    if (!Array.isArray(familyMembers)) return null;
+
+    return familyMembers.filter(
+      (member) => member.relationship_id === 4 || member.relationship_id === 5
+    ).length;
+  }, [completeProfile?.familyMembers]);
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
@@ -1090,7 +1098,7 @@ export default function EmployeeDetailPage() {
                         Number of Children
                       </p>
                       <p className="font-medium">
-                        {personalInfo?.no_of_children ?? 'N/A'}
+                        {numberOfChildren ?? 'N/A'}
                       </p>
                     </div>
                     <div>

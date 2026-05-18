@@ -2,7 +2,7 @@
 
 import type React from 'react';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -90,6 +90,19 @@ export default function EditBasicInformationPage() {
     }
   }, [completeProfile]);
 
+  const numberOfChildren = useMemo(() => {
+    const familyMembers = completeProfile?.familyMembers;
+    if (!Array.isArray(familyMembers)) {
+      return formData.no_of_children;
+    }
+
+    const childrenCount = familyMembers.filter(
+      (member) => member.relationship_id === 4 || member.relationship_id === 5
+    ).length;
+
+    return childrenCount.toString();
+  }, [completeProfile?.familyMembers, formData.no_of_children]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -146,9 +159,7 @@ export default function EditBasicInformationPage() {
         marital_status_id: formData.marital_status_id
           ? Number(formData.marital_status_id)
           : null,
-        no_of_children: formData.no_of_children
-          ? Number(formData.no_of_children)
-          : null,
+        no_of_children: numberOfChildren ? Number(numberOfChildren) : null,
         mobile_no: formData.mobile_no,
         house_tel_no: formData.house_tel_no.trim()
           ? formData.house_tel_no
@@ -368,14 +379,9 @@ export default function EditBasicInformationPage() {
                     id="no_of_children"
                     type="number"
                     min="0"
-                    value={formData.no_of_children}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        no_of_children: e.target.value,
-                      })
-                    }
-                    placeholder="Enter number of children"
+                    value={numberOfChildren}
+                    readOnly
+                    placeholder="Auto calculated from family members"
                   />
                 </div>
 

@@ -412,6 +412,43 @@ const getDisciplineSummary = (monthlyData?: DisciplineMonthlyData | null) =>
     return `${month.slice(0, 3).toUpperCase()}:${total}`;
   }).join(' | ');
 
+const getDisciplineYearRows = (employee: EmployeeManagementEmployeeItem) => {
+  type DisciplineYearRow = {
+    year: number | string;
+    total: number;
+    monthly_data: DisciplineMonthlyData;
+  };
+
+  const summary = employee.discipline_summary;
+  if (!summary) {
+    return [
+      {
+        year: '-',
+        total: 0,
+        monthly_data: {},
+      },
+    ] as DisciplineYearRow[];
+  }
+
+  const fromAllYears: DisciplineYearRow[] =
+    summary.all_years?.map((item) => ({
+      year: item.year,
+      total: item.total,
+      monthly_data: (item.monthly_data || {}) as DisciplineMonthlyData,
+    })) || [];
+
+  const fallbackCurrent: DisciplineYearRow = {
+    year: summary.year,
+    total: summary.total,
+    monthly_data: (summary.monthly_data || {}) as DisciplineMonthlyData,
+  };
+
+  const rows = fromAllYears.length > 0 ? fromAllYears : [fallbackCurrent];
+
+  return rows
+    .sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
+};
+
 export default function EmployeeManagementReportPage() {
   const [activeTab, setActiveTab] = useState<MainTab>('summary');
   const [subTab, setSubTab] = useState<SubTab>('details');
@@ -1016,6 +1053,9 @@ export default function EmployeeManagementReportPage() {
               appliedDivisionId === 'all' ? undefined : Number(appliedDivisionId),
             employee_status: appliedEmployeeStatus,
             search: search || undefined,
+            discipline_year: selectedSummaryYear
+              ? Number(selectedSummaryYear)
+              : undefined,
             page: nextPage,
             limit: 5000,
           });
@@ -1062,6 +1102,7 @@ export default function EmployeeManagementReportPage() {
     appliedEmployeeStatus,
     hasSearched,
     search,
+    selectedSummaryYear,
   ]);
 
   useEffect(() => {
@@ -1435,7 +1476,19 @@ export default function EmployeeManagementReportPage() {
       const bTime = b.date_of_birth ? new Date(b.date_of_birth).getTime() : Number.POSITIVE_INFINITY;
       return aTime - bTime;
     });
-    const discipline = employee.discipline_summary?.monthly_data || {};
+    const disciplineSummary = employee.discipline_summary;
+    const selectedDisciplineYear = selectedSummaryYear
+      ? Number(selectedSummaryYear)
+      : null;
+    const selectedYearSummary = selectedDisciplineYear
+      ? disciplineSummary?.all_years?.find(
+          (entry) => entry.year === selectedDisciplineYear
+        )
+      : undefined;
+    const discipline =
+      selectedYearSummary?.monthly_data ||
+      disciplineSummary?.monthly_data ||
+      {};
 
     if (tab === 'details') {
       const getChildAge = (dateOfBirth?: string | null) => {
@@ -1656,15 +1709,30 @@ export default function EmployeeManagementReportPage() {
     return [
       { key: 'employee_no', content: employee.employee_no, className: 'font-medium' },
       { key: 'employee_name', content: getEmployeeDisplayName(employee) },
-      { key: 'year', content: report?.filtersApplied?.discipline_year ?? '-' },
-      { key: 'total', content: employee.discipline_summary?.total ?? 0, className: 'text-center font-medium' },
+      {
+        key: 'year',
+        content:
+          selectedYearSummary?.year ??
+          disciplineSummary?.year ??
+          report?.filtersApplied?.discipline_year ??
+          '-',
+      },
+      {
+        key: 'total',
+        content: selectedYearSummary?.total ?? disciplineSummary?.total ?? 0,
+        className: 'text-center font-medium',
+      },
       ...MONTH_KEYS.flatMap((month) => [
         { key: `${month}_w1`, content: discipline[month]?.[0] ?? 0, className: 'text-center' },
         { key: `${month}_w2`, content: discipline[month]?.[1] ?? 0, className: 'text-center' },
         { key: `${month}_w3`, content: discipline[month]?.[2] ?? 0, className: 'text-center' },
         { key: `${month}_w4`, content: discipline[month]?.[3] ?? 0, className: 'text-center' },
       ]),
-      { key: 'summary', content: getDisciplineSummary(employee.discipline_summary?.monthly_data), className: 'text-xs' },
+      {
+        key: 'summary',
+        content: getDisciplineSummary(discipline),
+        className: 'text-xs',
+      },
     ];
   };
 
@@ -1753,15 +1821,31 @@ export default function EmployeeManagementReportPage() {
           orderedKeys.push('summary');
         }
 
-        filteredListingEmployees.forEach((employee, index) => {
-          const rowCellMap = Object.fromEntries(
-            getEmployeeCells('discipline', employee, index).map((cell) => [
-              cell.key,
-              cell.content,
-            ])
-          );
+        filteredListingEmployees.forEach((employee) => {
+          const disciplineRows = getDisciplineYearRows(employee);
+          if (!disciplineRows.length) {
+            return;
+          }
 
-          aoa.push(orderedKeys.map((key) => rowCellMap[key] ?? '-'));
+          disciplineRows.forEach((disciplineRow, rowIndex) => {
+            const discipline = disciplineRow.monthly_data || {};
+            const rowCellMap: Record<string, string | number> = {
+              employee_no: rowIndex === 0 ? employee.employee_no : '',
+              employee_name: rowIndex === 0 ? getEmployeeDisplayName(employee) : '',
+              year: disciplineRow.year ?? '-',
+              total: disciplineRow.total ?? 0,
+              summary: getDisciplineSummary(discipline),
+            };
+
+            MONTH_KEYS.forEach((month) => {
+              rowCellMap[`${month}_w1`] = discipline[month]?.[0] ?? 0;
+              rowCellMap[`${month}_w2`] = discipline[month]?.[1] ?? 0;
+              rowCellMap[`${month}_w3`] = discipline[month]?.[2] ?? 0;
+              rowCellMap[`${month}_w4`] = discipline[month]?.[3] ?? 0;
+            });
+
+            aoa.push(orderedKeys.map((key) => rowCellMap[key] ?? '-'));
+          });
         });
 
         const worksheet = XLSX.utils.aoa_to_sheet(aoa);
@@ -2030,6 +2114,63 @@ export default function EmployeeManagementReportPage() {
     employee: EmployeeManagementEmployeeItem,
     index: number
   ) => {
+    if (subTab === 'discipline') {
+      const disciplineRows = getDisciplineYearRows(employee);
+      if (!disciplineRows.length) {
+        return null;
+      }
+
+      return disciplineRows.map((disciplineRow, rowIndex) => {
+        const discipline = disciplineRow.monthly_data || {};
+        const rowCellMap: Record<string, string | number> = {
+          employee_no: employee.employee_no,
+          employee_name: getEmployeeDisplayName(employee),
+          year: disciplineRow.year ?? '-',
+          total: disciplineRow.total ?? 0,
+          summary: getDisciplineSummary(discipline),
+        };
+
+        MONTH_KEYS.forEach((month) => {
+          rowCellMap[`${month}_w1`] = discipline[month]?.[0] ?? 0;
+          rowCellMap[`${month}_w2`] = discipline[month]?.[1] ?? 0;
+          rowCellMap[`${month}_w3`] = discipline[month]?.[2] ?? 0;
+          rowCellMap[`${month}_w4`] = discipline[month]?.[3] ?? 0;
+        });
+
+        return (
+          <TableRow key={`${employee.id}-${disciplineRow.year}-${rowIndex}`}>
+            {DISCIPLINE_COLUMNS.map((column, columnIndex) =>
+              currentVisibleColumns[column.key] ? (
+                rowIndex > 0 &&
+                (column.key === 'employee_no' || column.key === 'employee_name') ? null : (
+                <TableCell
+                  key={`${column.key}-${columnIndex}`}
+                  rowSpan={
+                    rowIndex === 0 &&
+                    (column.key === 'employee_no' || column.key === 'employee_name')
+                      ? disciplineRows.length
+                      : undefined
+                  }
+                  className={cn(
+                    'border-b border-r border-slate-200',
+                    ['year', 'total'].includes(column.key) ||
+                      column.key.includes('_w')
+                      ? 'text-center'
+                      : '',
+                    column.key === 'total' ? 'font-medium' : '',
+                    column.key === 'summary' ? 'text-xs' : ''
+                  )}
+                >
+                  {rowCellMap[column.key] ?? '-'}
+                </TableCell>
+                )
+              ) : null
+            )}
+          </TableRow>
+        );
+      });
+    }
+
     const cells = getEmployeeCells(subTab, employee, index);
 
     return (
