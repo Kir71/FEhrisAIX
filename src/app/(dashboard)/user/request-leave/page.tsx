@@ -536,6 +536,20 @@ export default function LeaveRequestPage() {
                                 key={leave.leave_type_id}
                                 value={leave.leave_type_name}
                                 onSelect={() => {
+                                  // Reset dependent fields whenever leave type changes
+                                  setStartDate('');
+                                  setEndDate('');
+                                  setReason('');
+                                  setLeaveAddress('');
+                                  setBackupPersonId(0);
+                                  setBackupPersonName('');
+                                  setDayTypes([]);
+                                  setWorkingDays(0);
+                                  setFile(null);
+                                  setUploadedDocumentUrl('');
+                                  setGeneratedDocumentNo('');
+                                  setLeaveDuration('full_day');
+
                                   setSelectedLeaveType(leave.leave_type_name);
                                   setSelectedLeaveTypeId(leave.leave_type_id);
                                   const leaveIsConsecutive = Boolean(
@@ -548,14 +562,6 @@ export default function LeaveRequestPage() {
                                   );
                                   if (leaveIsConsecutive) {
                                     setLeaveDuration('full_day');
-                                    if (startDate && (leave.max_consecutive_days || 0) > 0) {
-                                      setEndDate(
-                                        getAutoEndDateForConsecutive(
-                                          startDate,
-                                          leave.max_consecutive_days || 0
-                                        )
-                                      );
-                                    }
                                   }
                                   setOpenLeaveType(false);
                                 }}

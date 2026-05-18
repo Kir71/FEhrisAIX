@@ -139,6 +139,11 @@ export interface EmployeeManagementDisciplineSummary {
   year: number;
   total: number;
   monthly_data: Record<string, number[]>;
+  all_years?: Array<{
+    year: number;
+    total: number;
+    monthly_data?: Record<string, number[]>;
+  }>;
 }
 
 export interface EmployeeManagementEmployeeItem {
