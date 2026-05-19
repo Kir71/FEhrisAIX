@@ -45,3 +45,9 @@ export const deleteState = async (id: number) => {
   api.setHeader('Authorization', `Bearer ${authToken}`);
   return api.delete(`/hr/states/${id}`);
 };
+
+export const updateStateWeekend = (id: number, data: any) => {
+  const authToken = storage.getItem('sso_token');
+  api.setHeader('Authorization', `Bearer ${authToken}`);
+  return api.put(`/hr/states/${id}/weekend`, data);
+};

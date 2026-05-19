@@ -1,4 +1,4 @@
-import { getAllStates, getStateById, createState, updateState, deleteState } from '@/services/api/state';
+import { getAllStates, getStateById, createState, updateState, updateStateWeekend, deleteState } from '@/services/api/state';
 import type { ApiResponse } from 'apisauce';
 import { create } from 'zustand';
 
@@ -61,6 +61,12 @@ interface HrStateStore {
   updateState: (id: number, data: UpdateStatePayload) => Promise<ApiResponse<any>>;
   deleteState: (id: number) => Promise<ApiResponse<any>>;
   clearError: () => void;
+  updateStateWeekend: (id: number, data: UpdateStateWeekendPayload) => Promise<ApiResponse<any>>;
+}
+
+export interface UpdateStateWeekendPayload {
+  weekend_day_1?: number;
+  weekend_day_2?: number;
 }
 
 export const useHrStateStore = create<HrStateStore>((set, get) => ({
@@ -124,6 +130,19 @@ export const useHrStateStore = create<HrStateStore>((set, get) => ({
     } catch (error) {
       set({ error: error instanceof Error ? error.message : 'Unknown error occurred', loading: false });
       return { ok: false, status: 500, data: { status: 'error', message: 'An unexpected error occurred while updating state.' } } as ApiResponse<any>;
+    }
+  },
+
+  updateStateWeekend: async (id: number, data: UpdateStateWeekendPayload) => {
+    set({ loading: true, error: null });
+    try {
+      const response = await updateStateWeekend(id, data);
+      if (response.ok) get().getAllStates();
+      set({ loading: false });
+      return response;
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : 'Unknown error occurred', loading: false });
+      return { ok: false, status: 500, data: { status: 'error', message: 'An unexpected error occurred while updating state weekend.' } } as ApiResponse<any>;
     }
   },
 

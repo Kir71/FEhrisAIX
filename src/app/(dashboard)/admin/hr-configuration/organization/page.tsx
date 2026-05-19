@@ -147,7 +147,7 @@ export default function OrganizationPage() {
     const { branches, loading: branchesLoading, getAllBranches, createBranch, updateBranch, deleteBranch } = useBranchStore();
     const { departments, loading: departmentsLoading, getAllDepartments, createDepartment, updateDepartment, deleteDepartment } = useDepartmentStore();
     const { divisions, loading: divisionsLoading, getAllDivisions, createDivision, updateDivision, deleteDivision } = useDivisionStore();
-    const { states: hrStates, loading: statesLoading, getAllStates, createState, updateState, deleteState } = useHrStateStore();
+    const { states: hrStates, loading: statesLoading, getAllStates, createState, updateState, updateStateWeekend, deleteState } = useHrStateStore();
     const { states: refStates, countries, getFnStates, getFnCountries } = useRefStore();
 
     useEffect(() => {
@@ -287,7 +287,10 @@ export default function OrganizationPage() {
 
                 switch (activeTab) {
                     case 'company': response = await updateCompany(editingId, updatePayload); break;
-                    case 'state': response = await updateState(editingId, updatePayload); break;
+                    case 'state': response = await updateStateWeekend(editingId, {
+                        weekend_day_1: Number.parseInt(formData.weekend_day_1),
+                        weekend_day_2: Number.parseInt(formData.weekend_day_2),
+                    }); break;
                     case 'region': response = await updateRegion(editingId, updatePayload); break;
                     case 'branch': response = await updateBranch(editingId, updatePayload); break;
                     case 'department': response = await updateDepartment(editingId, updatePayload); break;
@@ -415,11 +418,10 @@ export default function OrganizationPage() {
                                             setSearchTerm('');
                                             setCurrentPage(1);
                                         }}
-                                        className={`flex items-center gap-2 px-4 py-3 font-medium text-sm border-b-2 transition-colors ${
-                                            activeTab === tab.id
-                                                ? 'border-blue-600 text-blue-600'
-                                                : 'border-transparent text-slate-600 hover:text-slate-900'
-                                        }`}
+                                        className={`flex items-center gap-2 px-4 py-3 font-medium text-sm border-b-2 transition-colors ${activeTab === tab.id
+                                            ? 'border-blue-600 text-blue-600'
+                                            : 'border-transparent text-slate-600 hover:text-slate-900'
+                                            }`}
                                     >
                                         <Icon className="h-4 w-4" />
                                         {tab.label}
@@ -486,11 +488,10 @@ export default function OrganizationPage() {
                                         <button
                                             key={pageNum}
                                             onClick={() => setCurrentPage(pageNum)}
-                                            className={`px-2 py-1 text-xs font-medium border rounded transition-colors ${
-                                                pageNum === currentPage
-                                                    ? 'bg-slate-100 border-slate-300 text-slate-900'
-                                                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                                            }`}
+                                            className={`px-2 py-1 text-xs font-medium border rounded transition-colors ${pageNum === currentPage
+                                                ? 'bg-slate-100 border-slate-300 text-slate-900'
+                                                : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                                                }`}
                                         >
                                             {pageNum}
                                         </button>
@@ -555,9 +556,8 @@ export default function OrganizationPage() {
                                             <td className="px-6 py-4 text-sm text-gray-500 max-w-xs truncate">{item.description || '-'}</td>
                                         )}
                                         <td className="px-6 py-4 whitespace-nowrap">
-                                            <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                                                item.is_active ? 'bg-blue-100 text-blue-600' : 'bg-red-100 text-red-800'
-                                            }`}>
+                                            <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${item.is_active ? 'bg-blue-100 text-blue-600' : 'bg-red-100 text-red-800'
+                                                }`}>
                                                 {item.is_active ? 'Active' : 'Inactive'}
                                             </span>
                                         </td>
@@ -664,9 +664,10 @@ export default function OrganizationPage() {
                                     <select
                                         id="country_id"
                                         required
+                                        disabled={!!editingId}
                                         value={formData.country_id}
                                         onChange={(e) => setFormData({ ...formData, country_id: e.target.value })}
-                                        className="w-full px-3 py-2 h-9 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full px-3 py-2 h-9 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                         <option value="" disabled>Select country</option>
                                         {countries.map((c) => (
@@ -681,6 +682,7 @@ export default function OrganizationPage() {
                                             id="code"
                                             type="text"
                                             required
+                                            disabled={!!editingId}
                                             placeholder="e.g. SEL"
                                             maxLength={10}
                                             value={formData.code}
@@ -694,6 +696,7 @@ export default function OrganizationPage() {
                                             id="name"
                                             type="text"
                                             required
+                                            disabled={!!editingId}
                                             placeholder="e.g. Selangor"
                                             value={formData.name}
                                             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -932,6 +935,7 @@ export default function OrganizationPage() {
                                 id="is_active"
                                 checked={formData.is_active}
                                 onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
+                                disabled={activeTab === 'state' && !!editingId}
                                 className="data-[state=checked]:bg-blue-600 data-[state=unchecked]:bg-gray-200"
                             />
                         </div>
