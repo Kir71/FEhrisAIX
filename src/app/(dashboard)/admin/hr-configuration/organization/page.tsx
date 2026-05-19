@@ -660,7 +660,7 @@ export default function OrganizationPage() {
                         {activeTab === 'state' && (
                             <>
                                 <div className="space-y-2">
-                                    <Label htmlFor="country_id">Country *</Label>
+                                    <Label htmlFor="country_id">Country</Label>
                                     <select
                                         id="country_id"
                                         required
@@ -677,7 +677,7 @@ export default function OrganizationPage() {
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
-                                        <Label htmlFor="code">State Code *</Label>
+                                        <Label htmlFor="code">State Code</Label>
                                         <Input
                                             id="code"
                                             type="text"
@@ -691,7 +691,7 @@ export default function OrganizationPage() {
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label htmlFor="name">State Name *</Label>
+                                        <Label htmlFor="name">State Name</Label>
                                         <Input
                                             id="name"
                                             type="text"
