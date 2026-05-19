@@ -72,6 +72,11 @@ type ListingDateField =
   | 'probation_end_date'
   | 'resigned_date';
 type DisciplineMonthlyData = Record<string, number[]>;
+type DisciplineYearSummary = {
+  year: number;
+  total: number;
+  monthly_data?: DisciplineMonthlyData;
+};
 type SpotlightPanel = 'joiners' | 'probation' | null;
 type ListingColumn = {
   key: string;
@@ -84,6 +89,17 @@ type EmployeeCell = {
   key: string;
   content: string | number;
   className?: string;
+};
+type DisciplineListingRow = {
+  employeeId: number;
+  employeeNo: string;
+  employeeName: string;
+  showEmployeeColumns: boolean;
+  employeeRowSpan: number;
+  year: number | string;
+  total: number;
+  monthlyData: DisciplineMonthlyData;
+  rowKey: string;
 };
 type VisibleColumnsByTab = Record<SubTab, Record<string, boolean>>;
 
@@ -420,6 +436,28 @@ const getLeaveSummaryItems = (employee: EmployeeManagementEmployeeItem) => {
   return [];
 };
 
+const isDisciplineYearSummary = (value: unknown): value is DisciplineYearSummary =>
+  !!value &&
+  typeof value === 'object' &&
+  'year' in value &&
+  'total' in value;
+
+const getDisciplineSummaryAllYears = (
+  employee: EmployeeManagementEmployeeItem
+): DisciplineYearSummary[] => {
+  const allYears = employee.discipline_summary?.all_years;
+
+  if (Array.isArray(allYears)) {
+    return allYears;
+  }
+
+  if (allYears && typeof allYears === 'object') {
+    return Object.values(allYears).filter(isDisciplineYearSummary);
+  }
+
+  return [];
+};
+
 const getDisciplineSummary = (monthlyData?: DisciplineMonthlyData | null) =>
   MONTH_KEYS.map((month) => {
     const total = (monthlyData?.[month] || []).reduce(
@@ -448,11 +486,11 @@ const getDisciplineYearRows = (employee: EmployeeManagementEmployeeItem) => {
   }
 
   const fromAllYears: DisciplineYearRow[] =
-    summary.all_years?.map((item) => ({
+    getDisciplineSummaryAllYears(employee).map((item) => ({
       year: item.year,
       total: item.total,
       monthly_data: (item.monthly_data || {}) as DisciplineMonthlyData,
-    })) || [];
+    }));
 
   const fallbackCurrent: DisciplineYearRow = {
     year: summary.year,
@@ -722,14 +760,41 @@ export default function EmployeeManagementReportPage() {
       return true;
     });
   }, [appliedListingDateField, appliedListingStartDate, appliedListingEndDate, listingEmployeesData, search]);
+  const disciplineListingRows = useMemo<DisciplineListingRow[]>(
+    () =>
+      filteredListingEmployees.flatMap((employee) => {
+        const disciplineRows = getDisciplineYearRows(employee);
+
+        return disciplineRows.map((disciplineRow, rowIndex) => ({
+          employeeId: employee.id,
+          employeeNo: employee.employee_no,
+          employeeName: getEmployeeDisplayName(employee),
+          showEmployeeColumns: rowIndex === 0,
+          employeeRowSpan: disciplineRows.length,
+          year: disciplineRow.year ?? '-',
+          total: disciplineRow.total ?? 0,
+          monthlyData: disciplineRow.monthly_data || {},
+          rowKey: `${employee.id}-${disciplineRow.year}-${rowIndex}`,
+        }));
+      }),
+    [filteredListingEmployees]
+  );
+  const listingDisplayCount =
+    subTab === 'discipline'
+      ? disciplineListingRows.length
+      : filteredListingEmployees.length;
   const listingTotalPages = Math.max(
     1,
-    Math.ceil(filteredListingEmployees.length / itemsPerPage)
+    Math.ceil(listingDisplayCount / itemsPerPage)
   );
   const paginatedListingEmployees = useMemo(() => {
     const start = (page - 1) * itemsPerPage;
     return filteredListingEmployees.slice(start, start + itemsPerPage);
   }, [filteredListingEmployees, itemsPerPage, page]);
+  const paginatedDisciplineListingRows = useMemo(() => {
+    const start = (page - 1) * itemsPerPage;
+    return disciplineListingRows.slice(start, start + itemsPerPage);
+  }, [disciplineListingRows, itemsPerPage, page]);
   const summaryYearOptions = useMemo(() => {
     const currentYear = new Date().getFullYear();
 
@@ -1070,9 +1135,12 @@ export default function EmployeeManagementReportPage() {
               appliedDivisionId === 'all' ? undefined : Number(appliedDivisionId),
             employee_status: appliedEmployeeStatus,
             search: search || undefined,
-            discipline_year: selectedSummaryYear
-              ? Number(selectedSummaryYear)
-              : undefined,
+            discipline_year:
+              subTab === 'discipline'
+                ? undefined
+                : selectedSummaryYear
+                  ? Number(selectedSummaryYear)
+                  : undefined,
             page: nextPage,
             limit: 5000,
           });
@@ -1120,7 +1188,14 @@ export default function EmployeeManagementReportPage() {
     hasSearched,
     search,
     selectedSummaryYear,
+    subTab,
   ]);
+
+  useEffect(() => {
+    if (page > listingTotalPages) {
+      setPage(listingTotalPages);
+    }
+  }, [listingTotalPages, page]);
 
   useEffect(() => {
     setShowColumnPanel(false);
@@ -1496,10 +1571,9 @@ export default function EmployeeManagementReportPage() {
     const selectedDisciplineYear = selectedSummaryYear
       ? Number(selectedSummaryYear)
       : null;
+    const disciplineAllYears = getDisciplineSummaryAllYears(employee);
     const selectedYearSummary = selectedDisciplineYear
-      ? disciplineSummary?.all_years?.find(
-          (entry) => entry.year === selectedDisciplineYear
-        )
+      ? disciplineAllYears.find((entry) => entry.year === selectedDisciplineYear)
       : undefined;
     const discipline =
       selectedYearSummary?.monthly_data ||
@@ -2130,63 +2204,6 @@ export default function EmployeeManagementReportPage() {
     employee: EmployeeManagementEmployeeItem,
     index: number
   ) => {
-    if (subTab === 'discipline') {
-      const disciplineRows = getDisciplineYearRows(employee);
-      if (!disciplineRows.length) {
-        return null;
-      }
-
-      return disciplineRows.map((disciplineRow, rowIndex) => {
-        const discipline = disciplineRow.monthly_data || {};
-        const rowCellMap: Record<string, string | number> = {
-          employee_no: employee.employee_no,
-          employee_name: getEmployeeDisplayName(employee),
-          year: disciplineRow.year ?? '-',
-          total: disciplineRow.total ?? 0,
-          summary: getDisciplineSummary(discipline),
-        };
-
-        MONTH_KEYS.forEach((month) => {
-          rowCellMap[`${month}_w1`] = discipline[month]?.[0] ?? 0;
-          rowCellMap[`${month}_w2`] = discipline[month]?.[1] ?? 0;
-          rowCellMap[`${month}_w3`] = discipline[month]?.[2] ?? 0;
-          rowCellMap[`${month}_w4`] = discipline[month]?.[3] ?? 0;
-        });
-
-        return (
-          <TableRow key={`${employee.id}-${disciplineRow.year}-${rowIndex}`}>
-            {DISCIPLINE_COLUMNS.map((column, columnIndex) =>
-              currentVisibleColumns[column.key] ? (
-                rowIndex > 0 &&
-                (column.key === 'employee_no' || column.key === 'employee_name') ? null : (
-                <TableCell
-                  key={`${column.key}-${columnIndex}`}
-                  rowSpan={
-                    rowIndex === 0 &&
-                    (column.key === 'employee_no' || column.key === 'employee_name')
-                      ? disciplineRows.length
-                      : undefined
-                  }
-                  className={cn(
-                    'border-b border-r border-slate-200',
-                    ['year', 'total'].includes(column.key) ||
-                      column.key.includes('_w')
-                      ? 'text-center'
-                      : '',
-                    column.key === 'total' ? 'font-medium' : '',
-                    column.key === 'summary' ? 'text-xs' : ''
-                  )}
-                >
-                  {rowCellMap[column.key] ?? '-'}
-                </TableCell>
-                )
-              ) : null
-            )}
-          </TableRow>
-        );
-      });
-    }
-
     const cells = getEmployeeCells(subTab, employee, index);
 
     return (
@@ -2203,6 +2220,56 @@ export default function EmployeeManagementReportPage() {
             >
               {cell.content}
             </TableCell>
+          ) : null
+        )}
+      </TableRow>
+    );
+  };
+
+  const renderDisciplineListingRow = (row: DisciplineListingRow) => {
+    const discipline = row.monthlyData || {};
+    const rowCellMap: Record<string, string | number> = {
+      employee_no: row.employeeNo,
+      employee_name: row.employeeName,
+      year: row.year,
+      total: row.total,
+      summary: getDisciplineSummary(discipline),
+    };
+
+    MONTH_KEYS.forEach((month) => {
+      rowCellMap[`${month}_w1`] = discipline[month]?.[0] ?? 0;
+      rowCellMap[`${month}_w2`] = discipline[month]?.[1] ?? 0;
+      rowCellMap[`${month}_w3`] = discipline[month]?.[2] ?? 0;
+      rowCellMap[`${month}_w4`] = discipline[month]?.[3] ?? 0;
+    });
+
+    return (
+      <TableRow key={row.rowKey}>
+        {DISCIPLINE_COLUMNS.map((column, columnIndex) =>
+          currentVisibleColumns[column.key] ? (
+            !row.showEmployeeColumns &&
+            (column.key === 'employee_no' || column.key === 'employee_name') ? null : (
+              <TableCell
+                key={`${row.rowKey}-${column.key}-${columnIndex}`}
+                rowSpan={
+                  row.showEmployeeColumns &&
+                  (column.key === 'employee_no' || column.key === 'employee_name')
+                    ? row.employeeRowSpan
+                    : undefined
+                }
+                className={cn(
+                  'border-b border-r border-slate-200',
+                  ['year', 'total'].includes(column.key) ||
+                    column.key.includes('_w')
+                    ? 'text-center'
+                    : '',
+                  column.key === 'total' ? 'font-medium' : '',
+                  column.key === 'summary' ? 'text-xs' : ''
+                )}
+              >
+                {rowCellMap[column.key] ?? '-'}
+              </TableCell>
+            )
           ) : null
         )}
       </TableRow>
@@ -2954,12 +3021,12 @@ export default function EmployeeManagementReportPage() {
                     <span className="text-xs font-medium text-slate-600">
                       {!hasSearched
                         ? '0 items'
-                        : filteredListingEmployees.length === 0
+                        : listingDisplayCount === 0
                           ? '0 items'
                           : `${(page - 1) * itemsPerPage + 1}–${Math.min(
                               page * itemsPerPage,
-                              filteredListingEmployees.length
-                            )} of ${filteredListingEmployees.length}`}
+                              listingDisplayCount
+                            )} of ${listingDisplayCount}`}
                     </span>
                     <select
                       value={itemsPerPage}
@@ -3102,7 +3169,9 @@ export default function EmployeeManagementReportPage() {
                     <p className="text-sm text-slate-500">
                       {!hasSearched
                         ? 'Use Search to load records.'
-                        : `Showing ${paginatedListingEmployees.length} of ${filteredListingEmployees.length} employees`}
+                        : subTab === 'discipline'
+                          ? `Showing ${paginatedDisciplineListingRows.length} of ${disciplineListingRows.length} discipline rows`
+                          : `Showing ${paginatedListingEmployees.length} of ${filteredListingEmployees.length} employees`}
                     </p>
                   </div>
 
@@ -3144,6 +3213,21 @@ export default function EmployeeManagementReportPage() {
                               <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                             </TableCell>
                           </TableRow>
+                        ) : subTab === 'discipline' ? (
+                          paginatedDisciplineListingRows.length ? (
+                            paginatedDisciplineListingRows.map((row) =>
+                              renderDisciplineListingRow(row)
+                            )
+                          ) : (
+                            <TableRow>
+                              <TableCell
+                                colSpan={Math.max(getListingColumnCount(), 1)}
+                                className="py-10 text-center text-slate-400"
+                              >
+                                {buildListingMessage(subTab)}
+                              </TableCell>
+                            </TableRow>
+                          )
                         ) : paginatedListingEmployees.length ? (
                           paginatedListingEmployees.map((employee, index) =>
                             renderEmployeeRow(
