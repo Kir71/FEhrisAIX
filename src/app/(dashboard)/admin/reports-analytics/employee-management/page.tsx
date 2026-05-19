@@ -58,6 +58,7 @@ import { cn } from '@/lib/utils';
 import {
   getEmployeeManagementReport,
   type EmployeeManagementEmployeeItem,
+  type EmployeeManagementLeaveCategoryItem,
   type EmployeeManagementLeaveTypeItem,
   type EmployeeManagementReportData,
 } from '@/services/api/employee-management-report';
@@ -402,6 +403,22 @@ const getEmployeeDisplayName = (employee: EmployeeManagementEmployeeItem) =>
   employee.employee_name ||
   [employee.first_name, employee.last_name].filter(Boolean).join(' ') ||
   '-';
+
+const getLeaveSummaryItems = (employee: EmployeeManagementEmployeeItem) => {
+  const items = employee.leave_summary?.items;
+
+  if (Array.isArray(items)) {
+    return items;
+  }
+
+  if (items && typeof items === 'object') {
+    return Object.values(items).filter(
+      (item) => !!item && typeof item === 'object'
+    ) as EmployeeManagementLeaveCategoryItem[];
+  }
+
+  return [];
+};
 
 const getDisciplineSummary = (monthlyData?: DisciplineMonthlyData | null) =>
   MONTH_KEYS.map((month) => {
@@ -1371,13 +1388,14 @@ export default function EmployeeManagementReportPage() {
     leaveTypeCode?: string
   ) => {
     const normalizedLeaveTypeCode = normalizeLeaveTypeCode(leaveTypeCode);
+    const leaveSummaryItems = getLeaveSummaryItems(employee);
 
     if (!normalizedLeaveTypeCode) {
       return '-';
     }
 
     if (normalizedLeaveTypeCode === 'ALL' || normalizedLeaveTypeCode === 'AL') {
-      const annualFromItems = employee.leave_summary?.items?.find((item) => {
+      const annualFromItems = leaveSummaryItems?.find((item) => {
         const code = normalizeLeaveTypeCode(item.leave_type_code);
         return code === 'ALL' || code === 'AL';
       }) as
@@ -1403,14 +1421,13 @@ export default function EmployeeManagementReportPage() {
       if (annual) {
         const used = Number(annual.used_days ?? 0);
         const ellUsed = Number(annual.ell_used_days ?? 0);
-        const entitled = Number(annual.entitled_days ?? 0);
         const adjustedUsed = Math.max(used - ellUsed, 0);
         return `${adjustedUsed}`;
       }
     }
 
     if (normalizedLeaveTypeCode === 'ELL' || normalizedLeaveTypeCode === 'EL') {
-      const annualFromItems = employee.leave_summary?.items?.find((item) => {
+      const annualFromItems = leaveSummaryItems?.find((item) => {
         const code = normalizeLeaveTypeCode(item.leave_type_code);
         return code === 'ALL' || code === 'AL';
       }) as
@@ -1428,7 +1445,6 @@ export default function EmployeeManagementReportPage() {
           } & Record<string, unknown>)
         | undefined;
       const ellUsedDays = annualFromItems?.ell_used_days ?? annualFromByCode?.ell_used_days;
-      const entitledDays = annualFromItems?.entitled_days ?? annualFromByCode?.entitled_days;
       if (ellUsedDays !== null && ellUsedDays !== undefined && ellUsedDays !== '') {
         return `${ellUsedDays}`;
       }
@@ -1440,17 +1456,17 @@ export default function EmployeeManagementReportPage() {
         : normalizedLeaveTypeCode === 'ELL' || normalizedLeaveTypeCode === 'EL'
           ? ['ELL', 'EL']
           : [normalizedLeaveTypeCode];
-    const itemFromArray = employee.leave_summary?.items?.find((item) =>
+    const itemFromArray = leaveSummaryItems?.find((item) =>
       equivalentCodes.includes(normalizeLeaveTypeCode(item.leave_type_code))
     );
     const itemFromByCode = equivalentCodes
       .map((code) => employee.leave_summary?.by_code?.[code])
-      .find(Boolean);
+      ?.find(Boolean);
     return itemFromArray?.display || itemFromByCode?.display || '-';
   };
 
   const getAnnualTotalDisplay = (employee: EmployeeManagementEmployeeItem) => {
-    const annualFromItems = employee.leave_summary?.items?.find((item) => {
+    const annualFromItems = getLeaveSummaryItems(employee)?.find((item) => {
       const code = normalizeLeaveTypeCode(item.leave_type_code);
       return code === 'ALL' || code === 'AL';
     });
