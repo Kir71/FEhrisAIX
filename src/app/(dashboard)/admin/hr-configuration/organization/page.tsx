@@ -395,10 +395,12 @@ export default function OrganizationPage() {
                         Manage organizational structure including companies, states, regions, branches, departments, and divisions
                     </p>
                 </div>
-                <Button onClick={handleAddNew} className="bg-blue-600 hover:bg-blue-700">
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add {label}
-                </Button>
+                {label !== 'State' &&
+                    <Button onClick={handleAddNew} className="bg-blue-600 hover:bg-blue-700">
+                        <Plus className="h-4 w-4 mr-2" />
+                        Add {label}
+                    </Button>
+                }
             </div>
 
             {/* Content Card */}
@@ -566,9 +568,11 @@ export default function OrganizationPage() {
                                                 <button onClick={() => handleEdit(item)} className="text-blue-600 hover:text-blue-900">
                                                     <Edit className="w-4 h-4" />
                                                 </button>
-                                                <button onClick={() => handleDelete(item.id)} className="text-red-600 hover:text-red-900">
-                                                    <Trash2 className="w-4 h-4" />
-                                                </button>
+                                                {activeTab !== 'state' &&
+                                                    <button onClick={() => handleDelete(item.id)} className="text-red-600 hover:text-red-900">
+                                                        <Trash2 className="w-4 h-4" />
+                                                    </button>
+                                                }
                                             </div>
                                         </td>
                                     </tr>
